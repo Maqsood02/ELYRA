@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { config } from "../config/env.js";
 import { inferenceRateLimiter } from "../middleware/security.js";
+import { isCloudModeEnabled, verifyCloudToken } from "../services/cloudFallback.js";
 import { aiClient, buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 import { analyzeFrameSchema, validateBody } from "../validators/schemas.js";
 
@@ -12,7 +13,10 @@ inferenceRouter.post(
   validateBody(analyzeFrameSchema),
   async (req, res) => {
     const authHeaders = buildJavaAuthHeaders(req);
-    if (!authHeaders["Authorization"]) {
+    const accessCookie = req.cookies?.[config.accessCookieName];
+    const cloudUser = verifyCloudToken(accessCookie);
+
+    if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
       res.status(401).json({
         error: "UNAUTHORIZED",
         message: "Sign in to run live CNN facial expression inference.",
@@ -21,14 +25,18 @@ inferenceRouter.post(
     }
 
     try {
-      // Verify active session with Java Spring Boot before dispatching to internal Python AI
-      const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
-      if (userCheck.status !== 200) {
-        res.status(401).json({
-          error: "UNAUTHORIZED",
-          message: "Session expired or invalid.",
-        });
-        return;
+      let useCloud = isCloudModeEnabled() || Boolean(cloudUser);
+
+      if (!useCloud) {
+        // Verify active session with Java Spring Boot before dispatching to internal Python AI
+        const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
+        if (userCheck.status !== 200) {
+          res.status(401).json({
+            error: "UNAUTHORIZED",
+            message: "Session expired or invalid.",
+          });
+          return;
+        }
       }
 
       const { image, isPreCropped, selectedFaceBox, sessionId, saveResult } = req.body;
@@ -54,7 +62,7 @@ inferenceRouter.post(
       const prediction = aiResponse.data;
       let persistedResult = null;
 
-      if (sessionId && saveResult && prediction?.success) {
+      if (!useCloud && sessionId && saveResult && prediction?.success) {
         const persistResp = await javaClient.post(
           `/api/analysis/sessions/${encodeURIComponent(sessionId)}/results`,
           {
@@ -81,4 +89,3 @@ inferenceRouter.post(
     }
   }
 );
-

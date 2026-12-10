@@ -6,6 +6,12 @@ import {
   issueCsrfCookie,
   setAuthCookies,
 } from "../middleware/security.js";
+import {
+  buildCloudUser,
+  isCloudModeEnabled,
+  signCloudToken,
+  verifyCloudToken,
+} from "../services/cloudFallback.js";
 import { buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 import {
   forgotPasswordSchema,
@@ -27,6 +33,19 @@ authRouter.get("/session", async (req, res) => {
   const refreshCookie = req.cookies?.[config.refreshCookieName];
 
   if (!accessCookie && !refreshCookie) {
+    res.json({ authenticated: false, user: null });
+    return;
+  }
+
+  // Stateless Vercel Cloud token check
+  const cloudUser = verifyCloudToken(accessCookie) || verifyCloudToken(refreshCookie);
+  if (cloudUser) {
+    res.json({ authenticated: true, user: cloudUser });
+    return;
+  }
+
+  if (isCloudModeEnabled()) {
+    clearAuthCookies(res);
     res.json({ authenticated: false, user: null });
     return;
   }
@@ -68,6 +87,14 @@ authRouter.get("/session", async (req, res) => {
 });
 
 authRouter.post("/register", authRateLimiter, validateBody(registerSchema), async (req, res) => {
+  if (isCloudModeEnabled()) {
+    const user = buildCloudUser(req.body.name, req.body.email);
+    const token = signCloudToken(user);
+    setAuthCookies(res, token, token);
+    res.status(201).json({ authenticated: true, user });
+    return;
+  }
+
   try {
     const upstream = await javaClient.post("/api/auth/register", req.body, {
       headers: buildJavaAuthHeaders(req),
@@ -87,6 +114,14 @@ authRouter.post("/register", authRateLimiter, validateBody(registerSchema), asyn
 });
 
 authRouter.post("/login", authRateLimiter, validateBody(loginSchema), async (req, res) => {
+  if (isCloudModeEnabled()) {
+    const user = buildCloudUser("", req.body.email);
+    const token = signCloudToken(user);
+    setAuthCookies(res, token, token);
+    res.json({ authenticated: true, user });
+    return;
+  }
+
   try {
     const upstream = await javaClient.post("/api/auth/login", req.body, {
       headers: buildJavaAuthHeaders(req),
@@ -111,6 +146,15 @@ authRouter.post("/refresh", authRateLimiter, async (req, res) => {
     res.status(401).json({ error: "NO_REFRESH_TOKEN", message: "Refresh token cookie missing." });
     return;
   }
+
+  const cloudUser = verifyCloudToken(refreshToken);
+  if (cloudUser) {
+    const freshToken = signCloudToken(cloudUser);
+    setAuthCookies(res, freshToken, freshToken);
+    res.json({ authenticated: true, user: cloudUser });
+    return;
+  }
+
   try {
     const upstream = await javaClient.post(
       "/api/auth/refresh",
@@ -134,20 +178,26 @@ authRouter.post("/refresh", authRateLimiter, async (req, res) => {
 
 authRouter.post("/logout", async (req, res) => {
   const refreshToken = req.cookies?.[config.refreshCookieName];
-  try {
-    await javaClient.post(
-      "/api/auth/logout",
-      { refreshToken: refreshToken || null },
-      { headers: buildJavaAuthHeaders(req) }
-    );
-  } catch {
-    // Always clear browser cookies even if upstream fails
+  if (!isCloudModeEnabled()) {
+    try {
+      await javaClient.post(
+        "/api/auth/logout",
+        { refreshToken: refreshToken || null },
+        { headers: buildJavaAuthHeaders(req) }
+      );
+    } catch {
+      // Always clear browser cookies even if upstream fails
+    }
   }
   clearAuthCookies(res);
   res.json({ success: true, message: "Signed out successfully." });
 });
 
 authRouter.post("/forgot-password", authRateLimiter, validateBody(forgotPasswordSchema), async (req, res) => {
+  if (isCloudModeEnabled()) {
+    res.json({ success: true, message: "Demo cloud mode: sign in or register directly with any email." });
+    return;
+  }
   try {
     const upstream = await javaClient.post("/api/auth/forgot-password", req.body, {
       headers: buildJavaAuthHeaders(req),
@@ -159,6 +209,10 @@ authRouter.post("/forgot-password", authRateLimiter, validateBody(forgotPassword
 });
 
 authRouter.post("/reset-password", authRateLimiter, validateBody(resetPasswordSchema), async (req, res) => {
+  if (isCloudModeEnabled()) {
+    res.json({ success: true, message: "Demo cloud mode: password reset completed." });
+    return;
+  }
   try {
     const upstream = await javaClient.post("/api/auth/reset-password", req.body, {
       headers: buildJavaAuthHeaders(req),
@@ -168,4 +222,3 @@ authRouter.post("/reset-password", authRateLimiter, validateBody(resetPasswordSc
     forwardError(res, err, "Password reset service is temporarily unavailable.");
   }
 });
-

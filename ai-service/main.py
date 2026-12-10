@@ -36,7 +36,7 @@ app = FastAPI(
 
 @app.get("/health", response_model=ModelStatusResponse)
 def health_check() -> ModelStatusResponse:
-    state = model_registry.state
+    state = model_registry.ensure_loaded()
     return ModelStatusResponse(
         status=state.status,
         modelName=state.model_name,
@@ -134,6 +134,7 @@ async def internal_model_upload(
     dependencies=[Depends(require_internal_service_token)],
 )
 def predict_expression(payload: InferenceRequest) -> InferenceResponse:
+    model_registry.ensure_loaded()
     image = decode_and_validate_image(payload.image)
     processed = face_processor.process(
         image=image,

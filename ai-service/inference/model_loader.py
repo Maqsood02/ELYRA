@@ -42,6 +42,13 @@ class ModelRegistry:
 
     def __init__(self) -> None:
         self.state = LoadedModelState(status="WEIGHTS_MISSING")
+        self._attempted = False
+
+    def ensure_loaded(self) -> LoadedModelState:
+        """Lazy-load once if lifespan was bypassed (e.g. serverless ASGI wrappers)."""
+        if not self._attempted and not self.state.message:
+            return self.load_once()
+        return self.state
 
     def _load_metadata(self) -> dict:
         if settings.metadata_path.is_file():
@@ -56,6 +63,7 @@ class ModelRegistry:
         return None
 
     def load_once(self) -> LoadedModelState:
+        self._attempted = True
         metadata = self._load_metadata()
         model_name = metadata.get("modelName", "Custom_CNN_Emotion_Recognition")
         model_version = metadata.get("modelVersion", "1.0.0-fer2013")

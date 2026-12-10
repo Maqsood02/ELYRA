@@ -7,7 +7,7 @@ dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
 export const config = {
   port: Number(process.env.NODE_API_PORT || 4000),
   nodeEnv: process.env.NODE_ENV || "development",
-  isProd: process.env.NODE_ENV === "production",
+  isProd: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
   frontendOrigins: (process.env.ELYRA_ALLOWED_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
     .split(",")
     .map((o) => o.trim())
@@ -21,4 +21,3 @@ export const config = {
   accessCookieMaxAgeMs: 15 * 60 * 1000,
   refreshCookieMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
 };
-

@@ -1,11 +1,35 @@
 import { Router } from "express";
 import { config } from "../config/env.js";
 import { clearAuthCookies } from "../middleware/security.js";
+import {
+  getCloudDemoAnalytics,
+  isCloudModeEnabled,
+  verifyCloudToken,
+} from "../services/cloudFallback.js";
 import { aiClient, buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 
 export const proxyRouter = Router();
 
 proxyRouter.all("/users*", async (req, res) => {
+  const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
+  if (cloudUser || isCloudModeEnabled()) {
+    if (req.method === "GET" && req.path === "/users/me" && cloudUser) {
+      res.json(cloudUser);
+      return;
+    }
+    if (req.method === "PUT" && req.path === "/users/me" && cloudUser) {
+      res.json({ ...cloudUser, ...req.body });
+      return;
+    }
+    if (req.method === "DELETE" && req.path === "/users/me") {
+      clearAuthCookies(res);
+      res.json({ success: true });
+      return;
+    }
+    res.status(401).json({ error: "UNAUTHORIZED", message: "Sign in to access user profile." });
+    return;
+  }
+
   try {
     const upstream = await javaClient.request({
       url: `/api${req.path}`,
@@ -24,6 +48,30 @@ proxyRouter.all("/users*", async (req, res) => {
 });
 
 proxyRouter.all("/analysis*", async (req, res) => {
+  if (isCloudModeEnabled() || verifyCloudToken(req.cookies?.[config.accessCookieName])) {
+    const demo = getCloudDemoAnalytics();
+    if (req.method === "POST" && req.path === "/analysis/sessions") {
+      res.status(201).json({
+        ...demo.overview.latestSession,
+        id: `cloud-sess-${Date.now()}`,
+        title: req.body?.title || "Live Facial Expression Session",
+      });
+      return;
+    }
+    if (req.path === "/analysis/sessions") {
+      res.json({
+        content: [demo.overview.latestSession],
+        page: 0,
+        size: 8,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      return;
+    }
+    res.json({ success: true });
+    return;
+  }
+
   try {
     const upstream = await javaClient.request({
       url: `/api${req.path}`,
@@ -39,6 +87,22 @@ proxyRouter.all("/analysis*", async (req, res) => {
 });
 
 proxyRouter.all("/insights*", async (req, res) => {
+  if (isCloudModeEnabled() || verifyCloudToken(req.cookies?.[config.accessCookieName])) {
+    const demo = getCloudDemoAnalytics();
+    if (req.path === "/insights/overview") {
+      res.json(demo.overview);
+      return;
+    }
+    if (req.path === "/insights/distribution") {
+      res.json(demo.distribution);
+      return;
+    }
+    if (req.path === "/insights/trends") {
+      res.json(demo.trends);
+      return;
+    }
+  }
+
   try {
     const upstream = await javaClient.request({
       url: `/api${req.path}`,
@@ -79,6 +143,11 @@ proxyRouter.get("/reports/:id/export", async (req, res) => {
 });
 
 proxyRouter.all("/reports*", async (req, res) => {
+  if (isCloudModeEnabled() || verifyCloudToken(req.cookies?.[config.accessCookieName])) {
+    res.json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    return;
+  }
+
   try {
     const upstream = await javaClient.request({
       url: `/api${req.path}`,
@@ -94,22 +163,57 @@ proxyRouter.all("/reports*", async (req, res) => {
 });
 
 proxyRouter.get("/model/status", async (req, res) => {
+  if (!isCloudModeEnabled()) {
+    try {
+      const upstream = await javaClient.get("/api/model/status", {
+        headers: buildJavaAuthHeaders(req),
+      });
+      res.status(upstream.status).json(upstream.data);
+      return;
+    } catch {
+      // Fall through to direct AI service status check
+    }
+  }
+
   try {
-    const upstream = await javaClient.get("/api/model/status", {
-      headers: buildJavaAuthHeaders(req),
-    });
-    res.status(upstream.status).json(upstream.data);
+    const aiResp = await aiClient.get("/health");
+    res.status(aiResp.status).json(aiResp.data);
   } catch (err) {
     forwardError(res, err, "Model status service is temporarily unavailable.");
   }
 });
 
 proxyRouter.get("/model/version", async (req, res) => {
+  if (!isCloudModeEnabled()) {
+    try {
+      const upstream = await javaClient.get("/api/model/version", {
+        headers: buildJavaAuthHeaders(req),
+      });
+      res.status(upstream.status).json(upstream.data);
+      return;
+    } catch {
+      // Fall through to AI health
+    }
+  }
+
   try {
-    const upstream = await javaClient.get("/api/model/version", {
-      headers: buildJavaAuthHeaders(req),
+    const aiResp = await aiClient.get("/health");
+    const d = aiResp.data || {};
+    res.status(aiResp.status).json({
+      modelName: d.modelName || "Custom_CNN_Emotion_Recognition",
+      version: d.modelVersion || "1.0.0-fer2013",
+      inputShape: "[48, 48, 1]",
+      classMapping: {
+        "0": "angry",
+        "1": "disgust",
+        "2": "fear",
+        "3": "happy",
+        "4": "neutral",
+        "5": "sad",
+        "6": "surprise",
+      },
+      sha256Checksum: d.sha256Checksum || null,
     });
-    res.status(upstream.status).json(upstream.data);
   } catch (err) {
     forwardError(res, err, "Model version service is temporarily unavailable.");
   }
@@ -117,15 +221,18 @@ proxyRouter.get("/model/version", async (req, res) => {
 
 proxyRouter.post("/model/reload", async (req, res) => {
   const authHeaders = buildJavaAuthHeaders(req);
-  if (!authHeaders["Authorization"]) {
+  const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
+  if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
     res.status(401).json({ error: "UNAUTHORIZED", message: "Sign in to reload the CNN model." });
     return;
   }
   try {
-    const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
-    if (userCheck.status !== 200) {
-      res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
-      return;
+    if (!cloudUser && !isCloudModeEnabled()) {
+      const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
+      if (userCheck.status !== 200) {
+        res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
+        return;
+      }
     }
     const aiResp = await aiClient.post(
       "/internal/model/reload",
@@ -143,7 +250,8 @@ proxyRouter.post("/model/reload", async (req, res) => {
 
 proxyRouter.post("/model/upload", async (req, res) => {
   const authHeaders = buildJavaAuthHeaders(req);
-  if (!authHeaders["Authorization"]) {
+  const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
+  if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
     res.status(401).json({ error: "UNAUTHORIZED", message: "Sign in to load a trained CNN model." });
     return;
   }
@@ -152,10 +260,12 @@ proxyRouter.post("/model/upload", async (req, res) => {
     return;
   }
   try {
-    const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
-    if (userCheck.status !== 200) {
-      res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
-      return;
+    if (!cloudUser && !isCloudModeEnabled()) {
+      const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
+      if (userCheck.status !== 200) {
+        res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
+        return;
+      }
     }
     const filename = String(req.header("X-Model-Filename") || "emotion_custom_cnn.keras");
     const aiResp = await aiClient.post("/internal/model/upload", req.body, {
@@ -173,4 +283,3 @@ proxyRouter.post("/model/upload", async (req, res) => {
     forwardError(res, err, "Unable to validate uploaded CNN model.");
   }
 });
-

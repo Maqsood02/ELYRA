@@ -1,6 +1,4 @@
-ai-service/
 java-backend/
-node-api/
 database/
 docker/
 docs/
@@ -9,5 +7,10 @@ docker-compose.yml
 .pytest_cache/
 frontend/node_modules/
 frontend/dist/
+node-api/node_modules/
+node-api/dist/
+ai-service/.venv/
+ai-service/__pycache__/
+**/__pycache__/
 .git/
 *.log

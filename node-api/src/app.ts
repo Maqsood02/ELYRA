@@ -11,6 +11,7 @@ import { proxyRouter } from "./routes/proxyRoutes.js";
 export function createApp() {
   const app = express();
 
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(
     helmet({
@@ -19,7 +20,13 @@ export function createApp() {
   );
   app.use(
     cors({
-      origin: config.frontendOrigins,
+      origin: (origin, callback) => {
+        if (!origin || config.frontendOrigins.includes(origin) || origin.endsWith(".vercel.app")) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-XSRF-TOKEN", "X-Requested-With"],

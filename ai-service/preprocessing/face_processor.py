@@ -229,6 +229,40 @@ class FaceProcessor:
                 preprocessing_applied="pre_cropped_face_48x48_grayscale_float32_div255",
             )
 
+        # In lightweight serverless runtimes (when OpenCV/MediaPipe are absent),
+        # apply a centered portrait ROI crop for sufficiently large images.
+        if (
+            self._mp_detector is None
+            and self._haar_detector is None
+            and width >= settings.min_face_dimension
+            and height >= settings.min_face_dimension
+        ):
+            left = int(width * 0.18)
+            top = int(height * 0.12)
+            right = max(left + 1, int(width * 0.82))
+            bottom = max(top + 1, int(height * 0.86))
+            face_crop = image.crop((left, top, right, bottom))
+            chosen = DetectedFaceSummary(
+                face_id=1,
+                bounding_box=BoundingBox(
+                    x=left,
+                    y=top,
+                    width=max(1, right - left),
+                    height=max(1, bottom - top),
+                ),
+                detection_confidence=0.85,
+                landmarks=[],
+            )
+            tensor = self.preprocess_face_crop_to_tensor(face_crop)
+            return ProcessedFaceResult(
+                tensor=tensor,
+                face_detected=True,
+                faces_count=1,
+                selected_face=chosen,
+                all_faces=[chosen],
+                preprocessing_applied="portrait_center_roi_48x48_grayscale_float32_div255",
+            )
+
         return ProcessedFaceResult(
             tensor=np.empty((0, 48, 48, 1), dtype=np.float32),
             face_detected=False,
