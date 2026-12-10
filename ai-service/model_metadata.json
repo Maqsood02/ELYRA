@@ -1,0 +1,138 @@
+{
+  "modelName": "Custom_CNN_Emotion_Recognition",
+  "modelVersion": "1.0.0-fer2013",
+  "sourceNotebook": "Emotion_Recognition_CNN (1).ipynb",
+  "selectionReason": "Selected in notebook Cell 67 over MobileNetV2 Fine-tuned (55.71% test accuracy) and Improved Custom CNN (57.51% test accuracy).",
+  "framework": {
+    "library": "TensorFlow / Keras",
+    "trainedWithTensorFlowVersion": "2.21.0",
+    "hardware": "NVIDIA Tesla T4 (Google Colab)"
+  },
+  "architecture": {
+    "type": "Sequential CNN",
+    "inputShape": [48, 48, 1],
+    "outputShape": [7],
+    "totalParameters": 1470055,
+    "trainableParameters": 1469095,
+    "nonTrainableParameters": 960,
+    "blocks": [
+      "Conv2D(32, 3x3, same, relu) -> BatchNormalization -> Conv2D(32, 3x3, same, relu) -> MaxPooling2D(2x2) -> Dropout(0.25)",
+      "Conv2D(64, 3x3, same, relu) -> BatchNormalization -> Conv2D(64, 3x3, same, relu) -> MaxPooling2D(2x2) -> Dropout(0.25)",
+      "Conv2D(128, 3x3, same, relu) -> BatchNormalization -> Conv2D(128, 3x3, same, relu) -> MaxPooling2D(2x2) -> Dropout(0.30)",
+      "Flatten -> Dense(256, relu) -> BatchNormalization -> Dropout(0.50) -> Dense(7, softmax)"
+    ]
+  },
+  "preprocessing": {
+    "faceLocalization": "MediaPipe / OpenCV facial crop prior to CNN preprocessing",
+    "targetSize": [48, 48],
+    "colorMode": "grayscale",
+    "channels": 1,
+    "resizeMethod": "bilinear",
+    "normalization": "divide_by_255",
+    "pixelRange": [0.0, 1.0],
+    "dtype": "float32"
+  },
+  "emotionClasses": [
+    "angry",
+    "disgust",
+    "fear",
+    "happy",
+    "neutral",
+    "sad",
+    "surprise"
+  ],
+  "classIndexMapping": {
+    "0": "angry",
+    "1": "disgust",
+    "2": "fear",
+    "3": "happy",
+    "4": "neutral",
+    "5": "sad",
+    "6": "surprise"
+  },
+  "dataset": {
+    "name": "FER-2013 (fer2013_processed.zip)",
+    "splits": {
+      "train": {
+        "total": 22968,
+        "counts": {
+          "angry": 3196,
+          "disgust": 349,
+          "fear": 3278,
+          "happy": 5772,
+          "neutral": 3972,
+          "sad": 3864,
+          "surprise": 2537
+        }
+      },
+      "validation": {
+        "total": 5741,
+        "counts": {
+          "angry": 799,
+          "disgust": 87,
+          "fear": 819,
+          "happy": 1443,
+          "neutral": 993,
+          "sad": 966,
+          "surprise": 634
+        }
+      },
+      "test": {
+        "total": 7178,
+        "counts": {
+          "angry": 958,
+          "disgust": 111,
+          "fear": 1024,
+          "happy": 1774,
+          "neutral": 1233,
+          "sad": 1247,
+          "surprise": 831
+        }
+      }
+    }
+  },
+  "training": {
+    "optimizer": "Adam",
+    "initialLearningRate": 0.001,
+    "lossFunction": "sparse_categorical_crossentropy",
+    "batchSize": 64,
+    "maxEpochs": 30,
+    "completedEpochs": 26,
+    "bestEpoch": 21,
+    "classWeighting": "balanced",
+    "callbacks": [
+      "EarlyStopping(monitor=val_loss, patience=5, restore_best_weights=True)",
+      "ModelCheckpoint(best_custom_cnn.keras, monitor=val_loss, save_best_only=True)",
+      "ReduceLROnPlateau(monitor=val_loss, factor=0.5, patience=2, min_lr=1e-5)"
+    ]
+  },
+  "evaluationMetrics": {
+    "bestValidationAccuracy": 0.6197526454925537,
+    "bestValidationLoss": 1.0793184041976929,
+    "testAccuracy": 0.6128,
+    "testLoss": 1.0882,
+    "macroF1": 0.5969,
+    "weightedF1": 0.6121,
+    "perClassTestReport": {
+      "angry": { "precision": 0.5142, "recall": 0.5303, "f1": 0.5221, "support": 958 },
+      "disgust": { "precision": 0.5982, "recall": 0.6036, "f1": 0.6009, "support": 111 },
+      "fear": { "precision": 0.4678, "recall": 0.3828, "f1": 0.4211, "support": 1024 },
+      "happy": { "precision": 0.8486, "recall": 0.7965, "f1": 0.8218, "support": 1774 },
+      "neutral": { "precision": 0.5476, "recall": 0.5929, "f1": 0.5693, "support": 1233 },
+      "sad": { "precision": 0.4746, "recall": 0.5012, "f1": 0.4875, "support": 1247 },
+      "surprise": { "precision": 0.7183, "recall": 0.7978, "f1": 0.7560, "support": 831 }
+    }
+  },
+  "artifact": {
+    "preferredFilename": "emotion_custom_cnn.keras",
+    "supportedFilenames": [
+      "emotion_custom_cnn.keras",
+      "emotion_custom_cnn.h5",
+      "emotion_custom_cnn.weights.h5",
+      "emotion_custom_cnn_weights.npz"
+    ],
+    "sha256Checksum": null,
+    "checksumPolicy": "Set ELYRA_MODEL_SHA256 or place emotion_custom_cnn.sha256 beside the model file to enforce strict startup integrity verification."
+  }
+}
+

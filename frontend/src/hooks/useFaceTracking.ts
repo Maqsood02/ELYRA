@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+
+export interface TrackedFace {
+  trackId: number;
+  // Normalized [0..1] coordinates in original video frame space
+  box: { x: number; y: number; width: number; height: number };
+  landmarks: Array<{ x: number; y: number; z?: number }>;
+  // Display-space horizontal yaw ratio: < -0.14 = turning left, > 0.14 = turning right
+  yaw: number;
+}
+
+export interface LiveFaceReaction {
+  blendshapes: Record<string, number>;
+  headPitch: number;
+  headYaw: number;
+  headRoll: number;
+}
+
+const FACE_OVAL_PATH = [
+  10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378,
+  400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21,
+  54, 103, 67, 109, 10,
+];
+const LEFT_BROW_PATH = [70, 63, 105, 66, 107];
+const RIGHT_BROW_PATH = [336, 296, 334, 293, 300];
+const NOSE_BRIDGE_PATH = [168, 6, 197, 195, 5, 4, 1];
+const LIPS_OUTER_PATH = [
+  61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37,
+  39, 40, 185, 61,
+];
+const LEFT_EYE_PATH = [33, 160, 158, 133, 153, 144, 33];
+const RIGHT_EYE_PATH = [362, 385, 387, 263, 373, 380, 362];
+
+function computeDisplayYaw(
+  lms: Array<{ x: number; y: number }>,
+  mirrored: boolean
+): number {
+  if (lms.length <= 454) return 0;
+  const leftEdge = lms[234];
+  const rightEdge = lms[454];
+  const nose = lms[1];
+  const faceW = Math.max(0.02, Math.abs(rightEdge.x - leftEdge.x));
+  const midX = (leftEdge.x + rightEdge.x) / 2;
+  const rawYaw = (nose.x - midX) / (faceW * 0.5);
+  return mirrored ? -rawYaw : rawYaw;
+}
+
+interface UseFaceTrackingOptions {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+  active: boolean;
+  mirrored: boolean;
+  scanningMode?: boolean;
+}
+
+export function useFaceTracking({
+  videoRef,
+  overlayCanvasRef,
+  active,
+  mirrored,
+  scanningMode = false,
+}: UseFaceTrackingOptions) {
+  const [faces, setFaces] = useState<TrackedFace[]>([]);
+  const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
+  const [landmarkerReady, setLandmarkerReady] = useState(false);
+  const [trackerWarning, setTrackerWarning] = useState<string | null>(null);
+
+  const landmarkerRef = useRef<FaceLandmarker | null>(null);
+  const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const prevCentroidsRef = useRef<Array<{ id: number; cx: number; cy: number }>>([]);
+  const nextIdRef = useRef(1);
+  const selectedIdRef = useRef<number | null>(null);
+  const latestFacesRef = useRef<TrackedFace[]>([]);
+  const latestReactionRef = useRef<LiveFaceReaction | null>(null);
+  const scanningModeRef = useRef(scanningMode);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedTrackId;
+  }, [selectedTrackId]);
+
+  useEffect(() => {
+    scanningModeRef.current = scanningMode;
+  }, [scanningMode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function initMediaPipe() {
+      try {
+        const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+        const landmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "/mediapipe/face_landmarker.task",
+            delegate: "CPU",
+          },
+          runningMode: "VIDEO",
+          numFaces: 4,
+          outputFaceBlendshapes: true,
+          minFaceDetectionConfidence: 0.5,
+          minFacePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        });
+        if (!cancelled) {
+          landmarkerRef.current = landmarker;
+          setLandmarkerReady(true);
+          setTrackerWarning(null);
+        } else {
+          landmarker.close();
+        }
+      } catch {
+        if (!cancelled) {
+          setLandmarkerReady(false);
+          setTrackerWarning(
+            "Local MediaPipe FaceLandmarker unavailable — using local face detector & Python AI fallback."
+          );
+        }
+      }
+    }
+    void initMediaPipe();
+    return () => {
+      cancelled = true;
+      landmarkerRef.current?.close();
+      landmarkerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active) {
+      setFaces([]);
+      latestFacesRef.current = [];
+      latestReactionRef.current = null;
+      const canvas = overlayCanvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let lastVideoTime = -1;
+
+    const assignTrackingIds = (
+      rawFaces: Array<{
+        box: TrackedFace["box"];
+        landmarks: TrackedFace["landmarks"];
+        yaw: number;
+      }>
+    ): TrackedFace[] => {
+      const prev = prevCentroidsRef.current;
+      const usedPrev = new Set<number>();
+      const tracked: TrackedFace[] = [];
+
+      for (const raw of rawFaces) {
+        const cx = raw.box.x + raw.box.width / 2;
+        const cy = raw.box.y + raw.box.height / 2;
+        let matchedId: number | null = null;
+        let bestDist = 0.14 * 0.14;
+
+        for (const p of prev) {
+          if (usedPrev.has(p.id)) continue;
+          const distSq = (p.cx - cx) ** 2 + (p.cy - cy) ** 2;
+          if (distSq < bestDist) {
+            bestDist = distSq;
+            matchedId = p.id;
+          }
+        }
+        if (matchedId === null) {
+          matchedId = nextIdRef.current++;
+        } else {
+          usedPrev.add(matchedId);
+        }
+        tracked.push({
+          trackId: matchedId,
+          box: raw.box,
+          landmarks: raw.landmarks,
+          yaw: raw.yaw,
+        });
+      }
+
+      prevCentroidsRef.current = tracked.map((f) => ({
+        id: f.trackId,
+        cx: f.box.x + f.box.width / 2,
+        cy: f.box.y + f.box.height / 2,
+      }));
+      return tracked;
+    };
+
+    const drawOverlay = (tracked: TrackedFace[]) => {
+      const video = videoRef.current;
+      const canvas = overlayCanvasRef.current;
+      if (!video || !canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return;
+
+      const containerAspect = canvas.width / canvas.height;
+      const videoAspect = vw / vh;
+      let renderW = canvas.width;
+      let renderH = canvas.height;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (containerAspect > videoAspect) {
+        renderW = canvas.width;
+        renderH = canvas.width / videoAspect;
+        offsetY = (canvas.height - renderH) / 2;
+      } else {
+        renderH = canvas.height;
+        renderW = canvas.height * videoAspect;
+        offsetX = (canvas.width - renderW) / 2;
+      }
+
+      const activeId =
+        selectedIdRef.current && tracked.some((f) => f.trackId === selectedIdRef.current)
+          ? selectedIdRef.current
+          : tracked[0]?.trackId ?? null;
+
+      const toScreen = (lm: { x: number; y: number }) => ({
+        x: offsetX + (mirrored ? 1 - lm.x : lm.x) * renderW,
+        y: offsetY + lm.y * renderH,
+      });
+
+      const drawPath = (lms: TrackedFace["landmarks"], indices: number[]) => {
+        if (lms.length < 400) return;
+        ctx.beginPath();
+        indices.forEach((idx, i) => {
+          const pt = toScreen(lms[idx]);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+      };
+
+      for (const face of tracked) {
+        const isSelected = face.trackId === activeId;
+        const normX = mirrored ? 1 - (face.box.x + face.box.width) : face.box.x;
+        const bx = offsetX + normX * renderW;
+        const by = offsetY + face.box.y * renderH;
+        const bw = face.box.width * renderW;
+        const bh = face.box.height * renderH;
+
+        const corner = Math.max(12, Math.min(bw, bh) * 0.22);
+        ctx.strokeStyle = isSelected ? "rgba(180, 207, 120, 0.92)" : "rgba(245, 248, 242, 0.45)";
+        ctx.lineWidth = (isSelected ? 2.4 : 1.5) * dpr;
+        ctx.lineCap = "round";
+
+        const drawCorner = (x1: number, y1: number, dx: number, dy: number) => {
+          ctx.beginPath();
+          ctx.moveTo(x1 + dx * corner, y1);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x1, y1 + dy * corner);
+          ctx.stroke();
+        };
+
+        drawCorner(bx, by, 1, 1);
+        drawCorner(bx + bw, by, -1, 1);
+        drawCorner(bx, by + bh, 1, -1);
+        drawCorner(bx + bw, by + bh, -1, -1);
+
+        ctx.fillStyle = isSelected ? "rgba(23, 59, 37, 0.82)" : "rgba(7, 20, 13, 0.65)";
+        ctx.beginPath();
+        ctx.roundRect(bx, Math.max(4, by - 26 * dpr), 74 * dpr, 20 * dpr, 10 * dpr);
+        ctx.fill();
+        ctx.fillStyle = "#F5F8F2";
+        ctx.font = `${11 * dpr}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(`Face #${face.trackId}`, bx + 10 * dpr, Math.max(18 * dpr, by - 12 * dpr));
+
+        // Draw full facial contour wireframe during scan, subtle landmark dots during live tracking
+        if (isSelected && face.landmarks.length > 0) {
+          if (scanningModeRef.current) {
+            ctx.strokeStyle = "rgba(180, 207, 120, 0.65)";
+            ctx.lineWidth = 1.4 * dpr;
+            drawPath(face.landmarks, FACE_OVAL_PATH);
+            drawPath(face.landmarks, LEFT_BROW_PATH);
+            drawPath(face.landmarks, RIGHT_BROW_PATH);
+            drawPath(face.landmarks, NOSE_BRIDGE_PATH);
+            drawPath(face.landmarks, LIPS_OUTER_PATH);
+            drawPath(face.landmarks, LEFT_EYE_PATH);
+            drawPath(face.landmarks, RIGHT_EYE_PATH);
+          }
+          ctx.fillStyle = "rgba(245, 248, 242, 0.6)";
+          for (let i = 0; i < face.landmarks.length; i += 8) {
+            const pt = toScreen(face.landmarks[i]);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 1.35 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    };
+
+    const tick = () => {
+      rafId = requestAnimationFrame(tick);
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      if (!landmarkerRef.current) return;
+
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const result = landmarkerRef.current.detectForVideo(video, performance.now());
+        const rawFaces = (result.faceLandmarks || []).map((lms) => {
+          let minX = 1,
+            minY = 1,
+            maxX = 0,
+            maxY = 0;
+          for (const pt of lms) {
+            if (pt.x < minX) minX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y > maxY) maxY = pt.y;
+          }
+          const padX = (maxX - minX) * 0.14;
+          const padY = (maxY - minY) * 0.18;
+          const x = Math.max(0, minX - padX);
+          const y = Math.max(0, minY - padY);
+          const width = Math.min(1 - x, maxX - minX + padX * 2);
+          const height = Math.min(1 - y, maxY - minY + padY * 2);
+          return {
+            box: { x, y, width, height },
+            landmarks: lms.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+            yaw: computeDisplayYaw(lms, mirrored),
+          };
+        });
+
+        const tracked = assignTrackingIds(rawFaces);
+        latestFacesRef.current = tracked;
+
+        // Extract live 52 ARKit blendshapes + head pose for active face without causing React re-renders
+        if (tracked.length > 0) {
+          const activeIdx = Math.max(
+            0,
+            tracked.findIndex((f) => f.trackId === selectedIdRef.current)
+          );
+          const chosenFace = tracked[activeIdx] || tracked[0];
+          const lms = chosenFace.landmarks;
+          const bsMap: Record<string, number> = {};
+          const cats = result.faceBlendshapes?.[activeIdx]?.categories;
+          if (cats) {
+            for (const c of cats) {
+              bsMap[c.categoryName] = c.score;
+            }
+          }
+          let headPitch = 0;
+          let headRoll = 0;
+          if (lms.length >= 264) {
+            headRoll =
+              Math.atan2(lms[263].y - lms[33].y, lms[263].x - lms[33].x) *
+              (mirrored ? -0.6 : 0.6);
+            const midFaceY = (lms[10].y + lms[152].y) * 0.5;
+            const faceSpan = Math.max(0.05, lms[152].y - lms[10].y);
+            headPitch = Math.max(-0.28, Math.min(0.28, ((lms[1].y - midFaceY) / faceSpan - 0.04) * 0.75));
+          }
+          latestReactionRef.current = {
+            blendshapes: bsMap,
+            headPitch,
+            headYaw: Math.max(-0.38, Math.min(0.38, chosenFace.yaw * 0.42)),
+            headRoll,
+          };
+        } else {
+          latestReactionRef.current = null;
+        }
+
+        setFaces(tracked);
+        if (
+          tracked.length > 0 &&
+          (!selectedIdRef.current || !tracked.some((f) => f.trackId === selectedIdRef.current))
+        ) {
+          setSelectedTrackId(tracked[0].trackId);
+        }
+        drawOverlay(tracked);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [active, mirrored, videoRef, overlayCanvasRef]);
+
+  const getActiveFaceSnapshot = useCallback((): TrackedFace | null => {
+    const list = latestFacesRef.current;
+    return list.find((f) => f.trackId === selectedIdRef.current) || list[0] || null;
+  }, []);
+
+  const getLiveReaction = useCallback((): LiveFaceReaction | null => {
+    return latestReactionRef.current;
+  }, []);
+
+  const captureFaceFrame = useCallback((): {
+    image: string;
+    isPreCropped: boolean;
+    selectedFaceBox?: TrackedFace["box"];
+  } | null => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      return null;
+    }
+
+    if (!cropCanvasRef.current) {
+      cropCanvasRef.current = document.createElement("canvas");
+    }
+    const canvas = cropCanvasRef.current;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    const chosen = getActiveFaceSnapshot();
+
+    if (chosen) {
+      const sx = Math.max(0, Math.floor(chosen.box.x * video.videoWidth));
+      const sy = Math.max(0, Math.floor(chosen.box.y * video.videoHeight));
+      const sw = Math.max(
+        48,
+        Math.min(video.videoWidth - sx, Math.floor(chosen.box.width * video.videoWidth))
+      );
+      const sh = Math.max(
+        48,
+        Math.min(video.videoHeight - sy, Math.floor(chosen.box.height * video.videoHeight))
+      );
+      canvas.width = 192;
+      canvas.height = 192;
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 192, 192);
+      return {
+        image: canvas.toDataURL("image/jpeg", 0.9),
+        isPreCropped: true,
+        selectedFaceBox: chosen.box,
+      };
+    }
+
+    const targetW = Math.min(640, video.videoWidth);
+    const targetH = Math.round((targetW / video.videoWidth) * video.videoHeight);
+    canvas.width = targetW;
+    canvas.height = targetH;
+    ctx.drawImage(video, 0, 0, targetW, targetH);
+    return {
+      image: canvas.toDataURL("image/jpeg", 0.86),
+      isPreCropped: false,
+    };
+  }, [getActiveFaceSnapshot, videoRef]);
+
+  return {
+    faces,
+    selectedTrackId,
+    setSelectedTrackId,
+    landmarkerReady,
+    trackerWarning,
+    getActiveFaceSnapshot,
+    getLiveReaction,
+    captureFaceFrame,
+  };
+}

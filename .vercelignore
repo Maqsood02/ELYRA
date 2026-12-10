@@ -1,0 +1,13 @@
+ai-service/
+java-backend/
+node-api/
+database/
+docker/
+docs/
+start-elyra.ps1
+docker-compose.yml
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+.git/
+*.log

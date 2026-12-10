@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: elyra-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-elyra}
+      POSTGRES_USER: ${POSTGRES_USER:-elyra_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elyra_dev_password_change_me}
+    volumes:
+      - elyra_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-elyra_app} -d ${POSTGRES_DB:-elyra}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - elyra-internal
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: ../docker/ai-service.Dockerfile
+    container_name: elyra-ai-service
+    environment:
+      ELYRA_AI_HOST: 0.0.0.0
+      ELYRA_AI_PORT: 8001
+      ELYRA_AI_INTERNAL_SERVICE_TOKEN: ${ELYRA_AI_INTERNAL_SERVICE_TOKEN:-dev-internal-ai-secret-change-in-production}
+      ELYRA_AI_EXPECTED_MODEL_SHA256: ${ELYRA_AI_EXPECTED_MODEL_SHA256:-}
+      ELYRA_AI_CONFIDENCE_THRESHOLD: ${ELYRA_AI_CONFIDENCE_THRESHOLD:-0.45}
+    volumes:
+      - ./ai-service/model:/app/model:ro
+    networks:
+      - elyra-internal
+
+  java-backend:
+    build:
+      context: ./java-backend
+      dockerfile: ../docker/java-backend.Dockerfile
+    container_name: elyra-java-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_BACKEND_PORT: 8085
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-elyra}
+      POSTGRES_USER: ${POSTGRES_USER:-elyra_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elyra_dev_password_change_me}
+      ELYRA_JWT_SECRET: ${ELYRA_JWT_SECRET:-dev-only-256-bit-jwt-signing-key-for-elyra-change-in-production-env-2026}
+      ELYRA_AI_SERVICE_URL: http://ai-service:8001
+      ELYRA_AI_INTERNAL_SERVICE_TOKEN: ${ELYRA_AI_INTERNAL_SERVICE_TOKEN:-dev-internal-ai-secret-change-in-production}
+      ELYRA_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:4000,http://localhost
+    volumes:
+      - elyra_reports:/app/reports-storage
+    networks:
+      - elyra-internal
+
+  node-api:
+    build:
+      context: ./node-api
+      dockerfile: ../docker/node-api.Dockerfile
+    container_name: elyra-node-api
+    depends_on:
+      - java-backend
+      - ai-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NODE_API_PORT: 4000
+      JAVA_BACKEND_URL: http://java-backend:8085
+      ELYRA_AI_SERVICE_URL: http://ai-service:8001
+      ELYRA_AI_INTERNAL_SERVICE_TOKEN: ${ELYRA_AI_INTERNAL_SERVICE_TOKEN:-dev-internal-ai-secret-change-in-production}
+      ELYRA_ALLOWED_ORIGINS: ${ELYRA_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
+    ports:
+      - "4000:4000"
+    networks:
+      - elyra-internal
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: elyra-frontend
+    depends_on:
+      - node-api
+    ports:
+      - "80:80"
+    networks:
+      - elyra-internal
+
+volumes:
+  elyra_pgdata:
+  elyra_reports:
+
+networks:
+  elyra-internal:
+    driver: bridge
+

@@ -1,0 +1,129 @@
+import request from "supertest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { createApp } from "./app.js";
+import { aiClient, javaClient } from "./services/upstreamClients.js";
+
+describe("ELYRA Node.js Integration Gateway", () => {
+  const app = createApp();
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("responds healthy on /api/health", async () => {
+    const res = await request(app).get("/api/health");
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("UP");
+    expect(res.body.service).toBe("elyra-node-api");
+  });
+
+  it("returns 200 unauthenticated on /api/auth/session when no cookies exist", async () => {
+    const res = await request(app).get("/api/auth/session");
+    expect(res.status).toBe(200);
+    expect(res.body.authenticated).toBe(false);
+    expect(res.body.user).toBeNull();
+  });
+
+  it("issues CSRF cookie and rejects state-changing requests without matching CSRF header", async () => {
+    const csrfRes = await request(app).get("/api/auth/csrf");
+    expect(csrfRes.status).toBe(200);
+    expect(csrfRes.body.csrfToken).toBeTruthy();
+
+    const rejected = await request(app)
+      .post("/api/inference/analyze")
+      .send({ image: "a".repeat(32) });
+    expect(rejected.status).toBe(403);
+    expect(rejected.body.error).toBe("CSRF_VALIDATION_FAILED");
+  });
+
+  it("stores tokens in HttpOnly cookies on login instead of leaking JWTs to browser JS", async () => {
+    vi.spyOn(javaClient, "post").mockResolvedValueOnce({
+      status: 200,
+      data: {
+        accessToken: "jwt-secret-access",
+        refreshToken: "opaque-refresh-token",
+        user: { id: "111", name: "Test", email: "test@elyra.ai", role: "ROLE_USER" },
+      },
+    } as never);
+
+    const res = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "test@elyra.ai", password: "StrongPass!2026" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.authenticated).toBe(true);
+    expect(res.body.accessToken).toBeUndefined();
+    expect(res.body.refreshToken).toBeUndefined();
+
+    const setCookies = res.headers["set-cookie"] as unknown as string[];
+    expect(setCookies.some((c) => c.includes("elyra_access_token=jwt-secret-access") && c.includes("HttpOnly"))).toBe(true);
+    expect(setCookies.some((c) => c.includes("elyra_refresh_token=opaque-refresh-token") && c.includes("HttpOnly"))).toBe(true);
+  });
+
+  it("validates inference input and rejects unauthenticated frame calls", async () => {
+    const csrfRes = await request(app).get("/api/auth/csrf");
+    const csrfToken = csrfRes.body.csrfToken;
+    const cookies = csrfRes.headers["set-cookie"];
+
+    const badPayload = await request(app)
+      .post("/api/inference/analyze")
+      .set("Cookie", cookies)
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({ image: "tiny" });
+    expect(badPayload.status).toBe(400);
+
+    const unauth = await request(app)
+      .post("/api/inference/analyze")
+      .set("Cookie", cookies)
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({ image: "data:image/png;base64," + "A".repeat(40) });
+    expect(unauth.status).toBe(401);
+  });
+
+  it("orchestrates authenticated inference via Python AI service and saves to Java", async () => {
+    vi.spyOn(javaClient, "get").mockResolvedValueOnce({
+      status: 200,
+      data: { id: "user-1", email: "test@elyra.ai" },
+    } as never);
+    vi.spyOn(aiClient, "post").mockResolvedValueOnce({
+      status: 200,
+      data: {
+        success: true,
+        modelVersion: "1.0.0-fer2013",
+        modelName: "Custom_CNN_Emotion_Recognition",
+        predictedExpression: "happy",
+        confidence: 0.91,
+        uncertain: false,
+        confidenceThreshold: 0.45,
+        probabilities: { angry: 0.01, disgust: 0.01, fear: 0.01, happy: 0.91, neutral: 0.04, sad: 0.01, surprise: 0.01 },
+        faceDetected: true,
+        facesCount: 1,
+        inferenceLatencyMs: 11.2,
+      },
+    } as never);
+    const javaPostSpy = vi.spyOn(javaClient, "post").mockResolvedValueOnce({
+      status: 201,
+      data: { id: 99 },
+    } as never);
+
+    const csrfRes = await request(app).get("/api/auth/csrf");
+    const csrfToken = csrfRes.body.csrfToken;
+
+    const res = await request(app)
+      .post("/api/inference/analyze")
+      .set("Cookie", [`XSRF-TOKEN=${csrfToken}`, "elyra_access_token=valid-jwt"])
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({
+        image: "data:image/png;base64," + "A".repeat(40),
+        isPreCropped: true,
+        sessionId: "11111111-1111-4111-8111-111111111111",
+        saveResult: true,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.predictedExpression).toBe("happy");
+    expect(res.body.persistedRecordId).toBe(99);
+    expect(javaPostSpy).toHaveBeenCalledTimes(1);
+  });
+});
+

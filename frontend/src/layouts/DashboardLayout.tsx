@@ -1,0 +1,272 @@
+import React, { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Activity,
+  BarChart3,
+  Brain,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  History,
+  Image as ImageIcon,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useAuth } from "../contexts/AuthContext";
+import { api } from "../services/apiClient";
+import type { ModelStatus } from "../types/elyra";
+import { EmotiSenseLogo } from "../components/EmotiSenseLogo";
+import { ElyraLogo } from "../components/ElyraLogo";
+import { GlassCircleButton } from "../components/LiquidGlass";
+
+const NAV_ITEMS = [
+  { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
+  { to: "/app/live", label: "Live Analysis", icon: Camera },
+  { to: "/app/upload", label: "Image Analysis", icon: ImageIcon },
+  { to: "/app/avatar", label: "2D Avatar Studio", icon: Sparkles },
+  { to: "/app/insights", label: "Insights & Charts", icon: BarChart3 },
+  { to: "/app/history", label: "Analysis History", icon: History },
+  { to: "/app/reports", label: "Download Reports", icon: FileText },
+  { to: "/app/about", label: "About & Tech", icon: Brain },
+  { to: "/app/settings", label: "Settings", icon: Settings },
+];
+
+export const DashboardLayout: React.FC = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    let mounted = true;
+    api.model
+      .status()
+      .then((s) => {
+        if (mounted) setModelStatus(s);
+      })
+      .catch(() => {
+        if (mounted) setModelStatus(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
+
+  const statusTone =
+    modelStatus?.status === "READY"
+      ? "bg-[#829A55]"
+      : modelStatus?.status === "WEIGHTS_MISSING"
+      ? "bg-amber-400"
+      : "bg-red-400";
+
+  const statusText =
+    modelStatus?.status === "READY"
+      ? "CNN Active"
+      : modelStatus?.status === "WEIGHTS_MISSING"
+      ? "Weights Missing"
+      : "AI Service Offline";
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between px-1">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#829A55] rounded-2xl"
+          >
+            <EmotiSenseLogo showWordmark={!collapsed} subtitle={!collapsed ? "Emotional AI Platform" : undefined} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden lg:inline-flex liquid-circle h-8 w-8 items-center justify-center text-[#A8B5A5] hover:text-[#F5F8F2]"
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <nav className="space-y-1.5" aria-label="Dashboard navigation">
+          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium transition-all ${
+                  isActive
+                    ? "liquid-capsule text-[#F5F8F2] border-white/35"
+                    : "text-[#A8B5A5] hover:text-[#F5F8F2] hover:bg-white/[0.06]"
+                } ${collapsed ? "justify-center px-2" : ""}`
+              }
+              title={collapsed ? label : undefined}
+            >
+              <span className="liquid-well inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                <Icon className="h-4 w-4 text-[#F5F8F2]" />
+              </span>
+              {!collapsed && <span className="truncate">{label}</span>}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <div className="space-y-3 pt-4 border-t border-white/10">
+        {!collapsed && (
+          <div className="liquid-glass rounded-2xl p-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[#A8B5A5]">Model Engine</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#F5F8F2]">
+                <span className={`h-2 w-2 rounded-full ${statusTone}`} />
+                {statusText}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#A8B5A5] truncate font-mono">
+              {modelStatus?.modelName || "Custom_CNN_Emotion_Recognition"}
+            </p>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className={`w-full liquid-capsule flex items-center gap-3 px-3 py-2 text-sm text-[#A8B5A5] hover:text-[#F5F8F2] ${
+            collapsed ? "justify-center" : ""
+          }`}
+        >
+          <span className="liquid-well inline-flex h-8 w-8 items-center justify-center rounded-full shrink-0">
+            <LogOut className="h-4 w-4" />
+          </span>
+          {!collapsed && <span>Sign Out</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden lg:block shrink-0 transition-all duration-300 p-4 pr-0 ${
+          collapsed ? "w-[96px]" : "w-[272px]"
+        }`}
+      >
+        <div className="liquid-glass rounded-[32px] h-[calc(100vh-2rem)] sticky top-4">
+          {sidebarContent}
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 lg:hidden bg-black/65 backdrop-blur-sm flex"
+          >
+            <motion.div
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="w-72 p-3 h-full"
+            >
+              <div className="liquid-glass rounded-[28px] h-full relative">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="liquid-circle h-9 w-9 inline-flex items-center justify-center absolute top-4 right-4 z-10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+                {sidebarContent}
+              </div>
+            </motion.div>
+            <div className="flex-1" onClick={() => setMobileOpen(false)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col p-4 lg:p-6 gap-5">
+        <header className="liquid-glass rounded-[24px] px-4 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <GlassCircleButton
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden h-10 w-10"
+            >
+              <Menu className="h-5 w-5" />
+            </GlassCircleButton>
+            <div>
+              <p className="text-xs uppercase tracking-[0.14em] text-[#A8B5A5]">
+                ELYRA Workspace
+              </p>
+              <h1 className="text-sm sm:text-base font-semibold text-[#F5F8F2]">
+                {NAV_ITEMS.find((n) => location.pathname.startsWith(n.to))?.label || "Dashboard"}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex liquid-capsule px-3 py-1.5 items-center gap-2 text-xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#829A55]" />
+              <span className="text-[#A8B5A5]">Integrity:</span>
+              <span className="text-[#F5F8F2] font-medium">
+                {modelStatus?.integrityVerified ? "SHA-256 Verified" : statusText}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate("/app/settings")}
+              className="liquid-capsule px-3 py-1.5 flex items-center gap-2.5 text-sm"
+            >
+              <span className="liquid-well h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold text-[#F5F8F2]">
+                {user?.name?.charAt(0).toUpperCase() || "U"}
+              </span>
+              <span className="hidden md:inline text-[#F5F8F2] font-medium max-w-[140px] truncate">
+                {user?.name || "Account"}
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 min-w-0">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+    </div>
+  );
+};
+

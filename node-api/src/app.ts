@@ -1,0 +1,53 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { config } from "./config/env.js";
+import { generalRateLimiter, verifyCsrfProtection } from "./middleware/security.js";
+import { authRouter } from "./routes/authRoutes.js";
+import { inferenceRouter } from "./routes/inferenceRoutes.js";
+import { proxyRouter } from "./routes/proxyRoutes.js";
+
+export function createApp() {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "same-site" },
+    })
+  );
+  app.use(
+    cors({
+      origin: config.frontendOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-XSRF-TOKEN", "X-Requested-With"],
+      exposedHeaders: ["X-Report-SHA256", "Content-Disposition"],
+    })
+  );
+  app.use(generalRateLimiter);
+  app.use(cookieParser());
+  app.use("/api/model/upload", express.raw({ type: "application/octet-stream", limit: "35mb" }));
+  app.use(express.json({ limit: "3mb" }));
+  app.use(verifyCsrfProtection);
+
+  app.get("/api/health", (_req, res) => {
+    res.json({
+      status: "UP",
+      service: "elyra-node-api",
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use("/api/auth", authRouter);
+  app.use("/api/inference", inferenceRouter);
+  app.use("/api", proxyRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: "NOT_FOUND", message: "API route not found." });
+  });
+
+  return app;
+}
+

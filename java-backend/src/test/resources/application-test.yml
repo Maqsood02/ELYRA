@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:elyratest;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+elyra:
+  security:
+    jwt-secret: test-only-256-bit-jwt-signing-key-for-elyra-integration-tests-2026
+    access-token-ttl-seconds: 900
+    refresh-token-ttl-seconds: 604800
+    max-failed-login-attempts: 3
+    lockout-duration-seconds: 60
+  reports:
+    storage-dir: target/test-reports
+

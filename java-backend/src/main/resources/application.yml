@@ -1,0 +1,38 @@
+server:
+  port: ${JAVA_BACKEND_PORT:8085}
+
+spring:
+  application:
+    name: elyra-java-backend
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/elyra}
+    username: ${POSTGRES_USER:elyra_app}
+    password: ${POSTGRES_PASSWORD:elyra_dev_password_change_me}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+elyra:
+  security:
+    jwt-secret: ${ELYRA_JWT_SECRET:dev-only-256-bit-jwt-signing-key-for-elyra-change-in-production-env-2026}
+    access-token-ttl-seconds: ${ELYRA_ACCESS_TTL_SECONDS:900}
+    refresh-token-ttl-seconds: ${ELYRA_REFRESH_TTL_SECONDS:604800}
+    password-reset-ttl-seconds: ${ELYRA_RESET_TTL_SECONDS:900}
+    max-failed-login-attempts: ${ELYRA_MAX_FAILED_LOGINS:5}
+    lockout-duration-seconds: ${ELYRA_LOCKOUT_SECONDS:900}
+    allowed-origins: ${ELYRA_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4000}
+  ai:
+    service-url: ${ELYRA_AI_SERVICE_URL:http://localhost:8001}
+    internal-service-token: ${ELYRA_AI_INTERNAL_SERVICE_TOKEN:dev-internal-ai-secret-change-in-production}
+  reports:
+    storage-dir: ${ELYRA_REPORTS_DIR:./reports-storage}
+
