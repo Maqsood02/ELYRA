@@ -44,21 +44,21 @@ export const LandingPage: React.FC = () => {
           aria-label="Primary Navigation"
           className="mx-auto max-w-7xl liquid-glass rounded-full px-5 py-3 flex items-center justify-between gap-4"
         >
-          <Link to="/" className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#829A55] rounded-full">
+          <Link to="/" className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D7326] rounded-full">
             <ElyraLogo subtitle="AR Emotion AI" />
           </Link>
 
-          <div className="hidden md:flex items-center gap-7 text-sm text-[#A8B5A5]">
-            <a href="#home" className="hover:text-[#F5F8F2] transition-colors">
+          <div className="hidden md:flex items-center gap-7 text-sm text-[#506658]">
+            <a href="#home" className="hover:text-[#12261A] transition-colors">
               Home
             </a>
-            <a href="#features" className="hover:text-[#F5F8F2] transition-colors">
+            <a href="#features" className="hover:text-[#12261A] transition-colors">
               Features
             </a>
-            <a href="#how-it-works" className="hover:text-[#F5F8F2] transition-colors">
+            <a href="#how-it-works" className="hover:text-[#12261A] transition-colors">
               How It Works
             </a>
-            <a href="#about" className="hover:text-[#F5F8F2] transition-colors">
+            <a href="#about" className="hover:text-[#12261A] transition-colors">
               About
             </a>
           </div>
@@ -75,7 +75,7 @@ export const LandingPage: React.FC = () => {
               <>
                 <Link
                   to="/login"
-                  className="hidden sm:inline-flex liquid-capsule px-4 py-2 text-sm text-[#F5F8F2]"
+                  className="hidden sm:inline-flex liquid-capsule px-4 py-2 text-sm text-[#12261A]"
                 >
                   Sign In
                 </Link>
@@ -100,16 +100,16 @@ export const LandingPage: React.FC = () => {
             transition={{ duration: 0.55 }}
             className="lg:col-span-6 space-y-6"
           >
-            <div className="liquid-capsule inline-flex items-center gap-2.5 px-3.5 py-1.5 text-xs text-[#A8B5A5]">
-              <span className="h-2 w-2 rounded-full bg-[#829A55]" />
+            <div className="liquid-capsule inline-flex items-center gap-2.5 px-3.5 py-1.5 text-xs text-[#506658]">
+              <span className="h-2 w-2 rounded-full bg-[#4D7326]" />
               <span>Deep Learning CNN + Three.js AR Avatar Platform</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.08] text-[#F5F8F2]">
+            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.08] text-[#12261A]">
               Understand Expressions. Build Emotional Intelligence.
             </h1>
 
-            <p className="text-base sm:text-lg text-[#A8B5A5] leading-relaxed max-w-xl">
+            <p className="text-base sm:text-lg text-[#506658] leading-relaxed max-w-xl">
               Explore your visible facial expressions through intelligent, real-time facial analysis and
               interactive augmented reality.
             </p>
@@ -134,16 +134,16 @@ export const LandingPage: React.FC = () => {
 
             <div className="grid grid-cols-3 gap-4 pt-4 max-w-lg">
               <div className="liquid-glass rounded-2xl p-3.5">
-                <p className="text-xs text-[#A8B5A5]">CNN Classes</p>
-                <p className="text-xl font-semibold text-[#F5F8F2] mt-0.5">7 Emotions</p>
+                <p className="text-xs text-[#506658]">CNN Classes</p>
+                <p className="text-xl font-semibold text-[#12261A] mt-0.5">7 Emotions</p>
               </div>
               <div className="liquid-glass rounded-2xl p-3.5">
-                <p className="text-xs text-[#A8B5A5]">Input Tensor</p>
-                <p className="text-xl font-semibold text-[#F5F8F2] mt-0.5 font-mono">48×48×1</p>
+                <p className="text-xs text-[#506658]">Input Tensor</p>
+                <p className="text-xl font-semibold text-[#12261A] mt-0.5 font-mono">48×48×1</p>
               </div>
               <div className="liquid-glass rounded-2xl p-3.5">
-                <p className="text-xs text-[#A8B5A5]">Auth &amp; Hash</p>
-                <p className="text-xl font-semibold text-[#F5F8F2] mt-0.5">Argon2id</p>
+                <p className="text-xs text-[#506658]">Auth &amp; Hash</p>
+                <p className="text-xl font-semibold text-[#12261A] mt-0.5">Argon2id</p>
               </div>
             </div>
           </motion.div>
@@ -158,7 +158,7 @@ export const LandingPage: React.FC = () => {
             <GlassCard className="p-4 sm:p-6 relative overflow-hidden">
               <div className="flex items-center justify-between mb-3">
                 <div className="liquid-capsule px-3.5 py-1.5 flex items-center gap-2 text-xs">
-                  <Sparkles className="h-3.5 w-3.5 text-[#829A55]" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#4D7326]" />
                   <span>Interactive AR Avatar Preview</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -173,14 +173,14 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="h-[360px] sm:h-[400px] rounded-[22px] bg-gradient-to-b from-[#102719]/75 to-[#07140D]/90 border border-white/10 relative overflow-hidden">
+              <div className="h-[360px] sm:h-[400px] rounded-[22px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 relative overflow-hidden">
                 <Avatar3D expression={currentDemoExpression} lightingPreset="botanical" />
                 <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
                   <div className="liquid-capsule px-3.5 py-1.5 text-xs">
-                    <span className="text-[#A8B5A5]">3D Rig Demo Pose: </span>
-                    <span className="capitalize font-semibold text-[#F5F8F2]">{currentDemoExpression}</span>
+                    <span className="text-[#506658]">3D Rig Demo Pose: </span>
+                    <span className="capitalize font-semibold text-[#12261A]">{currentDemoExpression}</span>
                   </div>
-                  <div className="liquid-capsule px-3 py-1.5 text-[11px] text-[#A8B5A5]">
+                  <div className="liquid-capsule px-3 py-1.5 text-[11px] text-[#506658]">
                     Drag to Orbit · Scroll to Zoom
                   </div>
                 </div>
@@ -195,12 +195,12 @@ export const LandingPage: React.FC = () => {
         <GlassCard className="p-8 sm:p-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-3">
-              <p className="text-xs uppercase tracking-[0.18em] text-[#829A55]">Human-Computer Interaction</p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">
+              <p className="text-xs uppercase tracking-[0.18em] text-[#4D7326]">Human-Computer Interaction</p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#12261A]">
                 Beyond Keyboard, Mouse, and Touch
               </h2>
             </div>
-            <div className="lg:col-span-7 text-[#A8B5A5] space-y-3 leading-relaxed text-sm sm:text-base">
+            <div className="lg:col-span-7 text-[#506658] space-y-3 leading-relaxed text-sm sm:text-base">
               <p>
                 Conventional human-computer interfaces rely exclusively on manual inputs. ELYRA bridges
                 affective computing and augmented reality by recognizing visible facial expressions in
@@ -219,8 +219,8 @@ export const LandingPage: React.FC = () => {
       {/* 2. Features */}
       <section id="features" className="mx-auto max-w-7xl w-full px-4 sm:px-8 py-14 space-y-8">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs uppercase tracking-[0.18em] text-[#829A55]">Platform Capabilities</p>
-          <h2 className="text-3xl font-bold text-[#F5F8F2]">Engineered End-to-End</h2>
+          <p className="text-xs uppercase tracking-[0.18em] text-[#4D7326]">Platform Capabilities</p>
+          <h2 className="text-3xl font-bold text-[#12261A]">Engineered End-to-End</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -258,10 +258,10 @@ export const LandingPage: React.FC = () => {
           ].map((item) => (
             <GlassCard key={item.title} interactive className="space-y-3">
               <div className="liquid-well h-11 w-11 rounded-full inline-flex items-center justify-center">
-                <item.icon className="h-5 w-5 text-[#F5F8F2]" />
+                <item.icon className="h-5 w-5 text-[#12261A]" />
               </div>
-              <h3 className="text-lg font-semibold text-[#F5F8F2]">{item.title}</h3>
-              <p className="text-sm text-[#A8B5A5] leading-relaxed">{item.desc}</p>
+              <h3 className="text-lg font-semibold text-[#12261A]">{item.title}</h3>
+              <p className="text-sm text-[#506658] leading-relaxed">{item.desc}</p>
             </GlassCard>
           ))}
         </div>
@@ -270,8 +270,8 @@ export const LandingPage: React.FC = () => {
       {/* 3. How It Works */}
       <section id="how-it-works" className="mx-auto max-w-7xl w-full px-4 sm:px-8 py-14 space-y-8">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs uppercase tracking-[0.18em] text-[#829A55]">Inference Pipeline</p>
-          <h2 className="text-3xl font-bold text-[#F5F8F2]">How ELYRA Processes Each Frame</h2>
+          <p className="text-xs uppercase tracking-[0.18em] text-[#4D7326]">Inference Pipeline</p>
+          <h2 className="text-3xl font-bold text-[#12261A]">How ELYRA Processes Each Frame</h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -298,11 +298,11 @@ export const LandingPage: React.FC = () => {
             },
           ].map((s) => (
             <GlassCard key={s.step} className="space-y-3">
-              <span className="liquid-capsule inline-flex px-3 py-1 text-xs font-mono text-[#829A55]">
+              <span className="liquid-capsule inline-flex px-3 py-1 text-xs font-mono text-[#4D7326]">
                 Step {s.step}
               </span>
-              <h3 className="text-base font-semibold text-[#F5F8F2]">{s.title}</h3>
-              <p className="text-sm text-[#A8B5A5] leading-relaxed">{s.desc}</p>
+              <h3 className="text-base font-semibold text-[#12261A]">{s.title}</h3>
+              <p className="text-sm text-[#506658] leading-relaxed">{s.desc}</p>
             </GlassCard>
           ))}
         </div>
@@ -317,11 +317,11 @@ export const LandingPage: React.FC = () => {
             </span>
             <h3 className="text-lg font-semibold">AI Technology</h3>
           </div>
-          <p className="text-sm text-[#A8B5A5] leading-relaxed">
+          <p className="text-sm text-[#506658] leading-relaxed">
             Powered by `Custom_CNN_Emotion_Recognition` (1,470,055 parameters across 3 convolutional
             blocks + BatchNorm + Dropout), selected from FER-2013 benchmarking with{" "}
-            <strong className="text-[#F5F8F2]">61.28% test accuracy</strong> and{" "}
-            <strong className="text-[#F5F8F2]">61.98% validation accuracy</strong>.
+            <strong className="text-[#12261A]">61.28% test accuracy</strong> and{" "}
+            <strong className="text-[#12261A]">61.98% validation accuracy</strong>.
           </p>
         </GlassCard>
 
@@ -332,7 +332,7 @@ export const LandingPage: React.FC = () => {
             </span>
             <h3 className="text-lg font-semibold">3D AR Avatar</h3>
           </div>
-          <p className="text-sm text-[#A8B5A5] leading-relaxed">
+          <p className="text-sm text-[#506658] leading-relaxed">
             Built in Three.js with vertex morph targets (`smile`, `frown`, `mouthOpen`, `lipPress`,
             `noseScrunch`, `browRaise`, `browFurrow`), articulated eyelids, and support for external
             Blender `.glb` blend-shape models.
@@ -346,7 +346,7 @@ export const LandingPage: React.FC = () => {
             </span>
             <h3 className="text-lg font-semibold">Privacy &amp; Security</h3>
           </div>
-          <p className="text-sm text-[#A8B5A5] leading-relaxed">
+          <p className="text-sm text-[#506658] leading-relaxed">
             Protected across every tier: HttpOnly cookie BFF, CSRF validation, Argon2id password
             hashing, rotating refresh tokens with reuse revocation, SHA-256 model integrity checks,
             and strict per-user PostgreSQL isolation.
@@ -357,10 +357,10 @@ export const LandingPage: React.FC = () => {
       {/* 7. Final Call to Action */}
       <section className="mx-auto max-w-7xl w-full px-4 sm:px-8 py-14">
         <GlassCard className="p-8 sm:p-12 text-center space-y-5">
-          <h2 className="text-3xl sm:text-4xl font-bold text-[#F5F8F2]">
+          <h2 className="text-3xl sm:text-4xl font-bold text-[#12261A]">
             Ready to Experience Real-Time Expression Intelligence?
           </h2>
-          <p className="text-[#A8B5A5] max-w-2xl mx-auto text-sm sm:text-base">
+          <p className="text-[#506658] max-w-2xl mx-auto text-sm sm:text-base">
             Sign in or create an account to launch live webcam expression tracking, control the
             interactive 3D AR avatar, and export verified session reports.
           </p>
@@ -385,8 +385,8 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 8. Professional Footer */}
-      <footer className="mx-auto max-w-7xl w-full px-4 sm:px-8 pb-10 pt-6 border-t border-white/10">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#A8B5A5]">
+      <footer className="mx-auto max-w-7xl w-full px-4 sm:px-8 pb-10 pt-6 border-t border-[#12261A]/10">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#506658]">
           <ElyraLogo size={30} showWordmark={true} />
           <p>
             ELYRA — AI-Based Human Emotion Recognition with Augmented Reality Avatar · React · Node.js · Spring Boot · TensorFlow CNN · PostgreSQL

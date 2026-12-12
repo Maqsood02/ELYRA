@@ -5,13 +5,13 @@ export default {
     extend: {
       colors: {
         elyra: {
-          bg: "#07140D",
-          forest: "#102719",
-          emerald: "#173B25",
-          olive: "#526B29",
-          moss: "#829A55",
-          text: "#F5F8F2",
-          muted: "#A8B5A5",
+          bg: "#F3F7F4",
+          forest: "#FFFFFF",
+          emerald: "#E6EFE8",
+          olive: "#4D7326",
+          moss: "#5C8232",
+          text: "#12261A",
+          muted: "#506658",
         },
       },
       fontFamily: {
@@ -32,4 +32,3 @@ export default {
   },
   plugins: [],
 };
-

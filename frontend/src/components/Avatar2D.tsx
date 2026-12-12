@@ -547,14 +547,14 @@ export const Avatar2D: React.FC<Avatar2DProps> = ({
 
       {/* Emotion & Confidence Indicator Badge */}
       <div className="mt-3 text-center space-y-1">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-capsule text-xs font-semibold text-[#F5F8F2]">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-capsule text-xs font-semibold text-[#12261A]">
           <span
             className="w-2 h-2 rounded-full"
             style={{ backgroundColor: auraColor.replace("0.35", "1").replace("0.25", "1") }}
           />
           <span className="capitalize">{EMOTION_LABELS[currentEmotion] || currentEmotion}</span>
           {confidence !== undefined && (
-            <span className="font-mono text-[#829A55] text-[11px]">
+            <span className="font-mono text-[#4D7326] text-[11px]">
               {(confidence * 100).toFixed(1)}%
             </span>
           )}
@@ -583,8 +583,8 @@ export const Avatar2D: React.FC<Avatar2DProps> = ({
                 onClick={() => onSelectEmotion?.(emo)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
                   isSelected
-                    ? "liquid-capsule text-[#F5F8F2] border-[#829A55]"
-                    : "text-[#A8B5A5] hover:text-[#F5F8F2] hover:bg-white/[0.06]"
+                    ? "liquid-capsule text-[#12261A] border-[#4D7326]"
+                    : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
                 }`}
               >
                 {EMOTION_LABELS[emo]}

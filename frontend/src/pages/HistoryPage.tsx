@@ -121,13 +121,13 @@ export const HistoryPage: React.FC = () => {
     <div className="space-y-6">
       <GlassCard className="p-6 flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[#829A55]">Session Archive</p>
-          <h2 className="text-2xl font-bold text-[#F5F8F2]">Analysis History</h2>
-          <p className="text-xs text-[#A8B5A5]">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326]">Session Archive</p>
+          <h2 className="text-2xl font-bold text-[#12261A]">Analysis History</h2>
+          <p className="text-xs text-[#506658]">
             Inspect detailed CNN classifications or delete personal analysis records.
           </p>
         </div>
-        <span className="liquid-capsule px-3.5 py-1.5 text-xs font-mono text-[#F5F8F2]">
+        <span className="liquid-capsule px-3.5 py-1.5 text-xs font-mono text-[#12261A]">
           {pageData?.totalElements ?? 0} Sessions
         </span>
       </GlassCard>
@@ -138,10 +138,10 @@ export const HistoryPage: React.FC = () => {
         ) : !pageData || pageData.content.length === 0 ? (
           <div className="py-14 text-center space-y-2">
             <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center mx-auto">
-              <History className="h-5 w-5 text-[#829A55]" />
+              <History className="h-5 w-5 text-[#4D7326]" />
             </span>
-            <p className="text-base font-medium text-[#F5F8F2]">No Recorded Sessions Yet</p>
-            <p className="text-xs text-[#A8B5A5]">
+            <p className="text-base font-medium text-[#12261A]">No Recorded Sessions Yet</p>
+            <p className="text-xs text-[#506658]">
               Sessions started from Live Analysis with recording enabled will appear here.
             </p>
           </div>
@@ -149,7 +149,7 @@ export const HistoryPage: React.FC = () => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="text-[#A8B5A5] border-b border-white/10">
+                <thead className="text-[#506658] border-b border-[#12261A]/10">
                   <tr>
                     <th className="py-3 pr-4 font-medium">Session ID</th>
                     <th className="py-3 pr-4 font-medium">Date &amp; Time</th>
@@ -159,24 +159,24 @@ export const HistoryPage: React.FC = () => {
                     <th className="py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10">
+                <tbody className="divide-y divide-[#12261A]/10">
                   {pageData.content.map((s) => (
-                    <tr key={s.id} className="hover:bg-white/[0.03]">
+                    <tr key={s.id} className="hover:bg-white/65">
                       <td className="py-3.5 pr-4">
-                        <p className="font-medium text-[#F5F8F2]">{s.title}</p>
-                        <p className="text-[11px] font-mono text-[#A8B5A5]">{s.id.slice(0, 8)}…</p>
+                        <p className="font-medium text-[#12261A]">{s.title}</p>
+                        <p className="text-[11px] font-mono text-[#506658]">{s.id.slice(0, 8)}…</p>
                       </td>
-                      <td className="py-3.5 pr-4 text-[#A8B5A5]">
+                      <td className="py-3.5 pr-4 text-[#506658]">
                         <div>{new Date(s.createdAt).toLocaleDateString()}</div>
                         <div className="text-[11px]">{new Date(s.createdAt).toLocaleTimeString()}</div>
                       </td>
-                      <td className="py-3.5 pr-4 font-mono text-[#F5F8F2]">
+                      <td className="py-3.5 pr-4 font-mono text-[#12261A]">
                         {s.durationSeconds}s ({s.totalFrames} frames)
                       </td>
                       <td className="py-3.5 pr-4">
                         <EmotionBadge emotion={s.dominantExpression} confidence={s.averageConfidence} />
                       </td>
-                      <td className="py-3.5 pr-4 font-mono text-xs text-[#A8B5A5]">
+                      <td className="py-3.5 pr-4 font-mono text-xs text-[#506658]">
                         {s.modelVersion}
                       </td>
                       <td className="py-3.5 text-right">
@@ -197,7 +197,7 @@ export const HistoryPage: React.FC = () => {
                             aria-label={`Delete session ${s.title}`}
                             className="h-9 w-9 hover:border-red-400/50"
                           >
-                            <Trash2 className="h-4 w-4 text-red-300" />
+                            <Trash2 className="h-4 w-4 text-red-600" />
                           </GlassCircleButton>
                         </div>
                       </td>
@@ -208,8 +208,8 @@ export const HistoryPage: React.FC = () => {
             </div>
 
             {pageData.totalPages > 1 && (
-              <div className="flex items-center justify-between pt-5 border-t border-white/10 mt-4 text-xs">
-                <span className="text-[#A8B5A5]">
+              <div className="flex items-center justify-between pt-5 border-t border-[#12261A]/10 mt-4 text-xs">
+                <span className="text-[#506658]">
                   Page {pageData.page + 1} of {pageData.totalPages}
                 </span>
                 <div className="flex items-center gap-2">
@@ -239,15 +239,15 @@ export const HistoryPage: React.FC = () => {
       {/* Session Detail Modal */}
       {detail && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12261A]/35 backdrop-blur-md p-4"
           role="dialog"
           aria-modal="true"
         >
           <GlassCard className="max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-lg font-semibold text-[#F5F8F2]">{detail.session.title}</h3>
-                <p className="text-xs font-mono text-[#A8B5A5]">{detail.session.id}</p>
+                <h3 className="text-lg font-semibold text-[#12261A]">{detail.session.title}</h3>
+                <p className="text-xs font-mono text-[#506658]">{detail.session.id}</p>
               </div>
               <GlassCircleButton
                 type="button"
@@ -270,20 +270,20 @@ export const HistoryPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#A8B5A5]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#506658]">
                 Frame Classification Log ({detail.results.length})
               </p>
               <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
                 {detail.results.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-3 py-2 text-xs"
                   >
-                    <span className="capitalize font-medium text-[#F5F8F2]">{r.expressionClass}</span>
-                    <span className="font-mono text-[#A8B5A5]">
+                    <span className="capitalize font-medium text-[#12261A]">{r.expressionClass}</span>
+                    <span className="font-mono text-[#506658]">
                       {(r.confidence * 100).toFixed(1)}% · {r.inferenceLatencyMs.toFixed(1)} ms
                     </span>
-                    <span className="text-[#A8B5A5]">
+                    <span className="text-[#506658]">
                       {new Date(r.timestamp).toLocaleTimeString()}
                     </span>
                   </div>

@@ -99,7 +99,7 @@ export const DashboardLayout: React.FC = () => {
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden lg:inline-flex liquid-circle h-8 w-8 items-center justify-center text-[#A8B5A5] hover:text-[#F5F8F2]"
+            className="hidden lg:inline-flex liquid-circle h-8 w-8 items-center justify-center text-[#506658] hover:text-[#12261A]"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -113,14 +113,14 @@ export const DashboardLayout: React.FC = () => {
               className={({ isActive }) =>
                 `group flex items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium transition-all ${
                   isActive
-                    ? "liquid-capsule text-[#F5F8F2] border-white/35"
-                    : "text-[#A8B5A5] hover:text-[#F5F8F2] hover:bg-white/[0.06]"
+                    ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
+                    : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
                 } ${collapsed ? "justify-center px-2" : ""}`
               }
               title={collapsed ? label : undefined}
             >
               <span className="liquid-well inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                <Icon className="h-4 w-4 text-[#F5F8F2]" />
+                <Icon className="h-4 w-4 text-[#4D7326]" />
               </span>
               {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
@@ -128,17 +128,17 @@ export const DashboardLayout: React.FC = () => {
         </nav>
       </div>
 
-      <div className="space-y-3 pt-4 border-t border-white/10">
+      <div className="space-y-3 pt-4 border-t border-[#12261A]/10">
         {!collapsed && (
           <div className="liquid-glass rounded-2xl p-3 text-xs space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[#A8B5A5]">Model Engine</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#F5F8F2]">
+              <span className="text-[#506658]">Model Engine</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#12261A]">
                 <span className={`h-2 w-2 rounded-full ${statusTone}`} />
                 {statusText}
               </span>
             </div>
-            <p className="text-[11px] text-[#A8B5A5] truncate font-mono">
+            <p className="text-[11px] text-[#506658] truncate font-mono">
               {modelStatus?.modelName || "Custom_CNN_Emotion_Recognition"}
             </p>
           </div>
@@ -147,11 +147,11 @@ export const DashboardLayout: React.FC = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className={`w-full liquid-capsule flex items-center gap-3 px-3 py-2 text-sm text-[#A8B5A5] hover:text-[#F5F8F2] ${
+          className={`w-full liquid-capsule flex items-center gap-3 px-3 py-2 text-sm text-[#506658] hover:text-[#12261A] ${
             collapsed ? "justify-center" : ""
           }`}
         >
-          <span className="liquid-well inline-flex h-8 w-8 items-center justify-center rounded-full shrink-0">
+          <span className="liquid-well inline-flex h-8 w-8 items-center justify-center rounded-full shrink-0 text-[#4D7326]">
             <LogOut className="h-4 w-4" />
           </span>
           {!collapsed && <span>Sign Out</span>}
@@ -180,7 +180,7 @@ export const DashboardLayout: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 lg:hidden bg-black/65 backdrop-blur-sm flex"
+            className="fixed inset-0 z-50 lg:hidden bg-[#12261A]/30 backdrop-blur-sm flex"
           >
             <motion.div
               initial={{ x: -280 }}
@@ -219,10 +219,10 @@ export const DashboardLayout: React.FC = () => {
               <Menu className="h-5 w-5" />
             </GlassCircleButton>
             <div>
-              <p className="text-xs uppercase tracking-[0.14em] text-[#A8B5A5]">
-                ELYRA Workspace
+              <p className="text-xs uppercase tracking-[0.14em] text-[#506658]">
+                EmotiSense Workspace
               </p>
-              <h1 className="text-sm sm:text-base font-semibold text-[#F5F8F2]">
+              <h1 className="text-sm sm:text-base font-semibold text-[#12261A]">
                 {NAV_ITEMS.find((n) => location.pathname.startsWith(n.to))?.label || "Dashboard"}
               </h1>
             </div>
@@ -230,9 +230,9 @@ export const DashboardLayout: React.FC = () => {
 
           <div className="flex items-center gap-3">
             <div className="hidden sm:flex liquid-capsule px-3 py-1.5 items-center gap-2 text-xs">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#829A55]" />
-              <span className="text-[#A8B5A5]">Integrity:</span>
-              <span className="text-[#F5F8F2] font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+              <span className="text-[#506658]">Integrity:</span>
+              <span className="text-[#12261A] font-medium">
                 {modelStatus?.integrityVerified ? "SHA-256 Verified" : statusText}
               </span>
             </div>
@@ -242,10 +242,10 @@ export const DashboardLayout: React.FC = () => {
               onClick={() => navigate("/app/settings")}
               className="liquid-capsule px-3 py-1.5 flex items-center gap-2.5 text-sm"
             >
-              <span className="liquid-well h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold text-[#F5F8F2]">
+              <span className="liquid-well h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold text-[#4D7326]">
                 {user?.name?.charAt(0).toUpperCase() || "U"}
               </span>
-              <span className="hidden md:inline text-[#F5F8F2] font-medium max-w-[140px] truncate">
+              <span className="hidden md:inline text-[#12261A] font-medium max-w-[140px] truncate">
                 {user?.name || "Account"}
               </span>
             </button>

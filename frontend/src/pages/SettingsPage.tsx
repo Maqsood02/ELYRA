@@ -114,25 +114,25 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-4xl">
       {statusMessage && (
-        <div className="rounded-2xl bg-[#173B25]/85 border border-[#829A55]/50 px-4 py-3 text-sm text-[#F5F8F2]">
+        <div className="rounded-2xl bg-[#E7F2E9] border border-[#4D7326]/50 px-4 py-3 text-sm text-[#12261A]">
           {statusMessage}
         </div>
       )}
       {errorMessage && (
-        <div role="alert" className="rounded-2xl bg-red-950/60 border border-red-400/40 px-4 py-3 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
           {errorMessage}
         </div>
       )}
 
       <form onSubmit={handleSavePreferences} className="space-y-6">
         <GlassCard className="space-y-4">
-          <div className="flex items-center gap-2 text-base font-semibold text-[#F5F8F2]">
-            <User className="h-4 w-4 text-[#829A55]" />
+          <div className="flex items-center gap-2 text-base font-semibold text-[#12261A]">
+            <User className="h-4 w-4 text-[#4D7326]" />
             <h3>User Profile</h3>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label htmlFor="settings-name" className="text-xs text-[#A8B5A5]">Full Name</label>
+              <label htmlFor="settings-name" className="text-xs text-[#506658]">Full Name</label>
               <input
                 id="settings-name"
                 type="text"
@@ -144,7 +144,7 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="settings-email" className="text-xs text-[#A8B5A5]">Email Address</label>
+              <label htmlFor="settings-email" className="text-xs text-[#506658]">Email Address</label>
               <input
                 id="settings-email"
                 type="email"
@@ -157,8 +157,8 @@ export const SettingsPage: React.FC = () => {
         </GlassCard>
 
         <GlassCard className="space-y-4">
-          <div className="flex items-center gap-2 text-base font-semibold text-[#F5F8F2]">
-            <Camera className="h-4 w-4 text-[#829A55]" />
+          <div className="flex items-center gap-2 text-base font-semibold text-[#12261A]">
+            <Camera className="h-4 w-4 text-[#4D7326]" />
             <h3>Camera &amp; Inference Preferences</h3>
           </div>
           <div className="flex flex-wrap gap-6 text-sm">
@@ -167,12 +167,12 @@ export const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={mirrorVideo}
                 onChange={(e) => setMirrorVideo(e.target.checked)}
-                className="accent-[#829A55] h-4 w-4"
+                className="accent-[#4D7326] h-4 w-4"
               />
               <span>Mirror webcam preview horizontally</span>
             </label>
             <div className="flex items-center gap-3">
-              <span className="text-xs text-[#A8B5A5]">Default Inference Interval:</span>
+              <span className="text-xs text-[#506658]">Default Inference Interval:</span>
               <input
                 type="number"
                 min={300}
@@ -182,15 +182,15 @@ export const SettingsPage: React.FC = () => {
                 onChange={(e) => setInferenceIntervalMs(Number(e.target.value))}
                 className="liquid-input rounded-full px-3 py-1 text-xs w-24 font-mono"
               />
-              <span className="text-xs text-[#A8B5A5]">ms</span>
+              <span className="text-xs text-[#506658]">ms</span>
             </div>
           </div>
         </GlassCard>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <GlassCard className="space-y-3">
-            <div className="flex items-center gap-2 text-base font-semibold text-[#F5F8F2]">
-              <Shield className="h-4 w-4 text-[#829A55]" />
+            <div className="flex items-center gap-2 text-base font-semibold text-[#12261A]">
+              <Shield className="h-4 w-4 text-[#4D7326]" />
               <h3>Privacy Settings</h3>
             </div>
             <label className="flex items-center gap-2.5 text-sm cursor-pointer">
@@ -198,7 +198,7 @@ export const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={webcamConsentGranted}
                 onChange={(e) => setWebcamConsentGranted(e.target.checked)}
-                className="accent-[#829A55] h-4 w-4"
+                className="accent-[#4D7326] h-4 w-4"
               />
               <span>Remember explicit webcam consent</span>
             </label>
@@ -207,15 +207,15 @@ export const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={autoSaveSessions}
                 onChange={(e) => setAutoSaveSessions(e.target.checked)}
-                className="accent-[#829A55] h-4 w-4"
+                className="accent-[#4D7326] h-4 w-4"
               />
               <span>Save session statistics to history by default</span>
             </label>
           </GlassCard>
 
           <GlassCard className="space-y-3">
-            <div className="flex items-center gap-2 text-base font-semibold text-[#F5F8F2]">
-              <Bell className="h-4 w-4 text-[#829A55]" />
+            <div className="flex items-center gap-2 text-base font-semibold text-[#12261A]">
+              <Bell className="h-4 w-4 text-[#4D7326]" />
               <h3>Notifications &amp; Theme</h3>
             </div>
             <label className="flex items-center gap-2.5 text-sm cursor-pointer">
@@ -223,7 +223,7 @@ export const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={sessionCompleteAlert}
                 onChange={(e) => setSessionCompleteAlert(e.target.checked)}
-                className="accent-[#829A55] h-4 w-4"
+                className="accent-[#4D7326] h-4 w-4"
               />
               <span>Session completion notifications</span>
             </label>
@@ -232,13 +232,13 @@ export const SettingsPage: React.FC = () => {
                 type="checkbox"
                 checked={modelIntegrityAlert}
                 onChange={(e) => setModelIntegrityAlert(e.target.checked)}
-                className="accent-[#829A55] h-4 w-4"
+                className="accent-[#4D7326] h-4 w-4"
               />
               <span>CNN SHA-256 integrity alerts</span>
             </label>
             <div className="flex items-center gap-2 pt-1 text-xs">
-              <Palette className="h-3.5 w-3.5 text-[#829A55]" />
-              <span className="text-[#A8B5A5]">Theme:</span>
+              <Palette className="h-3.5 w-3.5 text-[#4D7326]" />
+              <span className="text-[#506658]">Theme:</span>
               <select
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
@@ -258,13 +258,13 @@ export const SettingsPage: React.FC = () => {
 
       {/* Password Management */}
       <GlassCard className="space-y-4">
-        <div className="flex items-center gap-2 text-base font-semibold text-[#F5F8F2]">
-          <Lock className="h-4 w-4 text-[#829A55]" />
+        <div className="flex items-center gap-2 text-base font-semibold text-[#12261A]">
+          <Lock className="h-4 w-4 text-[#4D7326]" />
           <h3>Password Management</h3>
         </div>
         <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div className="space-y-1">
-            <label htmlFor="cur-pass" className="text-xs text-[#A8B5A5]">Current Password</label>
+            <label htmlFor="cur-pass" className="text-xs text-[#506658]">Current Password</label>
             <input
               id="cur-pass"
               type="password"
@@ -275,7 +275,7 @@ export const SettingsPage: React.FC = () => {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="new-pass" className="text-xs text-[#A8B5A5]">New Strong Password</label>
+            <label htmlFor="new-pass" className="text-xs text-[#506658]">New Strong Password</label>
             <input
               id="new-pass"
               type="password"
@@ -293,10 +293,10 @@ export const SettingsPage: React.FC = () => {
       </GlassCard>
 
       {/* Danger Zone */}
-      <GlassCard className="border-red-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <GlassCard className="border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-red-200">Delete Account</h3>
-          <p className="text-xs text-[#A8B5A5]">
+          <h3 className="text-sm font-semibold text-red-700">Delete Account</h3>
+          <p className="text-xs text-[#506658]">
             Permanently remove your ELYRA account, all analysis sessions, and generated reports.
           </p>
         </div>

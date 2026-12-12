@@ -44,8 +44,8 @@ const SettingsPage = lazy(() =>
 
 const PageLoader: React.FC = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="liquid-capsule px-5 py-2.5 text-xs text-[#A8B5A5] flex items-center gap-2.5">
-      <span className="h-2 w-2 rounded-full bg-[#829A55] animate-ping" />
+    <div className="liquid-capsule px-5 py-2.5 text-xs text-[#506658] flex items-center gap-2.5">
+      <span className="h-2 w-2 rounded-full bg-[#4D7326] animate-ping" />
       <span>Loading EmotiSense...</span>
     </div>
   </div>
@@ -68,12 +68,12 @@ class AppErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBou
       return (
         <div className="min-h-screen flex items-center justify-center px-4">
           <div className="liquid-glass rounded-3xl p-8 max-w-md text-center space-y-4">
-            <h2 className="text-xl font-bold text-[#F5F8F2]">Connection Interrupted</h2>
-            <p className="text-xs text-[#A8B5A5]">{this.state.message}</p>
+            <h2 className="text-xl font-bold text-[#12261A]">Connection Interrupted</h2>
+            <p className="text-xs text-[#506658]">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="liquid-capsule px-5 py-2 text-xs font-semibold text-[#F5F8F2] border-[#829A55]"
+              className="liquid-capsule px-5 py-2 text-xs font-semibold text-[#12261A] border-[#4D7326]"
             >
               Reload Page
             </button>
@@ -89,7 +89,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-[#A8B5A5]">
+      <div className="min-h-screen flex items-center justify-center text-sm text-[#506658]">
         Verifying session...
       </div>
     );

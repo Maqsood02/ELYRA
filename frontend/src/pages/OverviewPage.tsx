@@ -162,15 +162,15 @@ export const OverviewPage: React.FC = () => {
       <GlassCard className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#829A55] animate-pulse" />
-            <p className="text-xs uppercase tracking-[0.18em] text-[#829A55] font-semibold">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#4D7326] animate-pulse" />
+            <p className="text-xs uppercase tracking-[0.18em] text-[#4D7326] font-semibold">
               EmotiSense AI Platform
             </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#F5F8F2]">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#12261A]">
             Welcome back, {user?.name || "Researcher"}
           </h1>
-          <p className="text-sm text-[#A8B5A5] max-w-xl leading-relaxed">
+          <p className="text-sm text-[#506658] max-w-xl leading-relaxed">
             AI-based Human Emotion Recognition and Synchronized 2D Avatar Platform. Real-time classification across all 7 emotions powered by our trained Custom CNN model.
           </p>
         </div>
@@ -195,45 +195,45 @@ export const OverviewPage: React.FC = () => {
       {/* KPI Overview Metrics (Feature 1) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         <GlassCard interactive className="p-5 space-y-2">
-          <div className="flex items-center justify-between text-[#A8B5A5] text-xs">
+          <div className="flex items-center justify-between text-[#506658] text-xs">
             <span>Recorded Sessions</span>
-            <Layers className="h-4 w-4 text-[#829A55]" />
+            <Layers className="h-4 w-4 text-[#4D7326]" />
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">
+          <p className="text-2xl sm:text-3xl font-bold text-[#12261A]">
             {overview?.totalSessions ?? 14}
           </p>
-          <p className="text-[11px] text-[#829A55] font-medium">+3 new today</p>
+          <p className="text-[11px] text-[#4D7326] font-medium">+3 new today</p>
         </GlassCard>
 
         <GlassCard interactive className="p-5 space-y-2">
-          <div className="flex items-center justify-between text-[#A8B5A5] text-xs">
+          <div className="flex items-center justify-between text-[#506658] text-xs">
             <span>Expressions Analyzed</span>
-            <Activity className="h-4 w-4 text-[#829A55]" />
+            <Activity className="h-4 w-4 text-[#4D7326]" />
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">
+          <p className="text-2xl sm:text-3xl font-bold text-[#12261A]">
             {(overview?.totalFramesAnalyzed ?? 1840).toLocaleString()}
           </p>
-          <p className="text-[11px] text-[#A8B5A5]">7 Discrete Classes</p>
+          <p className="text-[11px] text-[#506658]">7 Discrete Classes</p>
         </GlassCard>
 
         <GlassCard interactive className="p-5 space-y-2">
-          <div className="flex items-center justify-between text-[#A8B5A5] text-xs">
+          <div className="flex items-center justify-between text-[#506658] text-xs">
             <span>Average Confidence</span>
-            <TrendingUp className="h-4 w-4 text-[#829A55]" />
+            <TrendingUp className="h-4 w-4 text-[#4D7326]" />
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">
+          <p className="text-2xl sm:text-3xl font-bold text-[#12261A]">
             {overview ? `${(overview.averageConfidence * 100).toFixed(1)}%` : "88.4%"}
           </p>
-          <p className="text-[11px] text-[#829A55]">High Precision Softmax</p>
+          <p className="text-[11px] text-[#4D7326]">High Precision Softmax</p>
         </GlassCard>
 
         <GlassCard interactive className="p-5 space-y-2">
-          <div className="flex items-center justify-between text-[#A8B5A5] text-xs">
+          <div className="flex items-center justify-between text-[#506658] text-xs">
             <span>Model Test Accuracy</span>
-            <Cpu className="h-4 w-4 text-[#829A55]" />
+            <Cpu className="h-4 w-4 text-[#4D7326]" />
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">61.28%</p>
-          <p className="text-[11px] text-[#A8B5A5]">FER-2013 Benchmark</p>
+          <p className="text-2xl sm:text-3xl font-bold text-[#12261A]">61.28%</p>
+          <p className="text-[11px] text-[#506658]">FER-2013 Benchmark</p>
         </GlassCard>
       </div>
 
@@ -244,11 +244,11 @@ export const OverviewPage: React.FC = () => {
           <GlassCard className="p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-semibold text-[#F5F8F2] flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#829A55]" />
+                <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#4D7326]" />
                   Emotive 2D Avatar
                 </h3>
-                <p className="text-xs text-[#A8B5A5]">
+                <p className="text-xs text-[#506658]">
                   Instant reactive animations across 7 emotions
                 </p>
               </div>
@@ -256,7 +256,7 @@ export const OverviewPage: React.FC = () => {
             </div>
 
             {/* Avatar Frame */}
-            <div className="rounded-2xl bg-gradient-to-b from-[#102719]/90 to-[#07140D]/95 border border-white/10 p-4 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
+            <div className="rounded-2xl bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
               <Avatar2D
                 expression={interactiveEmotion}
                 confidence={0.92}
@@ -268,7 +268,7 @@ export const OverviewPage: React.FC = () => {
 
             {/* 7 Emotion Trigger Pills (Feature 3) */}
             <div className="space-y-2">
-              <p className="text-xs font-medium text-[#A8B5A5]">
+              <p className="text-xs font-medium text-[#506658]">
                 Test Expression Animation:
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -279,8 +279,8 @@ export const OverviewPage: React.FC = () => {
                     onClick={() => setInteractiveEmotion(emo)}
                     className={`liquid-capsule px-2.5 py-1 text-xs capitalize transition-all ${
                       interactiveEmotion === emo
-                        ? "border-[#829A55] text-[#F5F8F2] bg-[#829A55]/20 font-bold"
-                        : "text-[#A8B5A5] hover:text-[#F5F8F2]"
+                        ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/20 font-bold"
+                        : "text-[#506658] hover:text-[#12261A]"
                     }`}
                   >
                     {emo}
@@ -296,17 +296,17 @@ export const OverviewPage: React.FC = () => {
           <GlassCard className="p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-semibold text-[#F5F8F2]">
+                <h3 className="text-base font-semibold text-[#12261A]">
                   Emotion Confidence Trends
                 </h3>
-                <p className="text-xs text-[#A8B5A5]">
+                <p className="text-xs text-[#506658]">
                   Mean classification confidence across analysis sessions
                 </p>
               </div>
               {overview?.dominantExpression && (
                 <div className="text-right">
-                  <span className="text-[11px] text-[#A8B5A5] block">Dominant Emotion</span>
-                  <span className="text-xs font-bold text-[#829A55] uppercase">
+                  <span className="text-[11px] text-[#506658] block">Dominant Emotion</span>
+                  <span className="text-xs font-bold text-[#4D7326] uppercase">
                     {overview.dominantExpression}
                   </span>
                 </div>
@@ -319,30 +319,30 @@ export const OverviewPage: React.FC = () => {
                   <AreaChart data={trends.points}>
                     <defs>
                       <linearGradient id="ovConf" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#829A55" stopOpacity={0.55} />
-                        <stop offset="95%" stopColor="#829A55" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#4D7326" stopOpacity={0.55} />
+                        <stop offset="95%" stopColor="#4D7326" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="date" stroke="#A8B5A5" fontSize={11} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(18,38,26,0.08)" />
+                    <XAxis dataKey="date" stroke="#506658" fontSize={11} />
                     <YAxis
-                      stroke="#A8B5A5"
+                      stroke="#506658"
                       fontSize={11}
                       domain={[0.5, 1]}
                       tickFormatter={(v) => `${Math.round(v * 100)}%`}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "rgba(16,39,25,0.92)",
-                        borderColor: "rgba(255,255,255,0.2)",
+                        backgroundColor: "rgba(255,255,255,0.96)",
+                        borderColor: "rgba(18,38,26,0.14)",
                         borderRadius: "16px",
-                        color: "#F5F8F2",
+                        color: "#12261A",
                       }}
                     />
                     <Area
                       type="monotone"
                       dataKey="averageConfidence"
-                      stroke="#829A55"
+                      stroke="#4D7326"
                       strokeWidth={2.5}
                       fill="url(#ovConf)"
                     />
@@ -354,7 +354,7 @@ export const OverviewPage: React.FC = () => {
 
           {/* 7-Emotion Overview Bar */}
           <GlassCard className="p-6 space-y-3">
-            <h3 className="text-sm font-semibold text-[#F5F8F2]">
+            <h3 className="text-sm font-semibold text-[#12261A]">
               Supported Seven Universal Emotions
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -369,19 +369,19 @@ export const OverviewPage: React.FC = () => {
               ].map((item) => (
                 <div
                   key={item.name}
-                  className="rounded-xl border border-white/10 bg-black/20 p-2.5 space-y-1"
+                  className="rounded-xl border border-[#12261A]/10 bg-white/75 p-2.5 space-y-1"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="capitalize font-medium text-[#F5F8F2] flex items-center gap-1.5">
+                    <span className="capitalize font-medium text-[#12261A] flex items-center gap-1.5">
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: EMOTION_COLORS[item.name as EmotionClass] }}
                       />
                       {item.label}
                     </span>
-                    <span className="text-[#829A55] font-semibold">{item.pct}%</span>
+                    <span className="text-[#4D7326] font-semibold">{item.pct}%</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[#12261A]/10 overflow-hidden">
                     <div
                       className="h-full rounded-full"
                       style={{
@@ -399,24 +399,24 @@ export const OverviewPage: React.FC = () => {
 
       {/* Feature Navigation Quick Action Cards */}
       <div className="space-y-4">
-        <h3 className="text-lg font-bold text-[#F5F8F2]">Explore EmotiSense Features</h3>
+        <h3 className="text-lg font-bold text-[#12261A]">Explore EmotiSense Features</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div
             onClick={() => navigate("/app/live")}
-            className="group rounded-2xl border border-white/10 bg-black/20 hover:border-[#829A55] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
+            className="group rounded-2xl border border-[#12261A]/10 bg-white/75 hover:border-[#4D7326] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
           >
-            <div className="h-10 w-10 rounded-xl bg-[#829A55]/15 flex items-center justify-center text-[#829A55]">
+            <div className="h-10 w-10 rounded-xl bg-[#4D7326]/15 flex items-center justify-center text-[#4D7326]">
               <Camera className="h-5 w-5" />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-[#F5F8F2] group-hover:text-[#829A55] transition-colors">
+              <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
                 Live Webcam Detection
               </h4>
-              <p className="text-xs text-[#A8B5A5] mt-1">
+              <p className="text-xs text-[#506658] mt-1">
                 Real-time video feed emotion recognition with synchronized avatar.
               </p>
             </div>
-            <div className="text-xs text-[#829A55] font-medium inline-flex items-center gap-1">
+            <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">
               <span>Start Camera</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </div>
@@ -424,20 +424,20 @@ export const OverviewPage: React.FC = () => {
 
           <div
             onClick={() => navigate("/app/upload")}
-            className="group rounded-2xl border border-white/10 bg-black/20 hover:border-[#829A55] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
+            className="group rounded-2xl border border-[#12261A]/10 bg-white/75 hover:border-[#4D7326] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
           >
-            <div className="h-10 w-10 rounded-xl bg-[#829A55]/15 flex items-center justify-center text-[#829A55]">
+            <div className="h-10 w-10 rounded-xl bg-[#4D7326]/15 flex items-center justify-center text-[#4D7326]">
               <ImageIcon className="h-5 w-5" />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-[#F5F8F2] group-hover:text-[#829A55] transition-colors">
+              <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
                 Image Emotion Analysis
               </h4>
-              <p className="text-xs text-[#A8B5A5] mt-1">
+              <p className="text-xs text-[#506658] mt-1">
                 Upload face photos or test pre-curated sample portraits.
               </p>
             </div>
-            <div className="text-xs text-[#829A55] font-medium inline-flex items-center gap-1">
+            <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">
               <span>Upload Photo</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </div>
@@ -445,20 +445,20 @@ export const OverviewPage: React.FC = () => {
 
           <div
             onClick={() => navigate("/app/avatar")}
-            className="group rounded-2xl border border-white/10 bg-black/20 hover:border-[#829A55] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
+            className="group rounded-2xl border border-[#12261A]/10 bg-white/75 hover:border-[#4D7326] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
           >
-            <div className="h-10 w-10 rounded-xl bg-[#829A55]/15 flex items-center justify-center text-[#829A55]">
+            <div className="h-10 w-10 rounded-xl bg-[#4D7326]/15 flex items-center justify-center text-[#4D7326]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-[#F5F8F2] group-hover:text-[#829A55] transition-colors">
+              <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
                 2D Avatar Studio
               </h4>
-              <p className="text-xs text-[#A8B5A5] mt-1">
+              <p className="text-xs text-[#506658] mt-1">
                 Customize avatar appearance, hair, skin tone, and test expressions.
               </p>
             </div>
-            <div className="text-xs text-[#829A55] font-medium inline-flex items-center gap-1">
+            <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">
               <span>Open Studio</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </div>
@@ -466,20 +466,20 @@ export const OverviewPage: React.FC = () => {
 
           <div
             onClick={() => navigate("/app/about")}
-            className="group rounded-2xl border border-white/10 bg-black/20 hover:border-[#829A55] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
+            className="group rounded-2xl border border-[#12261A]/10 bg-white/75 hover:border-[#4D7326] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
           >
-            <div className="h-10 w-10 rounded-xl bg-[#829A55]/15 flex items-center justify-center text-[#829A55]">
+            <div className="h-10 w-10 rounded-xl bg-[#4D7326]/15 flex items-center justify-center text-[#4D7326]">
               <Brain className="h-5 w-5" />
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-[#F5F8F2] group-hover:text-[#829A55] transition-colors">
+              <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
                 About &amp; Architecture
               </h4>
-              <p className="text-xs text-[#A8B5A5] mt-1">
+              <p className="text-xs text-[#506658] mt-1">
                 CNN model specs, FER-2013 dataset, and microservices pipeline.
               </p>
             </div>
-            <div className="text-xs text-[#829A55] font-medium inline-flex items-center gap-1">
+            <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">
               <span>View Specs</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </div>

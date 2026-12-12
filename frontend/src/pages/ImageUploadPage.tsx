@@ -59,7 +59,7 @@ function generateSampleFaceDataUrl(emotion: EmotionClass): string {
   };
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200">
-    <rect width="100" height="100" fill="#1C2E22"/>
+    <rect width="100" height="100" fill="#E7F2E9"/>
     <ellipse cx="50" cy="52" rx="34" ry="40" fill="#E8B896"/>
     <path d="${eyebrowPaths[emotion]}" stroke="#2B1A0E" stroke-width="3" fill="none" stroke-linecap="round"/>
     <circle cx="38" cy="46" r="4.5" fill="#1E1E1E"/>
@@ -252,13 +252,13 @@ export const ImageUploadPage: React.FC = () => {
       {/* Top Banner */}
       <GlassCard className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2">
-          <p className="text-xs uppercase tracking-[0.16em] text-[#829A55] font-semibold">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326] font-semibold">
             EmotiSense AI Studio
           </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#F5F8F2]">
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#12261A]">
             Image Emotion Recognition
           </h2>
-          <p className="text-sm text-[#A8B5A5] max-w-xl">
+          <p className="text-sm text-[#506658] max-w-xl">
             Upload any photo or select a test portrait to classify facial emotions across all 7 classes with our trained Custom CNN model and synchronize expressions with an animated 2D avatar.
           </p>
         </div>
@@ -281,7 +281,7 @@ export const ImageUploadPage: React.FC = () => {
       </GlassCard>
 
       {errorNotice && (
-        <div className="rounded-2xl bg-red-950/60 border border-red-400/40 px-4 py-3 text-sm text-red-200 flex items-center gap-2">
+        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
           <span>{errorNotice}</span>
         </div>
@@ -293,8 +293,8 @@ export const ImageUploadPage: React.FC = () => {
         <div className="lg:col-span-7 space-y-6">
           <GlassCard className="p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#F5F8F2] flex items-center gap-2">
-                <ImageIcon className="h-4 w-4 text-[#829A55]" />
+              <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 text-[#4D7326]" />
                 Input Image & Face Detection
               </h3>
               {selectedImage && (
@@ -304,7 +304,7 @@ export const ImageUploadPage: React.FC = () => {
                     setSelectedImage(null);
                     setPrediction(null);
                   }}
-                  className="text-xs text-[#A8B5A5] hover:text-[#F5F8F2] inline-flex items-center gap-1"
+                  className="text-xs text-[#506658] hover:text-[#12261A] inline-flex items-center gap-1"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Clear
@@ -313,7 +313,7 @@ export const ImageUploadPage: React.FC = () => {
             </div>
 
             {selectedImage ? (
-              <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-black/40 flex items-center justify-center min-h-[340px]">
+              <div className="relative rounded-2xl overflow-hidden border border-[#12261A]/10 bg-[#12261A]/[0.05] flex items-center justify-center min-h-[340px]">
                 <img
                   src={selectedImage}
                   alt="Uploaded Face"
@@ -323,7 +323,7 @@ export const ImageUploadPage: React.FC = () => {
                 {/* Face Box Overlay */}
                 {prediction?.selectedFace?.box && (
                   <div
-                    className="absolute border-2 border-[#829A55] rounded-lg shadow-lg pointer-events-none transition-all duration-300"
+                    className="absolute border-2 border-[#4D7326] rounded-lg shadow-lg pointer-events-none transition-all duration-300"
                     style={{
                       left: `${prediction.selectedFace.box.x}%`,
                       top: `${prediction.selectedFace.box.y}%`,
@@ -331,16 +331,16 @@ export const ImageUploadPage: React.FC = () => {
                       height: `${prediction.selectedFace.box.height}%`,
                     }}
                   >
-                    <span className="absolute -top-6 left-0 bg-[#829A55] text-black text-[10px] font-bold px-2 py-0.5 rounded">
+                    <span className="absolute -top-6 left-0 bg-[#4D7326] text-white text-[10px] font-bold px-2 py-0.5 rounded">
                       Face #{prediction.selectedFace.trackId || 1}
                     </span>
                   </div>
                 )}
 
                 {analyzing && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-                    <RefreshCw className="h-8 w-8 text-[#829A55] animate-spin" />
-                    <p className="text-sm font-medium text-[#F5F8F2]">
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+                    <RefreshCw className="h-8 w-8 text-[#4D7326] animate-spin" />
+                    <p className="text-sm font-medium text-[#12261A]">
                       Extracting 48x48 tensor and computing CNN probabilities...
                     </p>
                   </div>
@@ -351,16 +351,16 @@ export const ImageUploadPage: React.FC = () => {
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-white/20 hover:border-[#829A55] rounded-2xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 bg-white/[0.02]"
+                className="border-2 border-dashed border-[#12261A]/15 hover:border-[#4D7326] rounded-2xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 bg-white/60"
               >
-                <div className="p-4 rounded-full bg-[#829A55]/15 text-[#829A55]">
+                <div className="p-4 rounded-full bg-[#4D7326]/15 text-[#4D7326]">
                   <Upload className="h-7 w-7" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-[#F5F8F2]">
+                  <p className="text-sm font-medium text-[#12261A]">
                     Drag and drop a face portrait here, or click to browse
                   </p>
-                  <p className="text-xs text-[#A8B5A5]">
+                  <p className="text-xs text-[#506658]">
                     Supports JPG, PNG, WebP up to 10MB
                   </p>
                 </div>
@@ -369,8 +369,8 @@ export const ImageUploadPage: React.FC = () => {
 
             {/* Quick 1-Click Sample Face Gallery */}
             <div className="space-y-2.5 pt-2">
-              <p className="text-xs font-medium text-[#A8B5A5] flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#829A55]" />
+              <p className="text-xs font-medium text-[#506658] flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#4D7326]" />
                 Or select an instant test sample:
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
@@ -379,17 +379,17 @@ export const ImageUploadPage: React.FC = () => {
                     key={sample.id}
                     type="button"
                     onClick={() => void processImageForEmotion(sample.dataUrl, sample.expectedEmotion)}
-                    className="group liquid-capsule p-2 text-left rounded-xl hover:border-[#829A55] transition-all flex flex-col items-center gap-1.5 bg-black/20"
+                    className="group liquid-capsule p-2 text-left rounded-xl hover:border-[#4D7326] transition-all flex flex-col items-center gap-1.5 bg-white/75"
                   >
                     <img
                       src={sample.dataUrl}
                       alt={sample.label}
-                      className="h-10 w-10 rounded-full border border-white/10 object-cover group-hover:scale-105 transition-transform"
+                      className="h-10 w-10 rounded-full border border-[#12261A]/10 object-cover group-hover:scale-105 transition-transform"
                     />
-                    <span className="text-[11px] font-medium text-[#F5F8F2] truncate max-w-full text-center">
+                    <span className="text-[11px] font-medium text-[#12261A] truncate max-w-full text-center">
                       {sample.label}
                     </span>
-                    <span className="text-[9px] uppercase tracking-wider text-[#829A55]">
+                    <span className="text-[9px] uppercase tracking-wider text-[#4D7326]">
                       {sample.expectedEmotion}
                     </span>
                   </button>
@@ -403,10 +403,10 @@ export const ImageUploadPage: React.FC = () => {
             <GlassCard className="p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-semibold text-[#F5F8F2]">
+                  <h3 className="text-base font-semibold text-[#12261A]">
                     7-Emotion CNN Probability Distribution
                   </h3>
-                  <p className="text-xs text-[#A8B5A5]">
+                  <p className="text-xs text-[#506658]">
                     Custom_CNN_Emotion_Recognition softmax output vector
                   </p>
                 </div>
@@ -420,19 +420,19 @@ export const ImageUploadPage: React.FC = () => {
                 {CNN_EMOTIONS.map((emotion) => {
                   const prob = prediction.probabilities?.[emotion] || 0;
                   const isDominant = prediction.predictedExpression === emotion;
-                  const color = EMOTION_COLORS[emotion] || "#829A55";
+                  const color = EMOTION_COLORS[emotion] || "#4D7326";
 
                   return (
                     <div key={emotion} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className={`capitalize font-medium ${isDominant ? "text-[#F5F8F2] font-bold" : "text-[#A8B5A5]"}`}>
+                        <span className={`capitalize font-medium ${isDominant ? "text-[#12261A] font-bold" : "text-[#506658]"}`}>
                           {emotion}
                         </span>
-                        <span className={`tabular-nums ${isDominant ? "text-[#829A55] font-bold" : "text-[#A8B5A5]"}`}>
+                        <span className={`tabular-nums ${isDominant ? "text-[#4D7326] font-bold" : "text-[#506658]"}`}>
                           {(prob * 100).toFixed(1)}%
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div className="h-2 w-full rounded-full bg-[#12261A]/10 overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-500 ease-out"
                           style={{
@@ -447,14 +447,14 @@ export const ImageUploadPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs text-[#A8B5A5]">
+              <div className="flex items-center justify-between pt-3 border-t border-[#12261A]/10 text-xs text-[#506658]">
                 <span>Inference Latency: <strong>{prediction.inferenceLatencyMs} ms</strong></span>
                 <button
                   type="button"
                   onClick={handleDownloadReport}
-                  className="liquid-capsule px-3 py-1.5 text-xs text-[#F5F8F2] hover:border-[#829A55] inline-flex items-center gap-1.5"
+                  className="liquid-capsule px-3 py-1.5 text-xs text-[#12261A] hover:border-[#4D7326] inline-flex items-center gap-1.5"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#829A55]" />
+                  <Download className="h-3.5 w-3.5 text-[#4D7326]" />
                   Export Analysis JSON
                 </button>
               </div>
@@ -467,11 +467,11 @@ export const ImageUploadPage: React.FC = () => {
           <GlassCard className="p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-semibold text-[#F5F8F2] flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#829A55]" />
+                <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#4D7326]" />
                   Synchronized 2D Avatar
                 </h3>
-                <p className="text-xs text-[#A8B5A5]">
+                <p className="text-xs text-[#506658]">
                   Expression mirrors photo emotion in real time
                 </p>
               </div>
@@ -484,7 +484,7 @@ export const ImageUploadPage: React.FC = () => {
                     type="button"
                     onClick={() => setActivePersona(p)}
                     className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      activePersona === p ? "border-[#829A55] text-[#F5F8F2]" : "text-[#A8B5A5]"
+                      activePersona === p ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                     }`}
                   >
                     {p === "masculine" ? "Male" : "Female"}
@@ -494,7 +494,7 @@ export const ImageUploadPage: React.FC = () => {
             </div>
 
             {/* Avatar Display Frame */}
-            <div className="rounded-2xl bg-gradient-to-b from-[#102719]/90 to-[#07140D]/95 border border-white/10 p-4 flex flex-col items-center justify-center min-h-[380px] relative overflow-hidden">
+            <div className="rounded-2xl bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center min-h-[380px] relative overflow-hidden">
               <Avatar2D
                 expression={prediction?.predictedExpression || "neutral"}
                 confidence={prediction?.confidence}
@@ -505,12 +505,12 @@ export const ImageUploadPage: React.FC = () => {
               />
 
               <div className="mt-3 liquid-capsule px-3.5 py-1 text-xs flex items-center gap-2">
-                <span className="capitalize text-[#A8B5A5]">Detected State:</span>
-                <strong className="capitalize text-[#F5F8F2]">
+                <span className="capitalize text-[#506658]">Detected State:</span>
+                <strong className="capitalize text-[#12261A]">
                   {prediction?.predictedExpression || "Neutral Standby"}
                 </strong>
                 {prediction && (
-                  <span className="text-[#829A55] text-xs font-semibold">
+                  <span className="text-[#4D7326] text-xs font-semibold">
                     ({(prediction.confidence * 100).toFixed(0)}%)
                   </span>
                 )}
@@ -519,7 +519,7 @@ export const ImageUploadPage: React.FC = () => {
 
             {/* Quick Manual Emotion Triggers */}
             <div className="space-y-2 pt-2">
-              <p className="text-xs font-medium text-[#A8B5A5]">
+              <p className="text-xs font-medium text-[#506658]">
                 Manual Expression Override:
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -554,8 +554,8 @@ export const ImageUploadPage: React.FC = () => {
                     }}
                     className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
                       prediction?.predictedExpression === emo
-                        ? "border-[#829A55] text-[#F5F8F2] bg-[#829A55]/20"
-                        : "text-[#A8B5A5] hover:text-[#F5F8F2]"
+                        ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/20"
+                        : "text-[#506658] hover:text-[#12261A]"
                     }`}
                   >
                     {emo}

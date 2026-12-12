@@ -81,30 +81,30 @@ export const InsightsPage: React.FC = () => {
     <div className="space-y-6">
       <GlassCard className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.16em] text-[#829A55]">Analytics</p>
-          <h2 className="text-xl sm:text-2xl font-bold text-[#F5F8F2]">Expression Insights</h2>
-          <p className="text-xs text-[#A8B5A5]">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326]">Analytics</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#12261A]">Expression Insights</h2>
+          <p className="text-xs text-[#506658]">
             Aggregated directly from your persisted Custom CNN expression frames.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="liquid-capsule px-3.5 py-1.5 flex items-center gap-2 text-xs">
-            <Calendar className="h-3.5 w-3.5 text-[#829A55]" />
+            <Calendar className="h-3.5 w-3.5 text-[#4D7326]" />
             <input
               type="date"
               aria-label="From date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="bg-transparent text-[#F5F8F2] focus:outline-none"
+              className="bg-transparent text-[#12261A] focus:outline-none"
             />
-            <span className="text-[#A8B5A5]">to</span>
+            <span className="text-[#506658]">to</span>
             <input
               type="date"
               aria-label="To date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="bg-transparent text-[#F5F8F2] focus:outline-none"
+              className="bg-transparent text-[#12261A] focus:outline-none"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const InsightsPage: React.FC = () => {
       </GlassCard>
 
       {error && (
-        <div className="rounded-2xl bg-red-950/60 border border-red-400/35 px-4 py-3 text-sm text-red-100">
+        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
           {error}
         </div>
       )}
@@ -142,10 +142,10 @@ export const InsightsPage: React.FC = () => {
       ) : !hasData ? (
         <GlassCard className="p-12 text-center space-y-3">
           <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center mx-auto">
-            <BarChart3 className="h-5 w-5 text-[#829A55]" />
+            <BarChart3 className="h-5 w-5 text-[#4D7326]" />
           </span>
-          <h3 className="text-lg font-semibold text-[#F5F8F2]">No Expression Data Available</h3>
-          <p className="text-sm text-[#A8B5A5] max-w-md mx-auto">
+          <h3 className="text-lg font-semibold text-[#12261A]">No Expression Data Available</h3>
+          <p className="text-sm text-[#506658] max-w-md mx-auto">
             Complete at least one Live Analysis session with session recording enabled to inspect expression distributions, confidence profiles, and historical trends.
           </p>
         </GlassCard>
@@ -155,8 +155,8 @@ export const InsightsPage: React.FC = () => {
             {/* Expression Distribution Pie */}
             <GlassCard className="lg:col-span-5 space-y-4">
               <div>
-                <h3 className="text-base font-semibold text-[#F5F8F2]">Expression Distribution</h3>
-                <p className="text-xs text-[#A8B5A5]">
+                <h3 className="text-base font-semibold text-[#12261A]">Expression Distribution</h3>
+                <p className="text-xs text-[#506658]">
                   Total classifications: {distribution?.totalOccurrences}
                 </p>
               </div>
@@ -175,17 +175,17 @@ export const InsightsPage: React.FC = () => {
                         <Cell
                           key={item.expressionClass}
                           fill={
-                            EMOTION_COLORS[item.expressionClass as PredictedExpression] || "#829A55"
+                            EMOTION_COLORS[item.expressionClass as PredictedExpression] || "#4D7326"
                           }
                         />
                       ))}
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "rgba(16,39,25,0.92)",
-                        borderColor: "rgba(255,255,255,0.2)",
+                        backgroundColor: "rgba(255,255,255,0.96)",
+                        borderColor: "rgba(18,38,26,0.14)",
                         borderRadius: "16px",
-                        color: "#F5F8F2",
+                        color: "#12261A",
                       }}
                     />
                   </PieChart>
@@ -205,25 +205,25 @@ export const InsightsPage: React.FC = () => {
             {/* Frequency & Mean Confidence Bar */}
             <GlassCard className="lg:col-span-7 space-y-4">
               <div>
-                <h3 className="text-base font-semibold text-[#F5F8F2]">
+                <h3 className="text-base font-semibold text-[#12261A]">
                   Classification Frequency &amp; Confidence
                 </h3>
-                <p className="text-xs text-[#A8B5A5]">
+                <p className="text-xs text-[#506658]">
                   Frame counts per emotion class across selected timeframe
                 </p>
               </div>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={distribution?.items || []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="expressionClass" stroke="#A8B5A5" fontSize={12} />
-                    <YAxis stroke="#A8B5A5" fontSize={12} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(18,38,26,0.08)" />
+                    <XAxis dataKey="expressionClass" stroke="#506658" fontSize={12} />
+                    <YAxis stroke="#506658" fontSize={12} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "rgba(16,39,25,0.92)",
-                        borderColor: "rgba(255,255,255,0.2)",
+                        backgroundColor: "rgba(255,255,255,0.96)",
+                        borderColor: "rgba(18,38,26,0.14)",
                         borderRadius: "16px",
-                        color: "#F5F8F2",
+                        color: "#12261A",
                       }}
                     />
                     <Bar dataKey="occurrenceCount" name="Frames" radius={[10, 10, 0, 0]}>
@@ -231,7 +231,7 @@ export const InsightsPage: React.FC = () => {
                         <Cell
                           key={item.expressionClass}
                           fill={
-                            EMOTION_COLORS[item.expressionClass as PredictedExpression] || "#829A55"
+                            EMOTION_COLORS[item.expressionClass as PredictedExpression] || "#4D7326"
                           }
                         />
                       ))}
@@ -245,26 +245,26 @@ export const InsightsPage: React.FC = () => {
           {/* Historical Trend Chart */}
           <GlassCard className="space-y-4">
             <div>
-              <h3 className="text-base font-semibold text-[#F5F8F2]">Historical Expression Trends</h3>
-              <p className="text-xs text-[#A8B5A5]">Daily frame volume across emotion categories</p>
+              <h3 className="text-base font-semibold text-[#12261A]">Historical Expression Trends</h3>
+              <p className="text-xs text-[#506658]">Daily frame volume across emotion categories</p>
             </div>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={trends?.points || []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                  <XAxis dataKey="date" stroke="#A8B5A5" fontSize={12} />
-                  <YAxis stroke="#A8B5A5" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(18,38,26,0.08)" />
+                  <XAxis dataKey="date" stroke="#506658" fontSize={12} />
+                  <YAxis stroke="#506658" fontSize={12} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "rgba(16,39,25,0.92)",
-                      borderColor: "rgba(255,255,255,0.2)",
+                      backgroundColor: "rgba(255,255,255,0.96)",
+                      borderColor: "rgba(18,38,26,0.14)",
                       borderRadius: "16px",
-                      color: "#F5F8F2",
+                      color: "#12261A",
                     }}
                   />
-                  <Area type="monotone" dataKey="happy" stackId="1" stroke="#829A55" fill="#829A55" fillOpacity={0.5} />
-                  <Area type="monotone" dataKey="neutral" stackId="1" stroke="#A8B5A5" fill="#A8B5A5" fillOpacity={0.35} />
-                  <Area type="monotone" dataKey="surprise" stackId="1" stroke="#B4CF78" fill="#B4CF78" fillOpacity={0.4} />
+                  <Area type="monotone" dataKey="happy" stackId="1" stroke="#4D7326" fill="#4D7326" fillOpacity={0.5} />
+                  <Area type="monotone" dataKey="neutral" stackId="1" stroke="#506658" fill="#506658" fillOpacity={0.35} />
+                  <Area type="monotone" dataKey="surprise" stackId="1" stroke="#5C8232" fill="#5C8232" fillOpacity={0.4} />
                   <Area type="monotone" dataKey="sad" stackId="1" stroke="#648C82" fill="#648C82" fillOpacity={0.4} />
                   <Area type="monotone" dataKey="angry" stackId="1" stroke="#D97762" fill="#D97762" fillOpacity={0.4} />
                 </AreaChart>

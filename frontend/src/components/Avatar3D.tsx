@@ -1043,7 +1043,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
         aria-label={`Interactive ${gender} 3D AR Avatar expressing ${expression}`}
       />
       {modelLoading && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#07140D]/45 text-xs text-[#A8B5A5]">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#EAF3EC]/75 text-xs text-[#506658]">
           Loading {gender} 3D AR Avatar...
         </div>
       )}

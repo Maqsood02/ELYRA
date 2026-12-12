@@ -4,47 +4,47 @@ import { EMOTION_COLORS, type PredictedExpression } from "../types/elyra";
 
 export const BotanicalBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <div className="relative min-h-screen bg-[#07140D] text-[#F5F8F2] overflow-x-hidden">
-      {/* Subtle botanical forest depth & ambient optical orbs */}
+    <div className="relative min-h-screen bg-[#F3F7F4] text-[#12261A] overflow-x-hidden">
+      {/* Soft airy botanical light depth & pastel ambient orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
         <div
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(120% 80% at 12% 10%, rgba(82, 107, 41, 0.34) 0%, rgba(23, 59, 37, 0.28) 38%, rgba(7, 20, 13, 0.96) 78%)",
+              "radial-gradient(120% 85% at 10% 8%, rgba(180, 207, 120, 0.28) 0%, rgba(230, 241, 233, 0.72) 45%, rgba(243, 247, 244, 1) 85%)",
           }}
         />
         <motion.div
           animate={{ x: [0, 24, 0], y: [0, -18, 0] }}
           transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
           className="absolute -top-28 -left-24 h-[460px] w-[460px] rounded-full blur-[110px] opacity-55"
-          style={{ background: "radial-gradient(circle, #829A55 0%, #173B25 65%, transparent 100%)" }}
+          style={{ background: "radial-gradient(circle, #CBE0B0 0%, #E7F2E9 65%, transparent 100%)" }}
         />
         <motion.div
           animate={{ x: [0, -28, 0], y: [0, 22, 0] }}
           transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-1/3 -right-32 h-[520px] w-[520px] rounded-full blur-[125px] opacity-45"
-          style={{ background: "radial-gradient(circle, #526B29 0%, #102719 70%, transparent 100%)" }}
+          className="absolute top-1/3 -right-32 h-[520px] w-[520px] rounded-full blur-[125px] opacity-50"
+          style={{ background: "radial-gradient(circle, #C8E2CF 0%, #EFF6F1 70%, transparent 100%)" }}
         />
         <div
-          className="absolute bottom-[-120px] left-1/3 h-[420px] w-[540px] rounded-full blur-[130px] opacity-40"
-          style={{ background: "radial-gradient(circle, #173B25 0%, #07140D 75%)" }}
+          className="absolute bottom-[-120px] left-1/3 h-[420px] w-[540px] rounded-full blur-[130px] opacity-45"
+          style={{ background: "radial-gradient(circle, #DCEBE0 0%, #F3F7F4 75%)" }}
         />
         {/* Subtle fine botanical silhouette texture overlay */}
         <svg
-          className="absolute right-0 top-0 h-full w-full opacity-[0.045]"
+          className="absolute right-0 top-0 h-full w-full opacity-[0.07]"
           viewBox="0 0 1440 900"
           preserveAspectRatio="xMaxYMid slice"
           fill="none"
         >
           <path
             d="M1120 -40C1060 120 1160 280 1290 360C1140 310 980 390 950 560C1060 470 1240 490 1350 610C1210 600 1070 700 1060 880"
-            stroke="#F5F8F2"
+            stroke="#4D7326"
             strokeWidth="2.5"
           />
           <path
             d="M1260 60C1200 180 1280 310 1410 380M1190 260C1110 290 1040 370 1020 460M1280 460C1190 500 1120 590 1110 700"
-            stroke="#829A55"
+            stroke="#5C8232"
             strokeWidth="1.8"
           />
         </svg>
@@ -91,10 +91,17 @@ export const GlassCapsuleButton: React.FC<GlassCapsuleButtonProps> = ({
 }) => {
   const variantStyles =
     variant === "primary"
-      ? "bg-gradient-to-r from-[#526B29]/75 via-[#829A55]/45 to-[#173B25]/80 text-[#F5F8F2] border-white/30"
+      ? "!bg-gradient-to-r from-[#4D7326] to-[#659136] !text-white !border-[#4D7326]/30 shadow-md hover:shadow-lg"
       : variant === "danger"
-      ? "bg-gradient-to-r from-red-950/60 to-red-900/40 text-red-100 border-red-300/30 hover:border-red-200/50"
-      : "text-[#F5F8F2]";
+      ? "!bg-red-50 !text-red-700 !border-red-200 hover:!border-red-300"
+      : "text-[#12261A]";
+
+  const wellStyles =
+    variant === "primary"
+      ? "!bg-white/20 !border-white/30 !text-white"
+      : variant === "danger"
+      ? "!bg-red-100 !border-red-200 text-red-700"
+      : "text-[#4D7326]";
 
   return (
     <button
@@ -102,7 +109,7 @@ export const GlassCapsuleButton: React.FC<GlassCapsuleButtonProps> = ({
       {...rest}
     >
       {icon && (
-        <span className="liquid-well inline-flex h-7 w-7 items-center justify-center rounded-full shrink-0 text-[#F5F8F2]">
+        <span className={`liquid-well inline-flex h-7 w-7 items-center justify-center rounded-full shrink-0 ${wellStyles}`}>
           {icon}
         </span>
       )}
@@ -116,8 +123,8 @@ export const GlassCircleButton: React.FC<
 > = ({ children, active = false, className = "", ...rest }) => {
   return (
     <button
-      className={`liquid-circle inline-flex h-11 w-11 items-center justify-center text-[#F5F8F2] disabled:opacity-45 disabled:pointer-events-none ${
-        active ? "ring-2 ring-[#829A55]/80 border-white/45" : ""
+      className={`liquid-circle inline-flex h-11 w-11 items-center justify-center text-[#12261A] disabled:opacity-45 disabled:pointer-events-none ${
+        active ? "ring-2 ring-[#4D7326]/70 border-[#4D7326]/45" : ""
       } ${className}`}
       {...rest}
     >
@@ -131,17 +138,17 @@ export const EmotionBadge: React.FC<{
   confidence?: number;
 }> = ({ emotion, confidence }) => {
   const normalized = (emotion || "neutral").toLowerCase() as PredictedExpression;
-  const color = EMOTION_COLORS[normalized] || "#A8B5A5";
+  const color = EMOTION_COLORS[normalized] || "#506658";
 
   return (
-    <span className="liquid-capsule inline-flex items-center gap-2 px-3 py-1 text-xs font-medium capitalize text-[#F5F8F2]">
+    <span className="liquid-capsule inline-flex items-center gap-2 px-3 py-1 text-xs font-medium capitalize text-[#12261A]">
       <span
         className="h-2.5 w-2.5 rounded-full"
-        style={{ backgroundColor: color, boxShadow: `0 0 10px ${color}` }}
+        style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}` }}
       />
       <span>{emotion || "N/A"}</span>
       {typeof confidence === "number" && (
-        <span className="text-[#A8B5A5] font-mono">{(confidence * 100).toFixed(1)}%</span>
+        <span className="text-[#506658] font-mono">{(confidence * 100).toFixed(1)}%</span>
       )}
     </span>
   );
@@ -159,16 +166,16 @@ export const ConfirmModal: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#12261A]/35 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
     >
       <GlassCard className="max-w-md w-full space-y-4">
-        <h3 id="confirm-modal-title" className="text-lg font-semibold text-[#F5F8F2]">
+        <h3 id="confirm-modal-title" className="text-lg font-semibold text-[#12261A]">
           {title}
         </h3>
-        <p className="text-sm text-[#A8B5A5] leading-relaxed">{description}</p>
+        <p className="text-sm text-[#506658] leading-relaxed">{description}</p>
         <div className="flex items-center justify-end gap-3 pt-2">
           <GlassCapsuleButton variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
@@ -181,4 +188,3 @@ export const ConfirmModal: React.FC<{
     </div>
   );
 };
-

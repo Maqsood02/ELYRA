@@ -20,13 +20,13 @@ const AuthShell: React.FC<{
       </div>
       <GlassCard className="p-7 sm:p-8 space-y-6">
         <div className="space-y-1.5 text-center">
-          <h1 className="text-2xl font-bold text-[#F5F8F2]">{title}</h1>
-          <p className="text-sm text-[#A8B5A5]">{subtitle}</p>
+          <h1 className="text-2xl font-bold text-[#12261A]">{title}</h1>
+          <p className="text-sm text-[#506658]">{subtitle}</p>
         </div>
         {children}
       </GlassCard>
-      <p className="text-center text-xs text-[#A8B5A5] flex items-center justify-center gap-1.5">
-        <ShieldCheck className="h-3.5 w-3.5 text-[#829A55]" />
+      <p className="text-center text-xs text-[#506658] flex items-center justify-center gap-1.5">
+        <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
         Protected by Argon2id hashing &amp; HttpOnly session tokens
       </p>
     </div>
@@ -64,12 +64,12 @@ export const LoginPage: React.FC = () => {
     <AuthShell title="Welcome to EmotiSense" subtitle="Sign in to your Emotional AI workspace">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div role="alert" className="rounded-2xl bg-red-950/60 border border-red-400/35 px-4 py-3 text-xs text-red-100 space-y-2">
+          <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
             <p>{error}</p>
             <button
               type="button"
               onClick={handleGuestEnter}
-              className="text-[#829A55] hover:text-[#B4CF78] underline font-medium block"
+              className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
             >
               Continue in Demo Mode instead →
             </button>
@@ -77,11 +77,11 @@ export const LoginPage: React.FC = () => {
         )}
 
         <div className="space-y-1.5">
-          <label htmlFor="login-email" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="login-email" className="block text-xs font-medium text-[#506658]">
             Email Address
           </label>
           <div className="relative">
-            <Mail className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Mail className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="login-email"
               type="email"
@@ -97,15 +97,15 @@ export const LoginPage: React.FC = () => {
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="login-password" className="block text-xs font-medium text-[#A8B5A5]">
+            <label htmlFor="login-password" className="block text-xs font-medium text-[#506658]">
               Password
             </label>
-            <Link to="/forgot-password" className="text-xs text-[#829A55] hover:text-[#F5F8F2]">
+            <Link to="/forgot-password" className="text-xs text-[#4D7326] hover:text-[#12261A]">
               Forgot password?
             </Link>
           </div>
           <div className="relative">
-            <Lock className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="login-password"
               type="password"
@@ -132,25 +132,25 @@ export const LoginPage: React.FC = () => {
       {/* Guest Demo Mode Quick Entry */}
       <div className="relative py-1">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-white/10" />
+          <div className="w-full border-t border-[#12261A]/10" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#0b1c12] px-2 text-[#A8B5A5]">Or Quick Test</span>
+          <span className="bg-[#F8FBF9] px-2 text-[#506658]">Or Quick Test</span>
         </div>
       </div>
 
       <button
         type="button"
         onClick={handleGuestEnter}
-        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#F5F8F2] hover:border-[#829A55] flex items-center justify-center gap-2 bg-[#829A55]/15 border-[#829A55]/40"
+        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#12261A] hover:border-[#4D7326] flex items-center justify-center gap-2 bg-[#4D7326]/15 border-[#4D7326]/40"
       >
-        <Sparkles className="h-4 w-4 text-[#829A55]" />
+        <Sparkles className="h-4 w-4 text-[#4D7326]" />
         <span>Instant Guest Access (Demo Mode)</span>
       </button>
 
-      <p className="text-center text-xs text-[#A8B5A5]">
+      <p className="text-center text-xs text-[#506658]">
         New to EmotiSense?{" "}
-        <Link to="/register" className="text-[#F5F8F2] underline decoration-[#829A55]">
+        <Link to="/register" className="text-[#12261A] underline decoration-[#4D7326]">
           Create an account
         </Link>
       </p>
@@ -210,12 +210,12 @@ export const RegisterPage: React.FC = () => {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div role="alert" className="rounded-2xl bg-red-950/60 border border-red-400/35 px-4 py-3 text-xs text-red-100 space-y-2">
+          <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
             <p>{error}</p>
             <button
               type="button"
               onClick={handleGuestEnter}
-              className="text-[#829A55] hover:text-[#B4CF78] underline font-medium block"
+              className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
             >
               Continue as Guest (Demo Mode) →
             </button>
@@ -223,11 +223,11 @@ export const RegisterPage: React.FC = () => {
         )}
 
         <div className="space-y-1.5">
-          <label htmlFor="reg-name" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="reg-name" className="block text-xs font-medium text-[#506658]">
             Full Name
           </label>
           <div className="relative">
-            <User className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <User className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="reg-name"
               type="text"
@@ -242,11 +242,11 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="reg-email" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="reg-email" className="block text-xs font-medium text-[#506658]">
             Email Address
           </label>
           <div className="relative">
-            <Mail className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Mail className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="reg-email"
               type="email"
@@ -261,11 +261,11 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="reg-password" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="reg-password" className="block text-xs font-medium text-[#506658]">
             Password
           </label>
           <div className="relative">
-            <Lock className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="reg-password"
               type="password"
@@ -277,12 +277,12 @@ export const RegisterPage: React.FC = () => {
               className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#A8B5A5]">
-            <span className={policyChecks.length ? "text-[#829A55]" : ""}>• 10+ characters</span>
-            <span className={policyChecks.upper ? "text-[#829A55]" : ""}>• Uppercase letter</span>
-            <span className={policyChecks.lower ? "text-[#829A55]" : ""}>• Lowercase letter</span>
-            <span className={policyChecks.digit ? "text-[#829A55]" : ""}>• Numeric digit</span>
-            <span className={policyChecks.special ? "text-[#829A55]" : ""}>• Special symbol</span>
+          <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#506658]">
+            <span className={policyChecks.length ? "text-[#4D7326]" : ""}>• 10+ characters</span>
+            <span className={policyChecks.upper ? "text-[#4D7326]" : ""}>• Uppercase letter</span>
+            <span className={policyChecks.lower ? "text-[#4D7326]" : ""}>• Lowercase letter</span>
+            <span className={policyChecks.digit ? "text-[#4D7326]" : ""}>• Numeric digit</span>
+            <span className={policyChecks.special ? "text-[#4D7326]" : ""}>• Special symbol</span>
           </div>
         </div>
 
@@ -299,25 +299,25 @@ export const RegisterPage: React.FC = () => {
       {/* Guest Demo Mode Quick Entry */}
       <div className="relative py-1">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-white/10" />
+          <div className="w-full border-t border-[#12261A]/10" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#0b1c12] px-2 text-[#A8B5A5]">Or Quick Test</span>
+          <span className="bg-[#F8FBF9] px-2 text-[#506658]">Or Quick Test</span>
         </div>
       </div>
 
       <button
         type="button"
         onClick={handleGuestEnter}
-        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#F5F8F2] hover:border-[#829A55] flex items-center justify-center gap-2 bg-[#829A55]/15 border-[#829A55]/40"
+        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#12261A] hover:border-[#4D7326] flex items-center justify-center gap-2 bg-[#4D7326]/15 border-[#4D7326]/40"
       >
-        <Sparkles className="h-4 w-4 text-[#829A55]" />
+        <Sparkles className="h-4 w-4 text-[#4D7326]" />
         <span>Instant Guest Access (Demo Mode)</span>
       </button>
 
-      <p className="text-center text-xs text-[#A8B5A5]">
+      <p className="text-center text-xs text-[#506658]">
         Already registered?{" "}
-        <Link to="/login" className="text-[#F5F8F2] underline decoration-[#829A55]">
+        <Link to="/login" className="text-[#12261A] underline decoration-[#4D7326]">
           Sign in
         </Link>
       </p>
@@ -349,17 +349,17 @@ export const ForgotPasswordPage: React.FC = () => {
     <AuthShell title="Forgot Password" subtitle="Request a time-limited password reset token">
       <form onSubmit={handleSubmit} className="space-y-4">
         {message && (
-          <div className="rounded-2xl bg-[#173B25]/80 border border-[#829A55]/45 px-4 py-3 text-xs text-[#F5F8F2]">
+          <div className="rounded-2xl bg-[#E7F2E9] border border-[#4D7326]/45 px-4 py-3 text-xs text-[#12261A]">
             {message}
           </div>
         )}
         {error && (
-          <div className="rounded-2xl bg-red-950/60 border border-red-400/35 px-4 py-3 text-xs text-red-100">
+          <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
             {error}
           </div>
         )}
         <div className="space-y-1.5">
-          <label htmlFor="forgot-email" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="forgot-email" className="block text-xs font-medium text-[#506658]">
             Account Email
           </label>
           <input
@@ -376,9 +376,9 @@ export const ForgotPasswordPage: React.FC = () => {
           {busy ? "Sending..." : "Send Reset Link"}
         </GlassCapsuleButton>
       </form>
-      <p className="text-center text-xs text-[#A8B5A5]">
+      <p className="text-center text-xs text-[#506658]">
         Remembered password?{" "}
-        <Link to="/login" className="text-[#F5F8F2] underline decoration-[#829A55]">
+        <Link to="/login" className="text-[#12261A] underline decoration-[#4D7326]">
           Sign in
         </Link>
       </p>
@@ -411,16 +411,16 @@ export const ResetPasswordPage: React.FC = () => {
     <AuthShell title="Set New Password" subtitle="Enter your reset token and new credentials">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-2xl bg-red-950/60 border border-red-400/35 px-4 py-3 text-xs text-red-100">
+          <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
             {error}
           </div>
         )}
         <div className="space-y-1.5">
-          <label htmlFor="reset-token" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="reset-token" className="block text-xs font-medium text-[#506658]">
             Reset Token
           </label>
           <div className="relative">
-            <KeyRound className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <KeyRound className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="reset-token"
               type="text"
@@ -433,11 +433,11 @@ export const ResetPasswordPage: React.FC = () => {
           </div>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="reset-password" className="block text-xs font-medium text-[#A8B5A5]">
+          <label htmlFor="reset-password" className="block text-xs font-medium text-[#506658]">
             New Password
           </label>
           <div className="relative">
-            <Lock className="h-4 w-4 text-[#A8B5A5] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="reset-password"
               type="password"

@@ -568,23 +568,23 @@ export const LiveAnalysisPage: React.FC = () => {
       {modelStatus && !modelStatus.trainedWeightsLoaded && (
         <div
           role="status"
-          className="liquid-glass rounded-[24px] border border-amber-400/40 bg-amber-950/35 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+          className="liquid-glass rounded-[24px] border border-amber-300 bg-amber-50/90 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-300 shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="space-y-1 text-xs sm:text-sm">
-              <p className="font-semibold text-amber-100">
+              <p className="font-semibold text-amber-900">
                 Trained CNN Weights Required ({modelStatus.status})
               </p>
-              <p className="text-amber-200/85">
+              <p className="text-amber-800">
                 {modelStatus.message} Load your notebook&apos;s{" "}
-                <code className="font-mono text-amber-100">emotion_custom_cnn.keras</code> (or{" "}
+                <code className="font-mono text-amber-900">emotion_custom_cnn.keras</code> (or{" "}
                 <code className="font-mono">.h5</code> / <code className="font-mono">.weights.h5</code> /{" "}
                 <code className="font-mono">_weights.npz</code>) directly below or place it into{" "}
                 <code className="font-mono">ai-service/model/</code>. ELYRA strictly refuses to simulate or randomize CNN predictions.
               </p>
               {modelActionNotice && (
-                <p className="text-rose-200 text-xs">{modelActionNotice}</p>
+                <p className="text-rose-700 text-xs">{modelActionNotice}</p>
               )}
             </div>
           </div>
@@ -622,13 +622,13 @@ export const LiveAnalysisPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <span className="liquid-well h-10 w-10 rounded-full inline-flex items-center justify-center shrink-0">
-              <ShieldAlert className="h-5 w-5 text-[#829A55]" />
+              <ShieldAlert className="h-5 w-5 text-[#4D7326]" />
             </span>
             <div className="space-y-1">
-              <h2 className="text-sm font-semibold text-[#F5F8F2]">
+              <h2 className="text-sm font-semibold text-[#12261A]">
                 Explicit Webcam Consent &amp; Privacy Guard
               </h2>
-              <p className="text-xs text-[#A8B5A5] max-w-2xl">
+              <p className="text-xs text-[#506658] max-w-2xl">
                 Video frames are scanned across your front and side angles to generate your gender-matched AR avatar, cropped around the selected face for real-time CNN classification, and are never saved as images or recordings.
               </p>
             </div>
@@ -639,14 +639,14 @@ export const LiveAnalysisPage: React.FC = () => {
               type="checkbox"
               checked={consentGiven}
               onChange={(e) => setConsentGiven(e.target.checked)}
-              className="accent-[#829A55] h-4 w-4 rounded"
+              className="accent-[#4D7326] h-4 w-4 rounded"
             />
             <span>I consent to real-time webcam analysis</span>
           </label>
         </div>
 
         {/* Camera Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10">
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#12261A]/10">
           {!cameraActive ? (
             <GlassCapsuleButton
               onClick={handleStartCameraClick}
@@ -706,13 +706,13 @@ export const LiveAnalysisPage: React.FC = () => {
               checked={saveSession}
               disabled={cameraActive}
               onChange={(e) => setSaveSession(e.target.checked)}
-              className="accent-[#829A55]"
+              className="accent-[#4D7326]"
             />
             <span>Record Session</span>
           </label>
 
           <div className="liquid-capsule px-3.5 py-1.5 flex items-center gap-2 text-xs">
-            <span className="text-[#A8B5A5]">Interval:</span>
+            <span className="text-[#506658]">Interval:</span>
             <input
               type="range"
               min={300}
@@ -720,7 +720,7 @@ export const LiveAnalysisPage: React.FC = () => {
               step={50}
               value={intervalMs}
               onChange={(e) => setIntervalMs(Number(e.target.value))}
-              className="w-20 accent-[#829A55]"
+              className="w-20 accent-[#4D7326]"
               aria-label="Inference interval milliseconds"
             />
             <span className="font-mono">{intervalMs}ms</span>
@@ -729,7 +729,7 @@ export const LiveAnalysisPage: React.FC = () => {
       </GlassCard>
 
       {cameraError && (
-        <div role="alert" className="rounded-2xl bg-red-950/60 border border-red-400/40 px-4 py-3 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
           {cameraError}
         </div>
       )}
@@ -742,10 +742,10 @@ export const LiveAnalysisPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
-                  cameraActive ? "bg-[#829A55] animate-pulse" : "bg-[#A8B5A5]/40"
+                  cameraActive ? "bg-[#4D7326] animate-pulse" : "bg-[#506658]/40"
                 }`}
               />
-              <span className="text-xs font-medium text-[#F5F8F2]">
+              <span className="text-xs font-medium text-[#12261A]">
                 {cameraActive
                   ? scanPhase === "scanning"
                     ? "Scanning Full Face & Sides..."
@@ -753,7 +753,7 @@ export const LiveAnalysisPage: React.FC = () => {
                   : "Camera Standby"}
               </span>
               {activeSessionId && (
-                <span className="liquid-capsule px-2.5 py-0.5 text-[11px] font-mono text-[#829A55]">
+                <span className="liquid-capsule px-2.5 py-0.5 text-[11px] font-mono text-[#4D7326]">
                   Recording
                 </span>
               )}
@@ -766,7 +766,7 @@ export const LiveAnalysisPage: React.FC = () => {
                   onClick={() => {
                     forceFinishScanRef.current = true;
                   }}
-                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#829A55] border-[#829A55]/50"
+                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#4D7326] border-[#4D7326]/50"
                 >
                   Create Avatar Now →
                 </button>
@@ -775,23 +775,23 @@ export const LiveAnalysisPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRescanFace}
-                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#F5F8F2]"
+                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#12261A]"
                 >
-                  <ScanFace className="h-3.5 w-3.5 text-[#829A55]" />
+                  <ScanFace className="h-3.5 w-3.5 text-[#4D7326]" />
                   Re-Scan Profile
                 </button>
               )}
               {faces.length > 1 && (
                 <div className="flex items-center gap-2 text-xs">
-                  <Users className="h-3.5 w-3.5 text-[#829A55]" />
-                  <span className="text-[#A8B5A5]">Face:</span>
+                  <Users className="h-3.5 w-3.5 text-[#4D7326]" />
+                  <span className="text-[#506658]">Face:</span>
                   {faces.map((f) => (
                     <button
                       key={f.trackId}
                       type="button"
                       onClick={() => setSelectedTrackId(f.trackId)}
                       className={`liquid-capsule px-2.5 py-0.5 text-[11px] ${
-                        selectedTrackId === f.trackId ? "border-[#829A55] text-[#F5F8F2]" : "text-[#A8B5A5]"
+                        selectedTrackId === f.trackId ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                       }`}
                     >
                       #{f.trackId}
@@ -802,7 +802,7 @@ export const LiveAnalysisPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative w-full aspect-video rounded-[22px] overflow-hidden bg-[#040c07] border border-white/10">
+          <div className="relative w-full aspect-video rounded-[22px] overflow-hidden bg-[#E6EFE9] border border-[#12261A]/10">
             <video
               ref={videoRef}
               playsInline
@@ -819,11 +819,11 @@ export const LiveAnalysisPage: React.FC = () => {
             {cameraActive && scanPhase === "scanning" && (
               <div className="pointer-events-none absolute inset-x-4 bottom-4 liquid-glass rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="inline-flex items-center gap-2 font-medium text-[#F5F8F2]">
-                    <ScanFace className="h-4 w-4 text-[#829A55] animate-pulse shrink-0" />
+                  <span className="inline-flex items-center gap-2 font-medium text-[#12261A]">
+                    <ScanFace className="h-4 w-4 text-[#4D7326] animate-pulse shrink-0" />
                     <span>{scanStatusText}</span>
                   </span>
-                  <span className="font-mono text-[#829A55] shrink-0">{scanProgress}%</span>
+                  <span className="font-mono text-[#4D7326] shrink-0">{scanProgress}%</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -839,11 +839,11 @@ export const LiveAnalysisPage: React.FC = () => {
                       <span
                         key={step.key}
                         className={`liquid-capsule px-2.5 py-1 inline-flex items-center gap-1.5 ${
-                          done ? "border-[#829A55] text-[#F5F8F2]" : "text-[#A8B5A5]"
+                          done ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                         }`}
                       >
                         {done ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#829A55]" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#4D7326]" />
                         ) : (
                           <Circle className="h-3 w-3 opacity-60" />
                         )}
@@ -853,9 +853,9 @@ export const LiveAnalysisPage: React.FC = () => {
                   })}
                 </div>
 
-                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-[#12261A]/10 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#829A55] transition-all duration-200"
+                    className="h-full rounded-full bg-[#4D7326] transition-all duration-200"
                     style={{ width: `${scanProgress}%` }}
                   />
                 </div>
@@ -863,12 +863,12 @@ export const LiveAnalysisPage: React.FC = () => {
             )}
 
             {!cameraActive && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#07140D]/75">
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#EEF5F0]/90">
                 <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center mb-3">
-                  <CameraOff className="h-6 w-6 text-[#A8B5A5]" />
+                  <CameraOff className="h-6 w-6 text-[#506658]" />
                 </span>
-                <p className="text-sm font-medium text-[#F5F8F2]">Webcam Stream Inactive</p>
-                <p className="text-xs text-[#A8B5A5] mt-1 max-w-sm">
+                <p className="text-sm font-medium text-[#12261A]">Webcam Stream Inactive</p>
+                <p className="text-xs text-[#506658] mt-1 max-w-sm">
                   Press Start Camera to scan your full face &amp; sides, immediately create a gender-matched 3D AR Avatar, and begin real-time CNN expression analysis.
                 </p>
               </div>
@@ -876,9 +876,9 @@ export const LiveAnalysisPage: React.FC = () => {
           </div>
 
           {(trackerWarning || inferenceNotice) && (
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-2.5 text-xs text-[#A8B5A5] space-y-1">
+            <div className="rounded-2xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-4 py-2.5 text-xs text-[#506658] space-y-1">
               {trackerWarning && <p>• {trackerWarning}</p>}
-              {inferenceNotice && <p className="text-amber-200">• {inferenceNotice}</p>}
+              {inferenceNotice && <p className="text-amber-800">• {inferenceNotice}</p>}
             </div>
           )}
         </GlassCard>
@@ -887,11 +887,11 @@ export const LiveAnalysisPage: React.FC = () => {
         <div className="xl:col-span-5 space-y-6">
           <GlassCard className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#F5F8F2]">
-                <Sparkles className="h-4 w-4 text-[#829A55]" />
+              <div className="flex items-center gap-2 text-xs font-medium text-[#12261A]">
+                <Sparkles className="h-4 w-4 text-[#4D7326]" />
                 <span>Synchronized AR Avatar</span>
                 {cameraActive && faces.length > 0 && (
-                  <span className="liquid-capsule px-2 py-0.5 text-[10px] text-[#B4CF78] border-[#829A55]/45">
+                  <span className="liquid-capsule px-2 py-0.5 text-[10px] text-[#5C8232] border-[#4D7326]/45">
                     Live Reaction
                   </span>
                 )}
@@ -899,14 +899,14 @@ export const LiveAnalysisPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {/* 2D / 3D Avatar Mode Toggle */}
-                <div className="inline-flex rounded-full bg-black/40 p-0.5 border border-white/10 mr-1">
+                <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 mr-1">
                   <button
                     type="button"
                     onClick={() => setAvatarMode("2d")}
                     className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
                       avatarMode === "2d"
-                        ? "bg-[#829A55] text-black font-bold shadow"
-                        : "text-[#A8B5A5] hover:text-[#F5F8F2]"
+                        ? "bg-[#4D7326] text-white font-bold shadow"
+                        : "text-[#506658] hover:text-[#12261A]"
                     }`}
                   >
                     2D Avatar
@@ -916,8 +916,8 @@ export const LiveAnalysisPage: React.FC = () => {
                     onClick={() => setAvatarMode("3d")}
                     className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
                       avatarMode === "3d"
-                        ? "bg-[#829A55] text-black font-bold shadow"
-                        : "text-[#A8B5A5] hover:text-[#F5F8F2]"
+                        ? "bg-[#4D7326] text-white font-bold shadow"
+                        : "text-[#506658] hover:text-[#12261A]"
                     }`}
                   >
                     3D Rig
@@ -930,7 +930,7 @@ export const LiveAnalysisPage: React.FC = () => {
                     type="button"
                     onClick={() => setGenderOverride(mode)}
                     className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      genderOverride === mode ? "border-[#829A55] text-[#F5F8F2]" : "text-[#A8B5A5]"
+                      genderOverride === mode ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                     }`}
                   >
                     {mode}
@@ -944,13 +944,13 @@ export const LiveAnalysisPage: React.FC = () => {
             </div>
 
             {scanSummary && (
-              <div className="rounded-2xl bg-[#173B25]/55 border border-[#829A55]/45 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A8B5A5]">
-                <span className="inline-flex items-center gap-1.5 text-[#F5F8F2]">
-                  <UserCheck className="h-3.5 w-3.5 text-[#829A55]" />
+              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/45 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#506658]">
+                <span className="inline-flex items-center gap-1.5 text-[#12261A]">
+                  <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
                   Calibrated: <strong className="capitalize">{scanSummary.gender} Avatar</strong> ({scanSummary.anglesCaptured.join(" + ")})
                 </span>
                 <div className="inline-flex items-center gap-2">
-                  <span className="font-mono text-[#829A55]">
+                  <span className="font-mono text-[#4D7326]">
                     {(scanSummary.confidence * 100).toFixed(1)}% match
                   </span>
                 </div>
@@ -958,7 +958,7 @@ export const LiveAnalysisPage: React.FC = () => {
             )}
 
             {avatarMode === "2d" ? (
-              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#102719]/90 to-[#07140D]/95 border border-white/10 p-4 flex flex-col items-center justify-center relative overflow-hidden">
+              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center relative overflow-hidden">
                 <Avatar2D
                   expression={currentExpression}
                   confidence={prediction?.confidence}
@@ -968,17 +968,17 @@ export const LiveAnalysisPage: React.FC = () => {
                   interactive={false}
                 />
                 <div className="mt-2 liquid-capsule px-3 py-0.5 text-[11px] flex items-center gap-1.5">
-                  <span className="text-[#A8B5A5]">Expression:</span>
-                  <strong className="capitalize text-[#F5F8F2]">{currentExpression}</strong>
+                  <span className="text-[#506658]">Expression:</span>
+                  <strong className="capitalize text-[#12261A]">{currentExpression}</strong>
                   {prediction && (
-                    <span className="text-[#829A55] font-semibold">
+                    <span className="text-[#4D7326] font-semibold">
                       ({(prediction.confidence * 100).toFixed(0)}%)
                     </span>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="h-72 rounded-[20px] bg-gradient-to-b from-[#102719]/75 to-[#07140D]/90 border border-white/10 overflow-hidden relative">
+              <div className="h-72 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
                 <Avatar3D
                   gender={activeAvatarGender}
                   expression={currentExpression}
@@ -989,8 +989,8 @@ export const LiveAnalysisPage: React.FC = () => {
                   liveReactionGetter={getLiveReaction}
                 />
                 {cameraActive && scanPhase === "scanning" && !anglesScanned.front && (
-                  <div className="pointer-events-none absolute inset-0 bg-[#07140D]/60 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-xs text-[#F5F8F2] px-4 text-center">
-                    <ScanFace className="h-7 w-7 text-[#829A55] animate-pulse" />
+                  <div className="pointer-events-none absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-xs text-[#12261A] px-4 text-center">
+                    <ScanFace className="h-7 w-7 text-[#4D7326] animate-pulse" />
                     <span>{scanStatusText}</span>
                   </div>
                 )}
@@ -1001,15 +1001,15 @@ export const LiveAnalysisPage: React.FC = () => {
           <GlassCard className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-[#F5F8F2]">CNN Probability Distribution</h3>
-                <p className="text-[11px] text-[#A8B5A5] font-mono">
+                <h3 className="text-sm font-semibold text-[#12261A]">CNN Probability Distribution</h3>
+                <p className="text-[11px] text-[#506658] font-mono">
                   {prediction
                     ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms`
                     : "Awaiting live CNN inference"}
                 </p>
               </div>
               {prediction?.uncertain && (
-                <span className="liquid-capsule px-2.5 py-1 text-[11px] text-amber-200 border-amber-300/35">
+                <span className="liquid-capsule px-2.5 py-1 text-[11px] text-amber-800 border-amber-300">
                   Uncertain (&lt;{(prediction.confidenceThreshold * 100).toFixed(0)}%)
                 </span>
               )}
@@ -1024,14 +1024,14 @@ export const LiveAnalysisPage: React.FC = () => {
                 return (
                   <div key={emotion} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className={`capitalize ${isTop ? "text-[#F5F8F2] font-semibold" : "text-[#A8B5A5]"}`}>
+                      <span className={`capitalize ${isTop ? "text-[#12261A] font-semibold" : "text-[#506658]"}`}>
                         {emotion}
                       </span>
-                      <span className="font-mono text-[#F5F8F2]">
+                      <span className="font-mono text-[#12261A]">
                         {prediction ? `${pct.toFixed(1)}%` : "—"}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#12261A]/10 overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
@@ -1051,7 +1051,7 @@ export const LiveAnalysisPage: React.FC = () => {
       {/* Explicit Consent Confirmation Modal */}
       {consentModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#12261A]/35 backdrop-blur-md p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="webcam-consent-title"
@@ -1059,13 +1059,13 @@ export const LiveAnalysisPage: React.FC = () => {
           <GlassCard className="max-w-md w-full space-y-4">
             <div className="flex items-center gap-3">
               <span className="liquid-well h-10 w-10 rounded-full inline-flex items-center justify-center">
-                <Camera className="h-5 w-5 text-[#829A55]" />
+                <Camera className="h-5 w-5 text-[#4D7326]" />
               </span>
-              <h3 id="webcam-consent-title" className="text-lg font-semibold text-[#F5F8F2]">
+              <h3 id="webcam-consent-title" className="text-lg font-semibold text-[#12261A]">
                 Enable Webcam &amp; Face Scan
               </h3>
             </div>
-            <p className="text-sm text-[#A8B5A5] leading-relaxed">
+            <p className="text-sm text-[#506658] leading-relaxed">
               ELYRA will scan your front face and left/right sides to generate a matching Male or Female 3D AR Avatar and then classify visible facial expressions using your trained CNN. Video and images are never saved to disk.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
