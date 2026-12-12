@@ -29,6 +29,7 @@ import {
 } from "../services/faceScanner";
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
+import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
 import {
   EmotionBadge,
   GlassCapsuleButton,
@@ -75,7 +76,7 @@ export const LiveAnalysisPage: React.FC = () => {
   }>({ front: false, left: false, right: false });
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
   const [genderOverride, setGenderOverride] = useState<"auto" | AvatarGender>("auto");
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d">("2d");
+  const [avatarMode, setAvatarMode] = useState<"2d" | "3d">("3d");
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
 
@@ -434,50 +435,20 @@ export const LiveAnalysisPage: React.FC = () => {
         // Real-time client-side blendshape reaction fallback ensures zero latency / offline resilience
         const reaction = getLiveReaction();
         if (reaction?.blendshapes) {
-          const bs = reaction.blendshapes;
-          const smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
-          const jaw = bs.jawOpen || 0;
-          const eyeWide = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
-          const browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
-          const browUp = bs.browInnerUp || 0;
-          const sneer = ((bs.noseSneerLeft || 0) + (bs.noseSneerRight || 0)) * 0.5;
-          const frown = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
-
-          const rawScores: Record<EmotionClass, number> = {
-            happy: 0.05 + smile * 1.6,
-            surprise: 0.04 + jaw * 1.3 + eyeWide * 0.8,
-            fear: 0.03 + eyeWide * 1.1 + browUp * 0.6,
-            angry: 0.03 + browDown * 1.4,
-            sad: 0.04 + frown * 1.1 + browUp * 0.5,
-            disgust: 0.02 + sneer * 1.3,
-            neutral: 0.16 + Math.max(0, 1.0 - (smile + jaw + browDown + sneer + frown)),
-          };
-          const total = Object.values(rawScores).reduce((a, b) => a + b, 0);
-          const probs = {} as Record<EmotionClass, number>;
-          for (const [k, v] of Object.entries(rawScores)) {
-            probs[k as EmotionClass] = Math.round((v / total) * 1000) / 1000;
-          }
-          let topEmotion: EmotionClass = "neutral";
-          let topVal = 0;
-          for (const [k, v] of Object.entries(probs)) {
-            if (v > topVal) {
-              topVal = v;
-              topEmotion = k as EmotionClass;
-            }
-          }
+          const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
           setPrediction({
             success: true,
             modelVersion: "1.0.0-fer2013",
             modelName: "Custom_CNN_Emotion_Recognition",
-            predictedExpression: topEmotion,
-            confidence: topVal,
-            uncertain: topVal < 0.35,
+            predictedExpression: classified.predictedExpression,
+            confidence: classified.confidence,
+            uncertain: classified.confidence < 0.35,
             confidenceThreshold: 0.5,
-            probabilities: probs,
+            probabilities: classified.probabilities,
             faceDetected: true,
             facesCount: faces.length || 1,
             inferenceLatencyMs: 6.2,
-            preprocessingApplied: "blendshapes_heuristic",
+            preprocessingApplied: "mediapipe_blendshapes",
           });
           setInferenceNotice(null);
         } else if (err instanceof ApiError) {

@@ -4,31 +4,31 @@ import { EMOTION_COLORS, type PredictedExpression } from "../types/elyra";
 
 export const BotanicalBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <div className="relative min-h-screen bg-[#F3F7F4] text-[#12261A] overflow-x-hidden">
-      {/* Soft airy botanical light depth & pastel ambient orbs */}
+    <div className="relative min-h-screen bg-[#E8F2EB] text-[#12261A] overflow-x-hidden">
+      {/* Luminous Light Glass mesh gradient & floating pastel botanical orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
         <div
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(120% 85% at 10% 8%, rgba(180, 207, 120, 0.28) 0%, rgba(230, 241, 233, 0.72) 45%, rgba(243, 247, 244, 1) 85%)",
+              "radial-gradient(125% 90% at 8% 6%, rgba(186, 224, 174, 0.52) 0%, rgba(226, 243, 234, 0.85) 45%, rgba(238, 246, 242, 0.96) 85%)",
           }}
         />
         <motion.div
-          animate={{ x: [0, 24, 0], y: [0, -18, 0] }}
+          animate={{ x: [0, 26, 0], y: [0, -20, 0] }}
           transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-28 -left-24 h-[460px] w-[460px] rounded-full blur-[110px] opacity-55"
-          style={{ background: "radial-gradient(circle, #CBE0B0 0%, #E7F2E9 65%, transparent 100%)" }}
+          className="absolute -top-24 -left-20 h-[480px] w-[480px] rounded-full blur-[95px] opacity-75"
+          style={{ background: "radial-gradient(circle, #BCE0AE 0%, #D9F0DF 65%, transparent 100%)" }}
         />
         <motion.div
           animate={{ x: [0, -28, 0], y: [0, 22, 0] }}
           transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-1/3 -right-32 h-[520px] w-[520px] rounded-full blur-[125px] opacity-50"
-          style={{ background: "radial-gradient(circle, #C8E2CF 0%, #EFF6F1 70%, transparent 100%)" }}
+          className="absolute top-1/4 -right-24 h-[520px] w-[520px] rounded-full blur-[110px] opacity-70"
+          style={{ background: "radial-gradient(circle, #B9E2D2 0%, #E2F3EC 70%, transparent 100%)" }}
         />
         <div
-          className="absolute bottom-[-120px] left-1/3 h-[420px] w-[540px] rounded-full blur-[130px] opacity-45"
-          style={{ background: "radial-gradient(circle, #DCEBE0 0%, #F3F7F4 75%)" }}
+          className="absolute bottom-[-110px] left-1/3 h-[440px] w-[560px] rounded-full blur-[115px] opacity-65"
+          style={{ background: "radial-gradient(circle, #D0EAD7 0%, #EAF4EE 75%)" }}
         />
         {/* Subtle fine botanical silhouette texture overlay */}
         <svg

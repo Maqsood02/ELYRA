@@ -110,35 +110,61 @@ function trimmedMedianRgb(
   return slice[Math.floor(slice.length / 2)];
 }
 
+export type VisualFrameSource = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement;
+
+function getSourceInfo(source: VisualFrameSource): { width: number; height: number; ready: boolean } {
+  if (typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement) {
+    return {
+      width: source.videoWidth,
+      height: source.videoHeight,
+      ready: source.readyState >= 2 && source.videoWidth > 0 && source.videoHeight > 0,
+    };
+  }
+  if (typeof HTMLImageElement !== "undefined" && source instanceof HTMLImageElement) {
+    return {
+      width: source.naturalWidth || source.width,
+      height: source.naturalHeight || source.height,
+      ready: source.complete && (source.naturalWidth || source.width) > 0,
+    };
+  }
+  const c = source as HTMLCanvasElement;
+  return {
+    width: c.width,
+    height: c.height,
+    ready: c.width > 0 && c.height > 0,
+  };
+}
+
 /**
  * Extracts skin tone, hair color, eye iris color, facial hair presence,
- * and normalized facial width/jaw proportions directly from the live video frame
+ * and normalized facial width/jaw proportions directly from a video/image frame
  * using MediaPipe's 468 facial landmarks.
  */
 export function extractUserAppearance(
-  video: HTMLVideoElement,
+  source: VisualFrameSource,
   landmarks: Array<{ x: number; y: number; z?: number }> | undefined,
   box: { x: number; y: number; width: number; height: number }
 ): UserAppearanceProfile | null {
-  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+  const { width: srcW, height: srcH, ready } = getSourceInfo(source);
+  if (!ready) {
     return null;
   }
 
-  // Draw current video frame onto reusable canvas at capped width for fast CPU sampling
+  // Draw current frame onto reusable canvas at capped width for fast CPU sampling
   if (!sampleCanvas) {
     sampleCanvas = document.createElement("canvas");
   }
-  const targetW = Math.min(640, video.videoWidth);
+  const targetW = Math.min(640, srcW);
   const targetH = Math.max(
     180,
-    Math.round((targetW / video.videoWidth) * video.videoHeight)
+    Math.round((targetW / srcW) * srcH)
   );
   sampleCanvas.width = targetW;
   sampleCanvas.height = targetH;
   const ctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
-  ctx.drawImage(video, 0, 0, targetW, targetH);
+  ctx.drawImage(source, 0, 0, targetW, targetH);
   const { data } = ctx.getImageData(0, 0, targetW, targetH);
 
   const lm = landmarks && landmarks.length >= 455 ? landmarks : null;
@@ -253,7 +279,7 @@ export function extractUserAppearance(
   let mouthWidthScale = 1.0;
   if (lm) {
     const distPx = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-      Math.hypot((a.x - b.x) * video.videoWidth, (a.y - b.y) * video.videoHeight);
+      Math.hypot((a.x - b.x) * srcW, (a.y - b.y) * srcH);
 
     const cheekW = distPx(pt(234, 0.3, 0.5), pt(454, 0.7, 0.5));
     const faceH = distPx(topHead, chinBottom);
@@ -364,14 +390,15 @@ export async function ensureFaceScannerLoaded(): Promise<FaceApiModule> {
  * luminance normalization if backlit, and passes it directly into AgeGenderNet.
  */
 export async function classifyGenderOnFaceBox(
-  video: HTMLVideoElement,
+  source: VisualFrameSource,
   box?: { x: number; y: number; width: number; height: number }
 ): Promise<{
   gender: AvatarGender;
   probability: number;
   box: { x: number; y: number; width: number; height: number };
 } | null> {
-  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+  const { width: srcW, height: srcH, ready } = getSourceInfo(source);
+  if (!ready) {
     return null;
   }
 
@@ -394,13 +421,13 @@ export async function classifyGenderOnFaceBox(
     const nw = Math.min(1 - nx, box.width + padX * 2);
     const nh = Math.min(1 - ny, box.height + padY * 2);
 
-    const sx = Math.floor(nx * video.videoWidth);
-    const sy = Math.floor(ny * video.videoHeight);
-    const sw = Math.max(32, Math.floor(nw * video.videoWidth));
-    const sh = Math.max(32, Math.floor(nh * video.videoHeight));
+    const sx = Math.floor(nx * srcW);
+    const sy = Math.floor(ny * srcH);
+    const sw = Math.max(32, Math.floor(nw * srcW));
+    const sh = Math.max(32, Math.floor(nh * srcH));
 
     ctx.filter = "none";
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 160, 160);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, 160, 160);
 
     // Inspect average face luminance and compensate for strong backlighting
     const imgData = ctx.getImageData(24, 24, 112, 112).data;
@@ -412,7 +439,7 @@ export async function classifyGenderOnFaceBox(
     if (avgLuma < 105) {
       const boost = Math.min(2.1, 125 / Math.max(25, avgLuma));
       ctx.filter = `brightness(${boost.toFixed(2)}) contrast(1.14)`;
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 160, 160);
+      ctx.drawImage(source, sx, sy, sw, sh, 0, 0, 160, 160);
       ctx.filter = "none";
     }
 
@@ -430,7 +457,7 @@ export async function classifyGenderOnFaceBox(
   // Fallback when MediaPipe box is unavailable
   const detection = await faceapi
     .detectSingleFace(
-      video,
+      source,
       new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.25, inputSize: 320 })
     )
     .withAgeAndGender();
@@ -442,10 +469,10 @@ export async function classifyGenderOnFaceBox(
     gender: String(detection.gender).toLowerCase() === "male" ? "male" : "female",
     probability: Number(detection.genderProbability ?? 0.5),
     box: {
-      x: Math.max(0, b.x / video.videoWidth),
-      y: Math.max(0, b.y / video.videoHeight),
-      width: Math.min(1, b.width / video.videoWidth),
-      height: Math.min(1, b.height / video.videoHeight),
+      x: Math.max(0, b.x / srcW),
+      y: Math.max(0, b.y / srcH),
+      width: Math.min(1, b.width / srcW),
+      height: Math.min(1, b.height / srcH),
     },
   };
 }
