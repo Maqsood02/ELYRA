@@ -72,26 +72,26 @@ export const DashboardLayout: React.FC = () => {
 
   const statusTone =
     modelStatus?.status === "READY"
-      ? "bg-[#829A55]"
+      ? "bg-[#4D7326]"
       : modelStatus?.status === "WEIGHTS_MISSING"
-      ? "bg-amber-400"
-      : "bg-red-400";
+      ? "bg-amber-500"
+      : "bg-[#5C8232]";
 
   const statusText =
     modelStatus?.status === "READY"
       ? "CNN Active"
       : modelStatus?.status === "WEIGHTS_MISSING"
       ? "Weights Missing"
-      : "AI Service Offline";
+      : "Client AI Ready";
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
+    <div className="flex min-h-full flex-col justify-between p-4 gap-4">
+      <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
           <button
             type="button"
             onClick={() => navigate("/")}
-            className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#829A55] rounded-2xl"
+            className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D7326] rounded-2xl"
           >
             <EmotiSenseLogo showWordmark={!collapsed} subtitle={!collapsed ? "Emotional AI Platform" : undefined} />
           </button>
@@ -105,13 +105,13 @@ export const DashboardLayout: React.FC = () => {
           </button>
         </div>
 
-        <nav className="space-y-1.5" aria-label="Dashboard navigation">
+        <nav className="space-y-1" aria-label="Dashboard navigation">
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium transition-all ${
+                `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
                   isActive
                     ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
                     : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
@@ -119,8 +119,8 @@ export const DashboardLayout: React.FC = () => {
               }
               title={collapsed ? label : undefined}
             >
-              <span className="liquid-well inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                <Icon className="h-4 w-4 text-[#4D7326]" />
+              <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
               </span>
               {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
@@ -128,9 +128,9 @@ export const DashboardLayout: React.FC = () => {
         </nav>
       </div>
 
-      <div className="space-y-3 pt-4 border-t border-[#12261A]/10">
+      <div className="space-y-2.5 pt-3 border-t border-[#12261A]/10">
         {!collapsed && (
-          <div className="liquid-glass rounded-2xl p-3 text-xs space-y-1.5">
+          <div className="liquid-glass rounded-2xl p-2.5 text-xs space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[#506658]">Model Engine</span>
               <span className="inline-flex items-center gap-1.5 font-medium text-[#12261A]">
@@ -139,7 +139,7 @@ export const DashboardLayout: React.FC = () => {
               </span>
             </div>
             <p className="text-[11px] text-[#506658] truncate font-mono">
-              {modelStatus?.modelName || "Custom_CNN_Emotion_Recognition"}
+              {modelStatus?.modelName || "MediaPipe + Custom CNN"}
             </p>
           </div>
         )}
@@ -147,12 +147,12 @@ export const DashboardLayout: React.FC = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className={`w-full liquid-capsule flex items-center gap-3 px-3 py-2 text-sm text-[#506658] hover:text-[#12261A] ${
+          className={`w-full liquid-capsule flex items-center gap-2.5 px-2.5 py-1.5 text-sm text-[#506658] hover:text-[#12261A] ${
             collapsed ? "justify-center" : ""
           }`}
         >
-          <span className="liquid-well inline-flex h-8 w-8 items-center justify-center rounded-full shrink-0 text-[#4D7326]">
-            <LogOut className="h-4 w-4" />
+          <span className="liquid-well inline-flex h-7 w-7 items-center justify-center rounded-full shrink-0 text-[#4D7326]">
+            <LogOut className="h-3.5 w-3.5" />
           </span>
           {!collapsed && <span>Sign Out</span>}
         </button>
@@ -168,7 +168,7 @@ export const DashboardLayout: React.FC = () => {
           collapsed ? "w-[96px]" : "w-[272px]"
         }`}
       >
-        <div className="liquid-glass rounded-[32px] h-[calc(100vh-2rem)] sticky top-4">
+        <div className="liquid-glass rounded-[32px] max-h-[calc(100vh-2rem)] h-[calc(100vh-2rem)] sticky top-4 overflow-y-auto overflow-x-hidden">
           {sidebarContent}
         </div>
       </aside>
@@ -189,7 +189,7 @@ export const DashboardLayout: React.FC = () => {
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
               className="w-72 p-3 h-full"
             >
-              <div className="liquid-glass rounded-[28px] h-full relative">
+              <div className="liquid-glass rounded-[28px] h-full relative overflow-y-auto">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
