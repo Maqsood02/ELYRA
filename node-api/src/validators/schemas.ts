@@ -33,11 +33,11 @@ export const analyzeFrameSchema = z.object({
     .object({
       x: z.number().min(0).max(1),
       y: z.number().min(0).max(1),
-      width: z.number().gt(0).max(1),
-      height: z.number().gt(0).max(1),
+      width: z.number().min(0.001).max(1),
+      height: z.number().min(0.001).max(1),
     })
     .optional(),
-  sessionId: z.string().uuid().optional(),
+  sessionId: z.string().trim().min(1).max(128).optional(),
   saveResult: z.boolean().optional().default(true),
 });
 

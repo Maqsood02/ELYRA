@@ -794,7 +794,9 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
   className = "",
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [modelLoading, setModelLoading] = useState(true);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const stateRef = useRef({
     expression,
     probabilities,
@@ -862,6 +864,24 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     gl: showGlasses,
   });
 
+  const rigConfigRef = useRef({
+    gender,
+    appearance: effectiveAppearance,
+    hairStyle: effectiveHairStyle,
+    beardDensity: effectiveBeardDensity,
+    showGlasses,
+  });
+
+  useEffect(() => {
+    rigConfigRef.current = {
+      gender,
+      appearance: effectiveAppearance,
+      hairStyle: effectiveHairStyle,
+      beardDensity: effectiveBeardDensity,
+      showGlasses,
+    };
+  }, [rigKey]);
+
   const sceneCtxRef = useRef<{
     scene: THREE.Scene;
     avatarMount: THREE.Group;
@@ -873,6 +893,21 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     if (!container) return;
 
     setModelLoading(true);
+    setWebglUnavailable(false);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "default",
+      });
+    } catch {
+      setWebglUnavailable(true);
+      setModelLoading(false);
+      return;
+    }
+
     const scene = new THREE.Scene();
 
     const width = Math.max(container.clientWidth, 320);
@@ -881,11 +916,6 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     const camera = new THREE.PerspectiveCamera(27, width / height, 0.05, 50);
     camera.position.set(0, 1.56, 0.88);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: "default",
-    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1556,13 +1586,262 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     };
   }, [rigKey]);
 
+  // Interactive 3D-shaded Canvas fallback when browser disables or runs out of WebGL contexts
+  useEffect(() => {
+    if (!webglUnavailable) return;
+    const canvas = fallbackCanvasRef.current;
+    if (!canvas) return;
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) return;
+
+    const weights: Record<string, number> = {};
+    ALL_ARKIT_KEYS.forEach((k) => (weights[k] = 0));
+    let blinkTimer = 0;
+    let nextBlink = 2.6;
+    let lastTime = performance.now();
+    let rafId = 0;
+
+    const drawLoop = (now: number) => {
+      rafId = requestAnimationFrame(drawLoop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const parent = canvas.parentElement;
+      const w = Math.max(260, parent?.clientWidth || 320);
+      const h = Math.max(260, parent?.clientHeight || 320);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+
+      const { appearance: ap, gender: gd, hairStyle: hs, beardDensity: bd, showGlasses: gl } =
+        rigConfigRef.current;
+      const { expression: expr, liveReactionGetter: getLive } = stateRef.current;
+      const target = ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
+      const live = getLive?.() ?? null;
+
+      blinkTimer += dt;
+      let blinkW = 0;
+      if (blinkTimer > nextBlink) {
+        const p = (blinkTimer - nextBlink) / 0.14;
+        if (p < 1) blinkW = Math.sin(p * Math.PI);
+        else {
+          blinkTimer = 0;
+          nextBlink = 2.5 + Math.random() * 2.5;
+        }
+      }
+
+      for (const k of ALL_ARKIT_KEYS) {
+        const base = target.blendshapes[k] || 0;
+        let goal = live
+          ? Math.min(1, Math.max(base * 0.56 + (live.blendshapes[k] || 0) * 0.74, 0))
+          : base;
+        if (k === "eyeBlinkLeft" || k === "eyeBlinkRight") {
+          goal = Math.max(goal, live ? (live.blendshapes[k] || 0) : blinkW);
+        }
+        weights[k] += (goal - weights[k]) * Math.min(1, dt * 10);
+      }
+
+      ctx2d.save();
+      ctx2d.scale(dpr, dpr);
+      ctx2d.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.45;
+      const headRx = Math.min(w, h) * 0.215 * (0.72 + 0.28 * ap.faceWidthScale);
+      const headRy = Math.min(w, h) * 0.265 * (0.75 + 0.25 * (ap.faceHeightScale ?? 1));
+      const jawW = headRx * (0.74 + 0.26 * ap.jawWidthScale) * (gd === "female" ? 0.92 : 1);
+
+      const yawOffset = (live?.headYaw ?? target.headTiltY) * 28;
+      const pitchOffset = (live?.headPitch ?? target.headTiltX) * 20;
+      const rollAngle = live?.headRoll ?? target.headTiltZ;
+
+      ctx2d.translate(cx + yawOffset, cy + pitchOffset);
+      ctx2d.rotate(rollAngle);
+
+      // Hoodie Bust
+      const hoodieGrad = ctx2d.createLinearGradient(0, headRy * 0.65, 0, headRy * 2.1);
+      hoodieGrad.addColorStop(0, gd === "female" ? "#336143" : "#22462e");
+      hoodieGrad.addColorStop(1, "#122619");
+      ctx2d.fillStyle = hoodieGrad;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, headRy * 1.55, headRx * 1.6, headRy * 0.85, 0, Math.PI, Math.PI * 2);
+      ctx2d.fill();
+
+      // Neck
+      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.88);
+      ctx2d.fillRect(-headRx * 0.34, headRy * 0.72, headRx * 0.68, headRy * 0.52);
+
+      // Ears
+      for (const side of [-1, 1]) {
+        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.88);
+        ctx2d.beginPath();
+        ctx2d.ellipse(side * (headRx + 4), 8, 10, 18, side * -0.1, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // Back hair drape for long/bob hairstyles
+      if (hs === "layered-long" || hs === "bob") {
+        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.9);
+        ctx2d.beginPath();
+        ctx2d.roundRect(-headRx * 1.18, -headRy * 0.4, headRx * 2.36, hs === "layered-long" ? headRy * 2.0 : headRy * 1.45, 36);
+        ctx2d.fill();
+      }
+
+      // Sculpted 3D-lit Head Contour
+      const headGrad = ctx2d.createRadialGradient(-headRx * 0.25, -headRy * 0.25, headRx * 0.15, 0, 0, headRy * 1.1);
+      headGrad.addColorStop(0, rgbCss(ap.skinRgb, 1.12));
+      headGrad.addColorStop(0.65, rgbCss(ap.skinRgb));
+      headGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.78));
+      ctx2d.fillStyle = headGrad;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, -headRy);
+      ctx2d.bezierCurveTo(headRx * 1.08, -headRy, headRx * 1.05, headRy * 0.25, jawW, headRy * 0.62);
+      ctx2d.quadraticCurveTo(0, headRy * 1.08, -jawW, headRy * 0.62);
+      ctx2d.bezierCurveTo(-headRx * 1.05, headRy * 0.25, -headRx * 1.08, -headRy, 0, -headRy);
+      ctx2d.fill();
+
+      // Cheek Blush
+      for (const side of [-1, 1]) {
+        const bGrad = ctx2d.createRadialGradient(side * headRx * 0.52, headRy * 0.2, 2, side * headRx * 0.52, headRy * 0.2, headRx * 0.34);
+        bGrad.addColorStop(0, rgbCss([Math.min(255, ap.skinRgb[0] + 40), ap.skinRgb[1], ap.skinRgb[2]], 1, 0.26));
+        bGrad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx2d.fillStyle = bGrad;
+        ctx2d.beginPath();
+        ctx2d.arc(side * headRx * 0.52, headRy * 0.2, headRx * 0.34, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // Beard / Stubble contour
+      if (bd !== "none" || ap.hasMustache) {
+        ctx2d.fillStyle = rgbCss(ap.hairRgb, 1, bd === "stubble" ? 0.38 : 0.88);
+        if (bd !== "none") {
+          ctx2d.beginPath();
+          ctx2d.moveTo(-jawW * 1.01, headRy * 0.12);
+          ctx2d.quadraticCurveTo(-jawW * 0.9, headRy * 0.92, 0, headRy * 0.98);
+          ctx2d.quadraticCurveTo(jawW * 0.9, headRy * 0.92, jawW * 1.01, headRy * 0.12);
+          ctx2d.quadraticCurveTo(jawW * 0.72, headRy * 0.68, 0, headRy * 0.74);
+          ctx2d.quadraticCurveTo(-jawW * 0.72, headRy * 0.68, -jawW * 1.01, headRy * 0.12);
+          ctx2d.fill();
+        }
+        if (ap.hasMustache || bd === "trimmed" || bd === "full") {
+          ctx2d.beginPath();
+          ctx2d.ellipse(0, headRy * 0.36, headRx * 0.34 * ap.mouthWidthScale, 6, 0, Math.PI, Math.PI * 2);
+          ctx2d.fill();
+        }
+      }
+
+      // Eyes + Catchlights + Blinking
+      const eyeX = headRx * 0.38 * (ap.eyeSpacingScale ?? 1);
+      const eyeY = -headRy * 0.08;
+      const blink = (weights.eyeBlinkLeft + weights.eyeBlinkRight) * 0.5;
+      const eyeOpenH = Math.max(2, (11 - blink * 9.5 + ((weights.eyeWideLeft + weights.eyeWideRight) * 0.5) * 3) * (ap.eyeSizeScale ?? 1));
+      for (const side of [-1, 1]) {
+        ctx2d.fillStyle = "#F8F7F4";
+        ctx2d.beginPath();
+        ctx2d.ellipse(side * eyeX, eyeY, 13, eyeOpenH, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+        if (eyeOpenH > 4) {
+          ctx2d.fillStyle = rgbCss(ap.eyeRgb);
+          ctx2d.beginPath();
+          ctx2d.arc(side * eyeX, eyeY, Math.min(7.5, eyeOpenH * 0.8), 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.fillStyle = "#101013";
+          ctx2d.beginPath();
+          ctx2d.arc(side * eyeX, eyeY, Math.min(3.5, eyeOpenH * 0.4), 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.fillStyle = "rgba(255,255,255,0.92)";
+          ctx2d.beginPath();
+          ctx2d.arc(side * eyeX + 2.5, eyeY - 2.5, 2, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      }
+
+      // Eyebrows
+      const browLift = weights.browInnerUp * 7 - ((weights.browDownLeft + weights.browDownRight) * 0.5) * 6;
+      ctx2d.strokeStyle = rgbCss(ap.hairRgb);
+      ctx2d.lineWidth = 4.5 * (ap.browThicknessScale ?? 1);
+      ctx2d.lineCap = "round";
+      for (const side of [-1, 1]) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(side * (eyeX - 13), eyeY - 19 - browLift * 0.6);
+        ctx2d.quadraticCurveTo(side * eyeX, eyeY - 25 - browLift, side * (eyeX + 14), eyeY - 18);
+        ctx2d.stroke();
+      }
+
+      // Nose
+      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.84);
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, headRy * 0.16, 11 * ap.noseWidthScale, 7, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Articulated Mouth
+      const smile = (weights.mouthSmileLeft + weights.mouthSmileRight) * 0.5;
+      const frown = (weights.mouthFrownLeft + weights.mouthFrownRight) * 0.5;
+      const jawOpen = Math.max(weights.jawOpen, weights.mouthOpen);
+      const mHalf = 20 * ap.mouthWidthScale * (1 + smile * 0.18);
+      const mY = headRy * 0.48;
+      const cY = mY - smile * 9 + frown * 9;
+
+      if (jawOpen > 0.12 || smile > 0.3) {
+        ctx2d.fillStyle = "#3A1216";
+        ctx2d.beginPath();
+        ctx2d.ellipse(0, mY + jawOpen * 5, mHalf * 0.82, 4 + jawOpen * 12, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.fillStyle = "#FAF8F4";
+        ctx2d.fillRect(-mHalf * 0.55, mY - 1, mHalf * 1.1, 4.5);
+      }
+      ctx2d.strokeStyle = rgbCss(ap.lipRgb);
+      ctx2d.lineWidth = 4.5 * (ap.lipFullnessScale ?? 1);
+      ctx2d.beginPath();
+      ctx2d.moveTo(-mHalf, cY);
+      ctx2d.quadraticCurveTo(0, mY + jawOpen * 8 + smile * 6, mHalf, cY);
+      ctx2d.stroke();
+
+      // Hair Crown
+      ctx2d.fillStyle = rgbCss(ap.hairRgb);
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, -headRy * 0.72, headRx * 1.08, headRy * 0.46, 0, Math.PI * 0.92, Math.PI * 2.08);
+      ctx2d.fill();
+
+      // Glasses
+      if (gl) {
+        ctx2d.strokeStyle = "#1B2420";
+        ctx2d.lineWidth = 2.6;
+        for (const side of [-1, 1]) {
+          ctx2d.beginPath();
+          ctx2d.arc(side * eyeX, eyeY, 17, 0, Math.PI * 2);
+          ctx2d.stroke();
+        }
+        ctx2d.beginPath();
+        ctx2d.moveTo(-eyeX + 17, eyeY);
+        ctx2d.lineTo(eyeX - 17, eyeY);
+        ctx2d.stroke();
+      }
+
+      ctx2d.restore();
+    };
+
+    rafId = requestAnimationFrame(drawLoop);
+    return () => cancelAnimationFrame(rafId);
+  }, [webglUnavailable, rigKey]);
+
   return (
     <div className={`relative w-full h-full min-h-[320px] ${className}`}>
-      <div
-        ref={containerRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing"
-        aria-label={`Interactive ${gender} Snapchat-style 3D AR Avatar expressing ${expression}`}
-      />
+      {webglUnavailable ? (
+        <canvas
+          ref={fallbackCanvasRef}
+          className="w-full h-full"
+          aria-label={`Interactive ${gender} Snapchat-style 3D-shaded AR Avatar expressing ${expression}`}
+        />
+      ) : (
+        <div
+          ref={containerRef}
+          className="w-full h-full cursor-grab active:cursor-grabbing"
+          aria-label={`Interactive ${gender} Snapchat-style 3D AR Avatar expressing ${expression}`}
+        />
+      )}
       {modelLoading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#EAF3EC]/75 text-xs text-[#506658]">
           Building 3D AR Avatar...

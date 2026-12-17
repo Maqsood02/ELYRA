@@ -1,8 +1,10 @@
 import dotenv from "dotenv";
 import path from "node:path";
 
-dotenv.config();
-dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
+if (!process.env.VITEST) {
+  dotenv.config();
+  dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
+}
 
 function resolvePostgresUrl(): string {
   const candidates = [

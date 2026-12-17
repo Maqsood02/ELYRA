@@ -503,15 +503,67 @@ export function averageAppearanceProfiles(
   };
 }
 
-async function getFaceApi(): Promise<FaceApiModule> {
+function canUseWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
   if (!faceApiPromise) {
-    faceApiPromise = import("@vladmandic/face-api");
+    faceApiPromise = (async () => {
+      const fa = await import("@vladmandic/face-api");
+      const tfAny = (fa as unknown as {
+        tf?: {
+          removeBackend?: (name: string) => void;
+          setBackend?: (name: string) => Promise<boolean>;
+          ready?: () => Promise<void>;
+        };
+      }).tf;
+      if (tfAny) {
+        // Avoid probing missing tfjs-backend-wasm .wasm files in SPA hosting
+        try {
+          tfAny.removeBackend?.("wasm");
+        } catch {
+          // Ignore if wasm backend wasn't registered
+        }
+        let backendOk = false;
+        if (canUseWebGL() && tfAny.setBackend) {
+          try {
+            backendOk = Boolean(await tfAny.setBackend("webgl"));
+          } catch {
+            backendOk = false;
+          }
+        }
+        if (!backendOk && tfAny.setBackend) {
+          try {
+            await tfAny.setBackend("cpu");
+          } catch {
+            // Fall through to tf.ready()
+          }
+        }
+        try {
+          await tfAny.ready?.();
+        } catch {
+          try {
+            await tfAny.setBackend?.("cpu");
+            await tfAny.ready?.();
+          } catch {
+            // Best-effort CPU fallback
+          }
+        }
+      }
+      return fa;
+    })();
   }
   return faceApiPromise;
 }
 
 export async function ensureFaceScannerLoaded(): Promise<FaceApiModule> {
-  const faceapi = await getFaceApi();
+  const faceapi = await getConfiguredFaceApi();
   if (!modelsLoadedPromise) {
     const modelBase = "/models/face-api";
     modelsLoadedPromise = Promise.all([

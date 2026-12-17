@@ -64,7 +64,10 @@ inferenceRouter.post(
       let persistedResultId: number | null = null;
 
       if (sessionId && saveResult && prediction?.success) {
-        if (isSupabaseConfigured()) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          sessionId
+        );
+        if (isSupabaseConfigured() && isUuid) {
           persistedResultId = await saveSupabaseExpressionResult(sessionId, {
             expressionClass: prediction.predictedExpression,
             confidence: prediction.confidence,

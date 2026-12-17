@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { getConfiguredFaceApi } from "../services/faceScanner";
 
 export interface TrackedFace {
   trackId: number;
@@ -367,7 +368,7 @@ export function useFaceTracking({
       lastFallbackRunRef.current = now;
       try {
         if (!faceApiRef.current) {
-          faceApiRef.current = await import("@vladmandic/face-api");
+          faceApiRef.current = await getConfiguredFaceApi();
         }
         const fa = faceApiRef.current;
         if (!faceApiReadyRef.current) {
@@ -387,33 +388,32 @@ export function useFaceTracking({
         const vw = Math.max(1, video.videoWidth);
         const vh = Math.max(1, video.videoHeight);
 
-        const rawFaces = dets.map((d) => {
-          const b = d.detection.box;
-          const pts = d.landmarks.positions;
-          const leftCheek = pts[0];
-          const rightCheek = pts[16];
-          const noseTip = pts[30];
-          const faceW = Math.max(10, Math.abs(rightCheek.x - leftCheek.x));
-          const midX = (leftCheek.x + rightCheek.x) * 0.5;
-          const rawYaw = (noseTip.x - midX) / (faceW * 0.5);
-          const yaw = mirrored ? -rawYaw : rawYaw;
+        const rawFaces = dets
+          .map((d) => {
+            const b = d.detection.box;
+            const pts = d.landmarks.positions;
+            const leftCheek = pts[0];
+            const rightCheek = pts[16];
+            const noseTip = pts[30];
+            const faceW = Math.max(10, Math.abs(rightCheek.x - leftCheek.x));
+            const midX = (leftCheek.x + rightCheek.x) * 0.5;
+            const rawYaw = (noseTip.x - midX) / (faceW * 0.5);
+            const yaw = mirrored ? -rawYaw : rawYaw;
 
-          const padX = (b.width / vw) * 0.12;
-          const padY = (b.height / vh) * 0.16;
-          const x = Math.max(0, b.x / vw - padX);
-          const y = Math.max(0, b.y / vh - padY);
-          return {
-            box: {
-              x,
-              y,
-              width: Math.min(1 - x, b.width / vw + padX * 2),
-              height: Math.min(1 - y, b.height / vh + padY * 2),
-            },
-            landmarks: [] as TrackedFace["landmarks"],
-            yaw,
-            pts68: pts,
-          };
-        });
+            const padX = (b.width / vw) * 0.12;
+            const padY = (b.height / vh) * 0.16;
+            const x = Math.max(0, Math.min(0.95, b.x / vw - padX));
+            const y = Math.max(0, Math.min(0.95, b.y / vh - padY));
+            const width = Math.max(0.02, Math.min(1 - x, b.width / vw + padX * 2));
+            const height = Math.max(0.02, Math.min(1 - y, b.height / vh + padY * 2));
+            return {
+              box: { x, y, width, height },
+              landmarks: [] as TrackedFace["landmarks"],
+              yaw,
+              pts68: pts,
+            };
+          })
+          .filter((f) => Number.isFinite(f.box.width) && Number.isFinite(f.box.height));
 
         const tracked = assignTrackingIds(
           rawFaces.map(({ box, landmarks, yaw }) => ({ box, landmarks, yaw }))
@@ -427,8 +427,23 @@ export function useFaceTracking({
           const mouthH = Math.abs(pts[66].y - pts[62].y);
           const cornerAvgY = (pts[48].y + pts[54].y) * 0.5;
           const mouthMidY = (pts[62].y + pts[66].y) * 0.5;
-          const smileCue = Math.max(0, Math.min(1, ((mouthMidY - cornerAvgY) / faceW + 0.01) * 9));
-          const jawCue = Math.max(0, Math.min(1, (mouthH / faceW - 0.03) * 5));
+          const cornerDelta = (mouthMidY - cornerAvgY) / faceW;
+          const smileCue = Math.max(0, Math.min(1, (cornerDelta + 0.008) * 10));
+          const frownCue = Math.max(0, Math.min(1, (-cornerDelta - 0.014) * 12));
+          const jawCue = Math.max(0, Math.min(1, (mouthH / faceW - 0.03) * 5.2));
+          const lEyeW = Math.max(4, Math.abs(pts[39].x - pts[36].x));
+          const rEyeW = Math.max(4, Math.abs(pts[45].x - pts[42].x));
+          const avgEyeRatio =
+            (Math.abs(pts[41].y - pts[37].y) / lEyeW +
+              Math.abs(pts[46].y - pts[44].y) / rEyeW) *
+            0.5;
+          const eyeWide = Math.max(0, Math.min(1, (avgEyeRatio - 0.34) * 6));
+          const eyeSquint = Math.max(0, Math.min(1, (0.24 - avgEyeRatio) * 6));
+          const browGap =
+            (Math.abs(pts[37].y - pts[19].y) + Math.abs(pts[44].y - pts[24].y)) * 0.5 / faceW;
+          const browUp = Math.max(0, Math.min(1, (browGap - 0.13) * 8));
+          const browDown = Math.max(0, Math.min(1, (0.095 - browGap) * 10));
+
           const headRoll =
             Math.atan2(pts[45].y - pts[36].y, pts[45].x - pts[36].x) *
             (mirrored ? -0.6 : 0.6);
@@ -437,14 +452,24 @@ export function useFaceTracking({
             blendshapes: {
               mouthSmileLeft: smileCue,
               mouthSmileRight: smileCue,
+              mouthFrownLeft: frownCue,
+              mouthFrownRight: frownCue,
               jawOpen: jawCue,
               mouthOpen: jawCue,
+              eyeWideLeft: eyeWide,
+              eyeWideRight: eyeWide,
+              eyeSquintLeft: eyeSquint,
+              eyeSquintRight: eyeSquint,
+              browInnerUp: browUp,
+              browOuterUpLeft: browUp,
+              browOuterUpRight: browUp,
+              browDownLeft: browDown,
+              browDownRight: browDown,
             },
             headPitch: 0,
             headYaw: Math.max(-0.38, Math.min(0.38, tracked[0].yaw * 0.42)),
             headRoll,
           };
-          // Expose approximate normalized width/ratio cue during scan overlay
           void mouthW;
         } else {
           latestReactionRef.current = null;
