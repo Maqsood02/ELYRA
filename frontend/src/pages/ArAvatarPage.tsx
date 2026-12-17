@@ -1,9 +1,30 @@
-import React, { useState } from "react";
-import { Box, Eye, Info, RotateCcw, Sparkles, Sun, User } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Box, Eye, RotateCcw, Sparkles, User } from "lucide-react";
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
 import { GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 import { CNN_EMOTIONS, type EmotionClass } from "../types/elyra";
+import {
+  rgbToHex,
+  type AvatarHairStyle,
+  type FaceShapeType,
+  type RgbColor,
+  type UserAppearanceProfile,
+} from "../services/faceScanner";
+
+const STUDIO_SKIN_RGB: Record<"warm-brown" | "fair" | "olive" | "deep-bronze", RgbColor> = {
+  "warm-brown": [146, 98, 70],
+  fair: [236, 196, 174],
+  olive: [196, 158, 120],
+  "deep-bronze": [92, 58, 38],
+};
+
+const STUDIO_HAIR_RGB: Record<"black" | "dark-brown" | "auburn" | "blonde", RgbColor> = {
+  black: [26, 24, 24],
+  "dark-brown": [62, 40, 32],
+  auburn: [112, 46, 28],
+  blonde: [212, 164, 92],
+};
 
 const EXPRESSION_MORPH_NOTES: Record<EmotionClass, string> = {
   angry: "Furrowed glabella, lowered angled brow arcs, narrowed upper eyelids, pressed lips.",
@@ -23,8 +44,44 @@ export const ArAvatarPage: React.FC = () => {
   const [hairColor, setHairColor] = useState<"black" | "dark-brown" | "auburn" | "blonde">("black");
   const [showGlasses, setShowGlasses] = useState(false);
   const [showBeard, setShowBeard] = useState(false);
-  const [lightingPreset, setLightingPreset] = useState<"botanical" | "studio" | "rim">("botanical");
+  const [faceShape, setFaceShape] = useState<FaceShapeType>("oval");
+  const [hairStyle, setHairStyle] = useState<AvatarHairStyle>("short-textured");
+  const [lightingPreset] = useState<"botanical" | "studio" | "rim">("botanical");
   const [resetKey, setResetKey] = useState(0);
+
+  const studioAppearance = useMemo<UserAppearanceProfile>(() => {
+    const skinRgb = STUDIO_SKIN_RGB[skinTone];
+    const hairRgb = STUDIO_HAIR_RGB[hairColor];
+    const eyeRgb: RgbColor = skinTone === "fair" ? [76, 96, 118] : [46, 30, 22];
+    const lipRgb: RgbColor = [
+      Math.min(255, Math.round(skinRgb[0] * 0.72 + 46)),
+      Math.min(255, Math.round(skinRgb[1] * 0.6 + 18)),
+      Math.min(255, Math.round(skinRgb[2] * 0.6 + 22)),
+    ];
+    const widthMul = faceShape === "round" || faceShape === "square" ? 1.12 : faceShape === "long" ? 0.91 : 1.0;
+    const jawMul = faceShape === "square" ? 1.14 : faceShape === "heart" ? 0.88 : gender === "female" ? 0.94 : 1.0;
+
+    return {
+      skinRgb,
+      skinHex: rgbToHex(skinRgb),
+      hairRgb,
+      hairHex: rgbToHex(hairRgb),
+      eyeRgb,
+      eyeHex: rgbToHex(eyeRgb),
+      lipRgb,
+      lipHex: rgbToHex(lipRgb),
+      faceWidthScale: widthMul,
+      faceHeightScale: faceShape === "long" ? 1.1 : faceShape === "round" ? 0.92 : 1.0,
+      jawWidthScale: jawMul,
+      noseWidthScale: 1.0,
+      mouthWidthScale: 1.0,
+      faceShape,
+      hairStyle: gender === "female" && hairStyle === "short-textured" ? "layered-long" : hairStyle,
+      hasBeard: showBeard && gender === "male",
+      beardDensity: showBeard && gender === "male" ? "trimmed" : "none",
+      hasMustache: showBeard && gender === "male",
+    };
+  }, [skinTone, hairColor, faceShape, hairStyle, showBeard, gender]);
 
   return (
     <div className="space-y-6">
@@ -117,6 +174,9 @@ export const ArAvatarPage: React.FC = () => {
                   gender={gender}
                   expression={selectedPose}
                   lightingPreset={lightingPreset}
+                  appearance={studioAppearance}
+                  showGlasses={showGlasses}
+                  showBeardOverride={showBeard && gender === "male"}
                 />
                 <div className="pointer-events-none absolute top-4 left-4 liquid-capsule px-3.5 py-1.5 text-xs flex items-center gap-2">
                   <Eye className="h-3.5 w-3.5 text-[#4D7326]" />
@@ -168,87 +228,125 @@ export const ArAvatarPage: React.FC = () => {
             </div>
           </GlassCard>
 
-          {/* 2D Avatar Customization (Skin, Hair, Accessories) */}
-          {avatarMode === "2d" && (
-            <GlassCard className="space-y-3.5 text-xs text-[#506658]">
-              <div className="flex items-center gap-2 text-[#12261A] font-semibold text-sm">
-                <Sparkles className="h-4 w-4 text-[#4D7326]" />
-                <span>Avatar Customization</span>
-              </div>
+          {/* Avatar Customization (Applies to both 3D Rig & 2D Avatar) */}
+          <GlassCard className="space-y-3.5 text-xs text-[#506658]">
+            <div className="flex items-center gap-2 text-[#12261A] font-semibold text-sm">
+              <Sparkles className="h-4 w-4 text-[#4D7326]" />
+              <span>Avatar Customization</span>
+            </div>
 
-              {/* Skin Tone */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-[#506658]">Skin Tone</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(["warm-brown", "fair", "olive", "deep-bronze"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setSkinTone(t)}
-                      className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                        skinTone === t ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                      }`}
-                    >
-                      {t.replace("-", " ")}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Hair Color */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-[#506658]">Hair Color</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(["black", "dark-brown", "auburn", "blonde"] as const).map((hc) => (
-                    <button
-                      key={hc}
-                      type="button"
-                      onClick={() => setHairColor(hc)}
-                      className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                        hairColor === hc ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                      }`}
-                    >
-                      {hc.replace("-", " ")}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Accessories */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowGlasses(!showGlasses)}
-                  className={`liquid-capsule px-3 py-1 text-[11px] flex-1 ${
-                    showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                  }`}
-                >
-                  Glasses: {showGlasses ? "On" : "Off"}
-                </button>
-                {gender === "male" && (
+            {/* Skin Tone */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-medium text-[#506658]">Skin Tone</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["warm-brown", "fair", "olive", "deep-bronze"] as const).map((t) => (
                   <button
+                    key={t}
                     type="button"
-                    onClick={() => setShowBeard(!showBeard)}
-                    className={`liquid-capsule px-3 py-1 text-[11px] flex-1 ${
-                      showBeard ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                    onClick={() => setSkinTone(t)}
+                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                      skinTone === t ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                     }`}
                   >
-                    Beard: {showBeard ? "On" : "Off"}
+                    {t.replace("-", " ")}
                   </button>
-                )}
+                ))}
               </div>
-            </GlassCard>
-          )}
+            </div>
+
+            {/* Hair Color */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-medium text-[#506658]">Hair Color</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["black", "dark-brown", "auburn", "blonde"] as const).map((hc) => (
+                  <button
+                    key={hc}
+                    type="button"
+                    onClick={() => setHairColor(hc)}
+                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                      hairColor === hc ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                    }`}
+                  >
+                    {hc.replace("-", " ")}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {avatarMode === "3d" && (
+              <>
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-[#506658]">Face Structure</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["oval", "round", "square", "heart", "long"] as const).map((fs) => (
+                      <button
+                        key={fs}
+                        type="button"
+                        onClick={() => setFaceShape(fs)}
+                        className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                          faceShape === fs ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                        }`}
+                      >
+                        {fs}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-[#506658]">Hair Style</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["short-textured", "side-part", "curly-top", "buzz", "layered-long", "bob"] as const).map((hs) => (
+                      <button
+                        key={hs}
+                        type="button"
+                        onClick={() => setHairStyle(hs)}
+                        className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                          hairStyle === hs ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                        }`}
+                      >
+                        {hs.replace("-", " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Accessories */}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowGlasses(!showGlasses)}
+                className={`liquid-capsule px-3 py-1 text-[11px] flex-1 ${
+                  showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                }`}
+              >
+                Glasses: {showGlasses ? "On" : "Off"}
+              </button>
+              {gender === "male" && (
+                <button
+                  type="button"
+                  onClick={() => setShowBeard(!showBeard)}
+                  className={`liquid-capsule px-3 py-1 text-[11px] flex-1 ${
+                    showBeard ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                  }`}
+                >
+                  Beard: {showBeard ? "On" : "Off"}
+                </button>
+              )}
+            </div>
+          </GlassCard>
 
           {/* 3D Rig Details */}
           {avatarMode === "3d" && (
             <GlassCard className="space-y-3 text-xs text-[#506658]">
               <div className="flex items-center gap-2 text-[#12261A] font-semibold text-sm">
                 <Box className="h-4 w-4 text-[#4D7326]" />
-                <span>ARKit 3D Rig Details</span>
+                <span>Snapchat-Style 3D Rig</span>
               </div>
               <p className="leading-relaxed">
-                Rendered with Three.js WebGL. Uses 52 ARKit blendshapes rigged to morph targets.
+                Rendered with Three.js WebGL using parametric face structure, skin tone, and 52 ARKit blendshape morphs.
               </p>
             </GlassCard>
           )}

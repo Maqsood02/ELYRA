@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   RefreshCw,
   RotateCcw,
+  ScanFace,
   Sparkles,
   Upload,
   UserCheck,
@@ -114,7 +115,23 @@ export const ImageUploadPage: React.FC = () => {
           probs[emo] = emo === sampleEmotionHint ? 0.88 : 0.02;
         }
         setFaceBox({ x: 0.16, y: 0.12, width: 0.68, height: 0.78 });
-        setAppearance(undefined);
+        setAppearance({
+          skinRgb: [232, 184, 150],
+          skinHex: "#e8b896",
+          hairRgb: [43, 26, 14],
+          hairHex: "#2b1a0e",
+          eyeRgb: [36, 26, 20],
+          eyeHex: "#241a14",
+          lipRgb: [168, 92, 84],
+          lipHex: "#a85c54",
+          faceWidthScale: 1.0,
+          jawWidthScale: 0.98,
+          noseWidthScale: 0.98,
+          mouthWidthScale: 1.0,
+          faceShape: "oval",
+          hairStyle: activeGender === "female" ? "layered-long" : "short-textured",
+          hasBeard: false,
+        });
         setPrediction({
           success: true,
           modelVersion: "1.0.0-fer2013",
@@ -506,29 +523,49 @@ export const ImageUploadPage: React.FC = () => {
               </div>
             </div>
 
-            {appearance && (
-              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/30 px-3.5 py-2 flex items-center justify-between text-[11px] text-[#506658]">
-                <span className="inline-flex items-center gap-1.5 text-[#12261A]">
-                  <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-                  Matched: <strong className="capitalize">{activeGender} 3D Avatar</strong>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.skinHex }} title="Skin Tone" />
-                  <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.hairHex }} title="Hair Color" />
-                  <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.eyeHex }} title="Eye Color" />
-                </span>
+            {appearance && prediction && (
+              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/30 px-3.5 py-2 space-y-1 text-[11px] text-[#506658]">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-[#12261A]">
+                    <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+                    Matched: <strong className="capitalize">{activeGender} 3D Avatar</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.skinHex }} title="Skin Tone" />
+                    <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.hairHex }} title="Hair Color" />
+                    <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.eyeHex }} title="Eye Color" />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[10px] capitalize">
+                  <span>Face Shape: <strong className="text-[#12261A]">{appearance.faceShape || "oval"}</strong></span>
+                  <span>{appearance.hasBeard ? `${appearance.beardDensity || "trimmed"} beard` : "clean shaven"}</span>
+                </div>
               </div>
             )}
 
-            {/* Avatar Display Frame */}
-            {avatarMode === "3d" ? (
+            {/* Avatar Display Frame — Only rendered AFTER a face photo has been scanned */}
+            {!selectedImage || analyzing || !prediction || !faceBox ? (
+              <div className="h-[380px] rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
+                <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center text-[#4D7326]">
+                  {analyzing ? <RefreshCw className="h-6 w-6 animate-spin" /> : <ScanFace className="h-7 w-7" />}
+                </span>
+                <p className="text-sm font-semibold text-[#12261A]">
+                  {analyzing ? "Scanning Face Structure & Tone..." : "3D Avatar Locked Until Face Scan"}
+                </p>
+                <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
+                  {analyzing
+                    ? "Extracting facial landmarks, jaw contour, skin tone, hair & eye color..."
+                    : "Upload a portrait photo or click a sample face on the left to scan the face and generate your synchronized 3D Snapchat-style avatar."}
+                </p>
+              </div>
+            ) : avatarMode === "3d" ? (
               <div className="h-[380px] rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
                 <Avatar3D
                   gender={activeGender}
-                  expression={prediction?.predictedExpression || "neutral"}
-                  probabilities={prediction?.probabilities}
-                  confidence={prediction?.confidence}
-                  uncertain={prediction?.uncertain}
+                  expression={prediction.predictedExpression}
+                  probabilities={prediction.probabilities}
+                  confidence={prediction.confidence}
+                  uncertain={prediction.uncertain}
                   lightingPreset="botanical"
                   appearance={appearance}
                   liveReactionGetter={getUploadedReaction}
@@ -536,68 +573,69 @@ export const ImageUploadPage: React.FC = () => {
                 <div className="pointer-events-none absolute bottom-3 left-3 liquid-capsule px-3 py-1 text-xs flex items-center gap-1.5">
                   <span className="text-[#506658]">Expression:</span>
                   <strong className="capitalize text-[#12261A]">
-                    {prediction?.predictedExpression || "Neutral Standby"}
+                    {prediction.predictedExpression}
                   </strong>
-                  {prediction && (
-                    <span className="text-[#4D7326] font-semibold">
-                      ({(prediction.confidence * 100).toFixed(0)}%)
-                    </span>
-                  )}
+                  <span className="text-[#4D7326] font-semibold">
+                    ({(prediction.confidence * 100).toFixed(0)}%)
+                  </span>
                 </div>
               </div>
             ) : (
               <div className="rounded-2xl bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center min-h-[380px] relative overflow-hidden">
                 <Avatar2D
-                  expression={prediction?.predictedExpression || "neutral"}
-                  confidence={prediction?.confidence}
-                  emotionProbabilities={prediction?.probabilities}
+                  expression={prediction.predictedExpression}
+                  confidence={prediction.confidence}
+                  emotionProbabilities={prediction.probabilities}
                   persona={activeGender === "female" ? "feminine" : "masculine"}
+                  showBeard={Boolean(appearance?.hasBeard)}
                   size="xl"
                   interactive={false}
                 />
               </div>
             )}
 
-            {/* Quick Manual Emotion Triggers */}
-            <div className="space-y-2 pt-2">
-              <p className="text-xs font-medium text-[#506658]">Manual Expression Override:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {CNN_EMOTIONS.map((emo) => (
-                  <button
-                    key={emo}
-                    type="button"
-                    onClick={() => {
-                      liveReactionRef.current = null;
-                      const mockProbs = {} as Record<EmotionClass, number>;
-                      CNN_EMOTIONS.forEach((e) => {
-                        mockProbs[e] = e === emo ? 0.88 : 0.02;
-                      });
-                      setPrediction({
-                        success: true,
-                        modelVersion: "1.0.0-fer2013",
-                        modelName: "Custom_CNN_Emotion_Recognition",
-                        predictedExpression: emo,
-                        confidence: 0.88,
-                        uncertain: false,
-                        confidenceThreshold: 0.45,
-                        probabilities: mockProbs,
-                        faceDetected: true,
-                        facesCount: 1,
-                        inferenceLatencyMs: 6.2,
-                        preprocessingApplied: "manual_override",
-                      });
-                    }}
-                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      prediction?.predictedExpression === emo
-                        ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/15 font-semibold"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    {emo}
-                  </button>
-                ))}
+            {/* Quick Manual Emotion Triggers (shown after scan) */}
+            {prediction && faceBox && !analyzing && (
+              <div className="space-y-2 pt-2">
+                <p className="text-xs font-medium text-[#506658]">Manual Expression Override:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CNN_EMOTIONS.map((emo) => (
+                    <button
+                      key={emo}
+                      type="button"
+                      onClick={() => {
+                        liveReactionRef.current = null;
+                        const mockProbs = {} as Record<EmotionClass, number>;
+                        CNN_EMOTIONS.forEach((e) => {
+                          mockProbs[e] = e === emo ? 0.88 : 0.02;
+                        });
+                        setPrediction({
+                          success: true,
+                          modelVersion: "1.0.0-fer2013",
+                          modelName: "Custom_CNN_Emotion_Recognition",
+                          predictedExpression: emo,
+                          confidence: 0.88,
+                          uncertain: false,
+                          confidenceThreshold: 0.45,
+                          probabilities: mockProbs,
+                          faceDetected: true,
+                          facesCount: 1,
+                          inferenceLatencyMs: 6.2,
+                          preprocessingApplied: "manual_override",
+                        });
+                      }}
+                      className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                        prediction?.predictedExpression === emo
+                          ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/15 font-semibold"
+                          : "text-[#506658] hover:text-[#12261A]"
+                      }`}
+                    >
+                      {emo}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </GlassCard>
         </div>
       </div>

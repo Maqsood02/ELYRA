@@ -128,4 +128,54 @@ describe("ELYRA Frontend Application", () => {
     fireEvent.click(screen.getByRole("button", { name: /^happy$/i }));
     expect(screen.getByTestId("avatar-3d-mock")).toHaveTextContent("3D Avatar: happy");
   });
+
+  it("keeps the 3D avatar hidden on LiveAnalysisPage until face scanning completes", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/auth/session")) {
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            user: {
+              id: "1",
+              name: "Aria Vance",
+              email: "aria@elyra.ai",
+              role: "ROLE_USER",
+              createdAt: new Date().toISOString(),
+              cameraPreferences: "{}",
+              privacyPreferences: "{}",
+              notificationPreferences: "{}",
+              theme: "liquid-glass-emerald",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          status: "WEIGHTS_MISSING",
+          modelName: "Custom_CNN_Emotion_Recognition",
+          modelVersion: "1.0.0-fer2013",
+          trainedWeightsLoaded: false,
+          integrityVerified: false,
+          sha256Checksum: null,
+          inputShape: [48, 48, 1],
+          emotionClasses: CNN_EMOTIONS,
+          message: "Place weights in ai-service/model/",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/app/live"]}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/3D Avatar Hidden Until Face Scan/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("avatar-3d-mock")).not.toBeInTheDocument();
+  });
 });

@@ -24,6 +24,7 @@ import {
   classifyGenderOnFaceBox,
   ensureFaceScannerLoaded,
   extractUserAppearance,
+  type AvatarHairStyle,
   type FaceProfileScanResult,
   type UserAppearanceProfile,
 } from "../services/faceScanner";
@@ -79,6 +80,9 @@ export const LiveAnalysisPage: React.FC = () => {
   const [avatarMode, setAvatarMode] = useState<"2d" | "3d">("3d");
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
+  const [showGlasses, setShowGlasses] = useState(false);
+  const [hairStyleOverride, setHairStyleOverride] = useState<AvatarHairStyle | undefined>(undefined);
+  const [beardOverride, setBeardOverride] = useState<boolean | undefined>(undefined);
 
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [modelActionBusy, setModelActionBusy] = useState(false);
@@ -152,6 +156,11 @@ export const LiveAnalysisPage: React.FC = () => {
     setScanPhase("idle");
     setScanProgress(0);
     setAnglesScanned({ front: false, left: false, right: false });
+    setScanSummary(null);
+    setLiveAppearance(undefined);
+    setPrediction(null);
+    setHairStyleOverride(undefined);
+    setBeardOverride(undefined);
     forceFinishScanRef.current = false;
 
     if (activeSessionIdRef.current) {
@@ -222,6 +231,9 @@ export const LiveAnalysisPage: React.FC = () => {
       setScanProgress(0);
       setLiveAppearance(undefined);
       setScanSummary(null);
+      setPrediction(null);
+      setHairStyleOverride(undefined);
+      setBeardOverride(undefined);
       setScanStatusText("Look straight at the camera to scan your full face...");
       setScanPhase("scanning");
       setCameraActive(true);
@@ -260,6 +272,9 @@ export const LiveAnalysisPage: React.FC = () => {
     setScanProgress(0);
     setLiveAppearance(undefined);
     setScanSummary(null);
+    setPrediction(null);
+    setHairStyleOverride(undefined);
+    setBeardOverride(undefined);
     setGenderOverride("auto");
     setScanStatusText("Look straight at the camera to scan your full face...");
     setScanPhase("scanning");
@@ -532,6 +547,26 @@ export const LiveAnalysisPage: React.FC = () => {
   const activeAvatarGender: AvatarGender =
     genderOverride === "auto" ? avatarGender : genderOverride;
   const currentExpression: PredictedExpression = prediction?.predictedExpression || "neutral";
+  const isAvatarUnlocked = cameraActive && scanPhase === "ready" && Boolean(scanSummary);
+  const resolvedAppearance = scanSummary?.appearance ?? liveAppearance;
+
+  const mapSkinPreset = (rgb?: [number, number, number]): "warm-brown" | "fair" | "olive" | "deep-bronze" => {
+    if (!rgb) return "warm-brown";
+    const luma = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    if (luma > 192) return "fair";
+    if (luma > 152) return "olive";
+    if (luma > 105) return "warm-brown";
+    return "deep-bronze";
+  };
+
+  const mapHairPreset = (rgb?: [number, number, number]): "black" | "dark-brown" | "auburn" | "blonde" => {
+    if (!rgb) return "black";
+    const luma = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    if (luma > 145) return "blonde";
+    if (rgb[0] > rgb[2] + 35 && luma > 75) return "auburn";
+    if (luma > 68) return "dark-brown";
+    return "black";
+  };
 
   return (
     <div className="space-y-6">
@@ -914,27 +949,115 @@ export const LiveAnalysisPage: React.FC = () => {
               </div>
             </div>
 
-            {scanSummary && (
-              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/45 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#506658]">
-                <span className="inline-flex items-center gap-1.5 text-[#12261A]">
-                  <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-                  Calibrated: <strong className="capitalize">{scanSummary.gender} Avatar</strong> ({scanSummary.anglesCaptured.join(" + ")})
-                </span>
-                <div className="inline-flex items-center gap-2">
+            {isAvatarUnlocked && scanSummary && (
+              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/45 px-3.5 py-2 space-y-1.5 text-[11px] text-[#506658]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[#12261A]">
+                    <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+                    Scanned: <strong className="capitalize">{scanSummary.gender} 3D Avatar</strong> ({scanSummary.anglesCaptured.join(" + ")})
+                  </span>
                   <span className="font-mono text-[#4D7326]">
                     {(scanSummary.confidence * 100).toFixed(1)}% match
                   </span>
                 </div>
+                {resolvedAppearance && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#12261A]/10">
+                    <span className="capitalize">
+                      Structure: <strong className="text-[#12261A]">{resolvedAppearance.faceShape || "oval"}</strong>
+                      {" · "}
+                      {resolvedAppearance.hasBeard ? `${resolvedAppearance.beardDensity || "trimmed"} beard` : "clean shaven"}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.skinHex }} title="Skin Tone" />
+                        Skin
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.hairHex }} title="Hair Color" />
+                        Hair
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.eyeHex }} title="Eye Color" />
+                        Eyes
+                      </span>
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
-            {avatarMode === "2d" ? (
+            {!isAvatarUnlocked ? (
+              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3.5 relative overflow-hidden">
+                <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center text-[#4D7326]">
+                  <ScanFace className={`h-7 w-7 ${cameraActive ? "animate-pulse" : ""}`} />
+                </span>
+                {cameraActive && scanPhase === "scanning" ? (
+                  <>
+                    <div className="space-y-1 max-w-xs">
+                      <p className="text-sm font-semibold text-[#12261A]">
+                        Scanning Your Real Face Structure...
+                      </p>
+                      <p className="text-xs text-[#506658]">
+                        {scanStatusText}
+                      </p>
+                    </div>
+                    <div className="w-full max-w-xs space-y-2">
+                      <div className="h-2 rounded-full bg-[#12261A]/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#4D7326] transition-all duration-200"
+                          style={{ width: `${scanProgress}%` }}
+                        />
+                      </div>
+                      {liveAppearance && (
+                        <div className="liquid-capsule px-3 py-1.5 inline-flex items-center gap-3 text-[11px] text-[#506658]">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.skinHex }} />
+                            Skin
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.hairHex }} />
+                            Hair
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.eyeHex }} />
+                            Eyes
+                          </span>
+                          <span className="capitalize font-medium text-[#12261A]">
+                            {liveAppearance.faceShape || "oval"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1 max-w-xs">
+                      <p className="text-sm font-semibold text-[#12261A]">
+                        3D Avatar Hidden Until Face Scan
+                      </p>
+                      <p className="text-xs text-[#506658] leading-relaxed">
+                        Press <strong className="text-[#12261A]">Start Camera</strong> to scan your front and side face angles. Your Snapchat-style 3D avatar will appear once your facial structure, skin tone, hair, and eyes are captured.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#506658]">
+                      <span className="liquid-capsule px-2.5 py-1">1. Front Face</span>
+                      <span className="liquid-capsule px-2.5 py-1">2. Skin &amp; Jaw Structure</span>
+                      <span className="liquid-capsule px-2.5 py-1">3. 3D Snap Avatar</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : avatarMode === "2d" ? (
               <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center relative overflow-hidden">
                 <Avatar2D
                   expression={currentExpression}
                   confidence={prediction?.confidence}
                   emotionProbabilities={prediction?.probabilities}
                   persona={activeAvatarGender === "female" ? "feminine" : "masculine"}
+                  skinTone={mapSkinPreset(resolvedAppearance?.skinRgb)}
+                  hairColor={mapHairPreset(resolvedAppearance?.hairRgb)}
+                  showGlasses={showGlasses}
+                  showBeard={Boolean(beardOverride ?? resolvedAppearance?.hasBeard)}
                   size="xl"
                   interactive={false}
                 />
@@ -949,22 +1072,61 @@ export const LiveAnalysisPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="h-72 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
-                <Avatar3D
-                  gender={activeAvatarGender}
-                  expression={currentExpression}
-                  probabilities={prediction?.probabilities}
-                  confidence={prediction?.confidence}
-                  uncertain={prediction?.uncertain}
-                  appearance={scanSummary?.appearance ?? liveAppearance}
-                  liveReactionGetter={getLiveReaction}
-                />
-                {cameraActive && scanPhase === "scanning" && !anglesScanned.front && (
-                  <div className="pointer-events-none absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-xs text-[#12261A] px-4 text-center">
-                    <ScanFace className="h-7 w-7 text-[#4D7326] animate-pulse" />
-                    <span>{scanStatusText}</span>
+              <div className="space-y-2.5">
+                <div className="h-72 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
+                  <Avatar3D
+                    gender={activeAvatarGender}
+                    expression={currentExpression}
+                    probabilities={prediction?.probabilities}
+                    confidence={prediction?.confidence}
+                    uncertain={prediction?.uncertain}
+                    appearance={resolvedAppearance}
+                    liveReactionGetter={getLiveReaction}
+                    showGlasses={showGlasses}
+                    showBeardOverride={beardOverride}
+                    hairStyleOverride={hairStyleOverride}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
+                      <button
+                        key={hs}
+                        type="button"
+                        onClick={() => setHairStyleOverride(hs)}
+                        className={`liquid-capsule px-2.5 py-0.5 capitalize ${
+                          (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
+                            ? "border-[#4D7326] text-[#12261A] font-medium"
+                            : "text-[#506658]"
+                        }`}
+                      >
+                        {hs.replace("-", " ")}
+                      </button>
+                    ))}
                   </div>
-                )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
+                      className={`liquid-capsule px-2.5 py-0.5 ${
+                        (beardOverride ?? resolvedAppearance?.hasBeard)
+                          ? "border-[#4D7326] text-[#12261A]"
+                          : "text-[#506658]"
+                      }`}
+                    >
+                      Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGlasses((g) => !g)}
+                      className={`liquid-capsule px-2.5 py-0.5 ${
+                        showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                      }`}
+                    >
+                      Glasses: {showGlasses ? "On" : "Off"}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </GlassCard>

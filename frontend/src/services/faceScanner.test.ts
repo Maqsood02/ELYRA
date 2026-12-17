@@ -28,6 +28,10 @@ describe("faceScanner biometric appearance utilities", () => {
         jawWidthScale: 1.04,
         noseWidthScale: 1.02,
         mouthWidthScale: 1.0,
+        faceShape: "round",
+        hairStyle: "short-textured",
+        beardDensity: "trimmed",
+        hasMustache: true,
         hasBeard: true,
       },
       {
@@ -43,6 +47,10 @@ describe("faceScanner biometric appearance utilities", () => {
         jawWidthScale: 1.06,
         noseWidthScale: 1.06,
         mouthWidthScale: 1.04,
+        faceShape: "round",
+        hairStyle: "short-textured",
+        beardDensity: "trimmed",
+        hasMustache: true,
         hasBeard: true,
       },
       {
@@ -58,6 +66,10 @@ describe("faceScanner biometric appearance utilities", () => {
         jawWidthScale: 1.05,
         noseWidthScale: 1.04,
         mouthWidthScale: 1.02,
+        faceShape: "oval",
+        hairStyle: "side-part",
+        beardDensity: "none",
+        hasMustache: false,
         hasBeard: false,
       },
     ];
@@ -73,6 +85,10 @@ describe("faceScanner biometric appearance utilities", () => {
     expect(avg?.jawWidthScale).toBe(1.05);
     expect(avg?.noseWidthScale).toBe(1.04);
     expect(avg?.mouthWidthScale).toBe(1.02);
+    expect(avg?.faceShape).toBe("round");
+    expect(avg?.hairStyle).toBe("short-textured");
+    expect(avg?.beardDensity).toBe("trimmed");
+    expect(avg?.hasMustache).toBe(true);
     expect(avg?.hasBeard).toBe(true);
     expect(averageAppearanceProfiles([])).toBeUndefined();
   });
