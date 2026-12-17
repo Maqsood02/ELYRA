@@ -567,19 +567,36 @@ export function averageAppearanceProfiles(
 }
 
 let detectDownscaleCanvas: HTMLCanvasElement | null = null;
-let detectedCpuBackend = false;
+let cachedWebGLSupport: boolean | null = null;
 
-export function isFaceApiCpuMode(): boolean {
-  return detectedCpuBackend || !canUseWebGL();
-}
-
-function canUseWebGL(): boolean {
+/**
+ * Probes WebGL support ONCE and immediately releases the temporary probe context
+ * so Chrome's active WebGL context pool is never leaked.
+ */
+export function canUseWebGL(): boolean {
+  if (cachedWebGLSupport !== null) return cachedWebGLSupport;
   try {
     const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) {
+      cachedWebGLSupport = false;
+      return false;
+    }
+    cachedWebGLSupport = true;
+    try {
+      (gl as WebGLRenderingContext).getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      // Ignore extension errors
+    }
+    return true;
   } catch {
+    cachedWebGLSupport = false;
     return false;
   }
+}
+
+export function isFaceApiCpuMode(): boolean {
+  return true;
 }
 
 export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
@@ -590,7 +607,6 @@ export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
         tf?: {
           removeBackend?: (name: string) => void;
           setBackend?: (name: string) => Promise<boolean>;
-          getBackend?: () => string;
           ready?: () => Promise<void>;
         };
       }).tf;
@@ -600,32 +616,13 @@ export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
         } catch {
           // Ignore if wasm backend wasn't registered
         }
-        let backendOk = false;
-        if (canUseWebGL() && tfAny.setBackend) {
-          try {
-            backendOk = Boolean(await tfAny.setBackend("webgl"));
-          } catch {
-            backendOk = false;
-          }
-        }
-        if (!backendOk && tfAny.setBackend) {
-          try {
-            await tfAny.setBackend("cpu");
-          } catch {
-            // Fall through to tf.ready()
-          }
-        }
+        // Keep face-api on pure CPU (192x108 downscaled) so Three.js & MediaPipe keep 100% of Chrome's WebGL budget
         try {
+          await tfAny.setBackend?.("cpu");
           await tfAny.ready?.();
         } catch {
-          try {
-            await tfAny.setBackend?.("cpu");
-            await tfAny.ready?.();
-          } catch {
-            // Best-effort CPU fallback
-          }
+          // Best-effort CPU fallback
         }
-        detectedCpuBackend = tfAny.getBackend?.() === "cpu";
       }
       return fa;
     })();

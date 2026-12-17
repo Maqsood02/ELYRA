@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
-import { getConfiguredFaceApi, isFaceApiCpuMode } from "../services/faceScanner";
+import { canUseWebGL, getConfiguredFaceApi, isFaceApiCpuMode } from "../services/faceScanner";
 
 export interface TrackedFace {
   trackId: number;
@@ -100,9 +100,7 @@ export function useFaceTracking({
 
     async function initMediaPipe(isRetry = false) {
       try {
-        const probe = document.createElement("canvas");
-        const hasWebgl = Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
-        if (!hasWebgl) {
+        if (!canUseWebGL()) {
           setLandmarkerReady(false);
           setTrackerWarning(null);
           return;
