@@ -457,7 +457,35 @@ export const LiveAnalysisPage: React.FC = () => {
           sessionId: activeSessionIdRef.current || undefined,
           saveResult: saveSession && Boolean(activeSessionIdRef.current),
         });
-        setPrediction(result);
+        const reaction = getLiveReaction();
+        if (result.uncertain && reaction?.blendshapes) {
+          const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
+          const fusedProbs = {} as Record<EmotionClass, number>;
+          for (const emo of CNN_EMOTIONS) {
+            fusedProbs[emo] = Math.round(
+              ((result.probabilities?.[emo] ?? 0) * 0.3 + (classified.probabilities[emo] ?? 0) * 0.7) *
+                1000
+            ) / 1000;
+          }
+          let topEmo = classified.predictedExpression;
+          let topVal = 0;
+          for (const emo of CNN_EMOTIONS) {
+            if (fusedProbs[emo] > topVal) {
+              topVal = fusedProbs[emo];
+              topEmo = emo;
+            }
+          }
+          setPrediction({
+            ...result,
+            predictedExpression: topEmo,
+            confidence: topVal,
+            uncertain: false,
+            probabilities: fusedProbs,
+            preprocessingApplied: `${result.preprocessingApplied}+landmark_fusion`,
+          });
+        } else {
+          setPrediction(result);
+        }
         setInferenceNotice(null);
       } catch (err) {
         // Real-time client-side blendshape reaction fallback ensures zero latency / offline resilience

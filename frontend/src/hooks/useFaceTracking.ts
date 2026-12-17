@@ -104,7 +104,7 @@ export function useFaceTracking({
         const hasWebgl = Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
         if (!hasWebgl) {
           setLandmarkerReady(false);
-          setTrackerWarning("WebGL unavailable — running fast CPU facial landmark tracker.");
+          setTrackerWarning(null);
           return;
         }
         const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");

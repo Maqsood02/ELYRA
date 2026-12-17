@@ -304,29 +304,43 @@ export function extractUserAppearance(
     clampByte(skinRgb[2] * 0.56 + rawLip[2] * 0.2 + 7),
   ];
 
-  // 5. Beard, mustache & stubble detection comparing jaw/chin/philtrum against cheek luma
-  const jawLeft = pt(172, box.x + box.width * 0.26, box.y + box.height * 0.76);
-  const jawRight = pt(397, box.x + box.width * 0.74, box.y + box.height * 0.76);
-  const chinPatch = pt(200, chinBottom.x, chinBottom.y - faceNormH * 0.14);
-  const upperLipHairPt = pt(164, box.x + box.width * 0.5, box.y + box.height * 0.66);
+  // 5. Beard, mustache & stubble detection comparing jawline/chin/philtrum against cheek luma
+  const p68 = landmarks68 && landmarks68.length >= 68 ? landmarks68 : null;
+  const jawLeft = p68
+    ? p68[5]
+    : pt(148, box.x + box.width * 0.3, box.y + box.height * 0.82);
+  const jawRight = p68
+    ? p68[11]
+    : pt(377, box.x + box.width * 0.7, box.y + box.height * 0.82);
+  const chinPatch = p68
+    ? { x: p68[8].x, y: Math.max(0.02, p68[8].y - faceNormH * 0.04) }
+    : pt(152, chinBottom.x, chinBottom.y - faceNormH * 0.05);
+  const underLipChin = p68
+    ? { x: p68[57].x, y: (p68[57].y + p68[8].y) * 0.5 }
+    : pt(200, chinBottom.x, chinBottom.y - faceNormH * 0.14);
+  const upperLipHairPt = p68
+    ? { x: p68[51].x, y: (p68[33].y + p68[51].y) * 0.52 }
+    : pt(164, box.x + box.width * 0.5, box.y + box.height * 0.66);
+
   const beardPixels = [
     ...samplePatchPixels(data, targetW, targetH, jawLeft.x, jawLeft.y, 3),
     ...samplePatchPixels(data, targetW, targetH, jawRight.x, jawRight.y, 3),
     ...samplePatchPixels(data, targetW, targetH, chinPatch.x, chinPatch.y, 3),
+    ...samplePatchPixels(data, targetW, targetH, underLipChin.x, underLipChin.y, 3),
   ];
-  const rawChin = trimmedMedianRgb(beardPixels, 0.15, 0.58) ?? rawSkin;
+  const rawChin = trimmedMedianRgb(beardPixels, 0.1, 0.45) ?? rawSkin;
   const chinLuma = lumaOf(rawChin);
   const chinRatio = chinLuma / Math.max(24, rawSkinLuma);
   const mustachePixels = samplePatchPixels(data, targetW, targetH, upperLipHairPt.x, upperLipHairPt.y, 2);
-  const rawMustache = trimmedMedianRgb(mustachePixels, 0.18, 0.58) ?? rawSkin;
-  const hasMustache = lumaOf(rawMustache) < rawSkinLuma * 0.82 && lumaOf(rawMustache) < 122;
+  const rawMustache = trimmedMedianRgb(mustachePixels, 0.15, 0.55) ?? rawSkin;
+  const hasMustache = lumaOf(rawMustache) < rawSkinLuma * 0.85 && lumaOf(rawMustache) < 128;
 
   let beardDensity: BeardDensity = "none";
   if (chinRatio < 0.64 && chinLuma < 105) {
     beardDensity = "full";
-  } else if (chinRatio < 0.78 && chinLuma < 118) {
+  } else if ((chinRatio < 0.82 && chinLuma < 122) || (hasMustache && chinRatio < 0.88)) {
     beardDensity = "trimmed";
-  } else if (chinRatio < 0.87 && chinLuma < 126) {
+  } else if (chinRatio < 0.91 && chinLuma < 130) {
     beardDensity = "stubble";
   }
   const hasBeard = beardDensity !== "none";

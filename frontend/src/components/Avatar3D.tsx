@@ -1594,6 +1594,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       rafId = requestAnimationFrame(drawLoop);
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      const elapsed = now * 0.001;
 
       const parent = canvas.parentElement;
       const w = Math.max(260, parent?.clientWidth || 320);
@@ -1624,12 +1625,12 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       for (const k of ALL_ARKIT_KEYS) {
         const base = target.blendshapes[k] || 0;
         let goal = live
-          ? Math.min(1, Math.max(base * 0.56 + (live.blendshapes[k] || 0) * 0.74, 0))
+          ? Math.min(1, Math.max(base * 0.54 + (live.blendshapes[k] || 0) * 0.76, 0))
           : base;
         if (k === "eyeBlinkLeft" || k === "eyeBlinkRight") {
           goal = Math.max(goal, live ? (live.blendshapes[k] || 0) : blinkW);
         }
-        weights[k] += (goal - weights[k]) * Math.min(1, dt * 10);
+        weights[k] += (goal - weights[k]) * Math.min(1, dt * 11);
       }
 
       ctx2d.save();
@@ -1637,192 +1638,564 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       ctx2d.clearRect(0, 0, w, h);
 
       const cx = w * 0.5;
-      const cy = h * 0.45;
-      const headRx = Math.min(w, h) * 0.215 * (0.72 + 0.28 * ap.faceWidthScale);
-      const headRy = Math.min(w, h) * 0.265 * (0.75 + 0.25 * (ap.faceHeightScale ?? 1));
-      const jawW = headRx * (0.74 + 0.26 * ap.jawWidthScale) * (gd === "female" ? 0.92 : 1);
+      const cy = h * 0.44;
+      const unit = Math.min(w, h);
 
-      const yawOffset = (live?.headYaw ?? target.headTiltY) * 28;
-      const pitchOffset = (live?.headPitch ?? target.headTiltX) * 20;
-      const rollAngle = live?.headRoll ?? target.headTiltZ;
+      // Soft warm Bitmoji studio backdrop spotlight
+      const haloColor = `#${target.auraColor.toString(16).padStart(6, "0")}`;
+      const bgGlow = ctx2d.createRadialGradient(cx, cy, unit * 0.05, cx, cy, unit * 0.54);
+      bgGlow.addColorStop(0, "rgba(255,255,255,0.65)");
+      bgGlow.addColorStop(0.6, `${haloColor}22`);
+      bgGlow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx2d.fillStyle = bgGlow;
+      ctx2d.fillRect(0, 0, w, h);
 
-      ctx2d.translate(cx + yawOffset, cy + pitchOffset);
-      ctx2d.rotate(rollAngle);
+      const headRx = unit * 0.205 * (0.7 + 0.3 * ap.faceWidthScale);
+      const headRy = unit * 0.258 * (0.74 + 0.26 * (ap.faceHeightScale ?? 1));
+      const jawScale = ap.jawWidthScale * (gd === "female" ? 0.91 : 1.0);
+      const jawX = headRx * (0.72 + 0.26 * jawScale);
+      const cheekX = headRx * (0.98 + 0.08 * (ap.cheekboneWidthScale ?? 1));
 
-      // Hoodie Bust
-      const hoodieGrad = ctx2d.createLinearGradient(0, headRy * 0.65, 0, headRy * 2.1);
-      hoodieGrad.addColorStop(0, gd === "female" ? "#336143" : "#22462e");
-      hoodieGrad.addColorStop(1, "#122619");
+      const yawOffset = (live?.headYaw ?? target.headTiltY) * 22;
+      const pitchOffset = (live?.headPitch ?? target.headTiltX) * 16;
+      const rollAngle = (live?.headRoll ?? target.headTiltZ) * 0.85;
+      const idleBob = live ? 0 : Math.sin(elapsed * 1.8) * 1.8;
+
+      ctx2d.translate(cx + yawOffset * 0.45, cy + pitchOffset * 0.45 + idleBob);
+
+      // --- 1. Modern Sculpted Hoodie / Pullover Shoulders ---
+      const shoulderW = headRx * 1.92;
+      const shoulderTop = headRy * 0.92;
+      const hoodieGrad = ctx2d.createLinearGradient(0, shoulderTop, 0, shoulderTop + headRy * 1.15);
+      hoodieGrad.addColorStop(0, gd === "female" ? "#3A6B4C" : "#254C33");
+      hoodieGrad.addColorStop(0.45, gd === "female" ? "#284B35" : "#1B3926");
+      hoodieGrad.addColorStop(1, "#102317");
       ctx2d.fillStyle = hoodieGrad;
       ctx2d.beginPath();
-      ctx2d.ellipse(0, headRy * 1.55, headRx * 1.6, headRy * 0.85, 0, Math.PI, Math.PI * 2);
+      ctx2d.moveTo(-shoulderW, headRy * 2.08);
+      ctx2d.quadraticCurveTo(-shoulderW * 0.95, shoulderTop + 14, -headRx * 0.62, shoulderTop);
+      ctx2d.quadraticCurveTo(0, shoulderTop + 26, headRx * 0.62, shoulderTop);
+      ctx2d.quadraticCurveTo(shoulderW * 0.95, shoulderTop + 14, shoulderW, headRy * 2.08);
+      ctx2d.closePath();
       ctx2d.fill();
 
-      // Neck
-      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.88);
-      ctx2d.fillRect(-headRx * 0.34, headRy * 0.72, headRx * 0.68, headRy * 0.52);
-
-      // Ears
-      for (const side of [-1, 1]) {
-        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.88);
-        ctx2d.beginPath();
-        ctx2d.ellipse(side * (headRx + 4), 8, 10, 18, side * -0.1, 0, Math.PI * 2);
-        ctx2d.fill();
-      }
-
-      // Back hair drape for long/bob hairstyles
-      if (hs === "layered-long" || hs === "bob") {
-        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.9);
-        ctx2d.beginPath();
-        ctx2d.roundRect(-headRx * 1.18, -headRy * 0.4, headRx * 2.36, hs === "layered-long" ? headRy * 2.0 : headRy * 1.45, 36);
-        ctx2d.fill();
-      }
-
-      // Sculpted 3D-lit Head Contour
-      const headGrad = ctx2d.createRadialGradient(-headRx * 0.25, -headRy * 0.25, headRx * 0.15, 0, 0, headRy * 1.1);
-      headGrad.addColorStop(0, rgbCss(ap.skinRgb, 1.12));
-      headGrad.addColorStop(0.65, rgbCss(ap.skinRgb));
-      headGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.78));
-      ctx2d.fillStyle = headGrad;
+      // Subtle rim highlight along shoulders
+      ctx2d.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx2d.lineWidth = 2;
       ctx2d.beginPath();
-      ctx2d.moveTo(0, -headRy);
-      ctx2d.bezierCurveTo(headRx * 1.08, -headRy, headRx * 1.05, headRy * 0.25, jawW, headRy * 0.62);
-      ctx2d.quadraticCurveTo(0, headRy * 1.08, -jawW, headRy * 0.62);
-      ctx2d.bezierCurveTo(-headRx * 1.05, headRy * 0.25, -headRx * 1.08, -headRy, 0, -headRy);
+      ctx2d.moveTo(-shoulderW * 0.88, headRy * 1.55);
+      ctx2d.quadraticCurveTo(-shoulderW * 0.72, shoulderTop + 12, -headRx * 0.56, shoulderTop + 2);
+      ctx2d.stroke();
+
+      // Hoodie collar rib & drawstrings
+      ctx2d.strokeStyle = gd === "female" ? "#4B805E" : "#346345";
+      ctx2d.lineWidth = 9;
+      ctx2d.lineCap = "round";
+      ctx2d.beginPath();
+      ctx2d.arc(0, shoulderTop + 2, headRx * 0.56, 0.14 * Math.PI, 0.86 * Math.PI);
+      ctx2d.stroke();
+
+      for (const side of [-1, 1]) {
+        ctx2d.strokeStyle = "#E6EFE8";
+        ctx2d.lineWidth = 3.2;
+        ctx2d.beginPath();
+        ctx2d.moveTo(side * headRx * 0.24, shoulderTop + 24);
+        ctx2d.quadraticCurveTo(side * headRx * 0.27, shoulderTop + 56, side * headRx * 0.22, shoulderTop + 78);
+        ctx2d.stroke();
+        ctx2d.fillStyle = "#B7C7BC";
+        ctx2d.beginPath();
+        ctx2d.roundRect(side * headRx * 0.22 - 2.2, shoulderTop + 76, 4.4, 8, 2);
+        ctx2d.fill();
+      }
+
+      // --- 2. Anatomical Neck + Soft Chin Drop Shadow ---
+      const neckW = headRx * (gd === "female" ? 0.34 : 0.38);
+      const neckGrad = ctx2d.createLinearGradient(-neckW, 0, neckW, 0);
+      neckGrad.addColorStop(0, rgbCss(ap.skinRgb, 0.78));
+      neckGrad.addColorStop(0.5, rgbCss(ap.skinRgb, 0.96));
+      neckGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.76));
+      ctx2d.fillStyle = neckGrad;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-neckW, headRy * 0.65);
+      ctx2d.lineTo(neckW, headRy * 0.65);
+      ctx2d.quadraticCurveTo(neckW * 1.15, shoulderTop + 14, neckW * 1.28, shoulderTop + 22);
+      ctx2d.quadraticCurveTo(0, shoulderTop + 34, -neckW * 1.28, shoulderTop + 22);
+      ctx2d.quadraticCurveTo(-neckW * 1.15, shoulderTop + 14, -neckW, headRy * 0.65);
       ctx2d.fill();
 
-      // Cheek Blush
-      for (const side of [-1, 1]) {
-        const bGrad = ctx2d.createRadialGradient(side * headRx * 0.52, headRy * 0.2, 2, side * headRx * 0.52, headRy * 0.2, headRx * 0.34);
-        bGrad.addColorStop(0, rgbCss([Math.min(255, ap.skinRgb[0] + 40), ap.skinRgb[1], ap.skinRgb[2]], 1, 0.26));
-        bGrad.addColorStop(1, "rgba(255,255,255,0)");
-        ctx2d.fillStyle = bGrad;
+      // Cast shadow from chin onto upper neck
+      const chinShadow = ctx2d.createRadialGradient(0, headRy * 0.72, 2, 0, headRy * 0.88, neckW * 1.6);
+      chinShadow.addColorStop(0, rgbCss(ap.skinRgb, 0.48, 0.55));
+      chinShadow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx2d.fillStyle = chinShadow;
+      ctx2d.fillRect(-neckW * 1.5, headRy * 0.65, neckW * 3, headRy * 0.5);
+
+      // Apply live head rotation from neck pivot
+      ctx2d.translate(yawOffset * 0.55, pitchOffset * 0.55);
+      ctx2d.rotate(rollAngle);
+
+      // --- 3. Back Hair Drape (for female / long styles) ---
+      const hairDark = rgbCss(ap.hairRgb, 0.72);
+      const hairBase = rgbCss(ap.hairRgb);
+      const hairLight = rgbCss([Math.min(255, ap.hairRgb[0] + 42), Math.min(255, ap.hairRgb[1] + 38), Math.min(255, ap.hairRgb[2] + 36)]);
+      if (hs === "layered-long" || hs === "bob") {
+        const dropBottom = hs === "layered-long" ? headRy * 1.55 : headRy * 1.05;
+        const backGrad = ctx2d.createLinearGradient(0, -headRy * 0.4, 0, dropBottom);
+        backGrad.addColorStop(0, hairDark);
+        backGrad.addColorStop(1, hairBase);
+        ctx2d.fillStyle = backGrad;
         ctx2d.beginPath();
-        ctx2d.arc(side * headRx * 0.52, headRy * 0.2, headRx * 0.34, 0, Math.PI * 2);
+        ctx2d.moveTo(-headRx * 1.14, -headRy * 0.35);
+        ctx2d.bezierCurveTo(-headRx * 1.32, headRy * 0.35, -headRx * 1.28, dropBottom * 0.85, -headRx * 0.86, dropBottom);
+        ctx2d.quadraticCurveTo(0, dropBottom + 16, headRx * 0.86, dropBottom);
+        ctx2d.bezierCurveTo(headRx * 1.28, dropBottom * 0.85, headRx * 1.32, headRy * 0.35, headRx * 1.14, -headRy * 0.35);
+        ctx2d.closePath();
         ctx2d.fill();
       }
 
-      // Beard / Stubble contour
+      // --- 4. Contoured Ears with Concha Depth ---
+      const earScale = gd === "female" ? 0.86 : 1.0;
+      for (const side of [-1, 1]) {
+        const ex = side * (cheekX * 0.99);
+        const ey = headRy * 0.04;
+        ctx2d.save();
+        ctx2d.translate(ex, ey);
+        ctx2d.rotate(side * -0.14);
+        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.92);
+        ctx2d.beginPath();
+        ctx2d.ellipse(0, 0, 9.5 * earScale, 17 * earScale, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.68, 0.65);
+        ctx2d.beginPath();
+        ctx2d.ellipse(side * -1.2, 1, 4.8 * earScale, 9.5 * earScale, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.restore();
+      }
+
+      // --- 5. Volumetric 3D-Lit Sculpted Head Path ---
+      const traceHeadPath = () => {
+        ctx2d.beginPath();
+        ctx2d.moveTo(0, -headRy);
+        ctx2d.bezierCurveTo(headRx * 0.72, -headRy, cheekX * 1.04, -headRy * 0.45, cheekX, headRy * 0.06);
+        ctx2d.bezierCurveTo(cheekX * 0.98, headRy * 0.4, jawX * 0.98, headRy * 0.64, jawX * 0.56, headRy * 0.84);
+        ctx2d.quadraticCurveTo(0, headRy * 1.06, -jawX * 0.56, headRy * 0.84);
+        ctx2d.bezierCurveTo(-jawX * 0.98, headRy * 0.64, -cheekX * 0.98, headRy * 0.4, -cheekX, headRy * 0.06);
+        ctx2d.bezierCurveTo(-cheekX * 1.04, -headRy * 0.45, -headRx * 0.72, -headRy, 0, -headRy);
+        ctx2d.closePath();
+      };
+
+      traceHeadPath();
+      const headGrad = ctx2d.createRadialGradient(-headRx * 0.24, -headRy * 0.28, headRx * 0.12, 0, headRy * 0.05, headRy * 1.15);
+      headGrad.addColorStop(0, rgbCss([Math.min(255, ap.skinRgb[0] + 24), Math.min(255, ap.skinRgb[1] + 20), Math.min(255, ap.skinRgb[2] + 16)]));
+      headGrad.addColorStop(0.55, rgbCss(ap.skinRgb));
+      headGrad.addColorStop(0.88, rgbCss(ap.skinRgb, 0.86));
+      headGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.72));
+      ctx2d.fillStyle = headGrad;
+      ctx2d.fill();
+
+      // Clip interior facial features inside smooth face silhouette
+      ctx2d.save();
+      traceHeadPath();
+      ctx2d.clip();
+
+      // Temple & Cheekbone Soft Shading + Rosy Blush
+      for (const side of [-1, 1]) {
+        const blush = ctx2d.createRadialGradient(
+          side * cheekX * 0.56,
+          headRy * 0.22,
+          2,
+          side * cheekX * 0.56,
+          headRy * 0.22,
+          headRx * 0.34
+        );
+        blush.addColorStop(
+          0,
+          rgbCss([Math.min(255, ap.skinRgb[0] + 46), Math.max(0, ap.skinRgb[1] - 6), Math.max(0, ap.skinRgb[2] - 4)], 1, gd === "female" ? 0.28 : 0.18)
+        );
+        blush.addColorStop(1, "rgba(255,255,255,0)");
+        ctx2d.fillStyle = blush;
+        ctx2d.beginPath();
+        ctx2d.arc(side * cheekX * 0.56, headRy * 0.22, headRx * 0.34, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // --- 6. Contoured Jawline Beard / Goatee / Mustache ---
       if (bd !== "none" || ap.hasMustache) {
-        ctx2d.fillStyle = rgbCss(ap.hairRgb, 1, bd === "stubble" ? 0.38 : 0.88);
+        ctx2d.save();
+        const beardAlpha = bd === "stubble" ? 0.34 : bd === "trimmed" ? 0.84 : 0.94;
+        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.92, beardAlpha);
         if (bd !== "none") {
+          const strapInner = bd === "full" ? 0.58 : 0.74;
           ctx2d.beginPath();
-          ctx2d.moveTo(-jawW * 1.01, headRy * 0.12);
-          ctx2d.quadraticCurveTo(-jawW * 0.9, headRy * 0.92, 0, headRy * 0.98);
-          ctx2d.quadraticCurveTo(jawW * 0.9, headRy * 0.92, jawW * 1.01, headRy * 0.12);
-          ctx2d.quadraticCurveTo(jawW * 0.72, headRy * 0.68, 0, headRy * 0.74);
-          ctx2d.quadraticCurveTo(-jawW * 0.72, headRy * 0.68, -jawW * 1.01, headRy * 0.12);
+          // Hugs sideburns down along sculpted cheek/jawline into chin cup
+          ctx2d.moveTo(-cheekX * 1.02, -headRy * 0.04);
+          ctx2d.bezierCurveTo(-cheekX * 0.98, headRy * 0.42, -jawX * 0.96, headRy * 0.68, -jawX * 0.54, headRy * 0.88);
+          ctx2d.quadraticCurveTo(0, headRy * 1.06, jawX * 0.54, headRy * 0.88);
+          ctx2d.bezierCurveTo(jawX * 0.96, headRy * 0.68, cheekX * 0.98, headRy * 0.42, cheekX * 1.02, -headRy * 0.04);
+          // Inner curved jawline fade
+          ctx2d.lineTo(cheekX * 0.91, -headRy * 0.02);
+          ctx2d.bezierCurveTo(cheekX * 0.84, headRy * 0.42, jawX * strapInner, headRy * 0.72, headRx * 0.22, headRy * 0.68);
+          ctx2d.quadraticCurveTo(0, headRy * 0.63, -headRx * 0.22, headRy * 0.68);
+          ctx2d.bezierCurveTo(-jawX * strapInner, headRy * 0.72, -cheekX * 0.84, headRy * 0.42, -cheekX * 0.91, -headRy * 0.02);
+          ctx2d.closePath();
+          ctx2d.fill();
+
+          // Soft soul-patch / chin anchor
+          ctx2d.beginPath();
+          ctx2d.ellipse(0, headRy * 0.82, headRx * 0.22, headRy * 0.14, 0, 0, Math.PI * 2);
           ctx2d.fill();
         }
-        if (ap.hasMustache || bd === "trimmed" || bd === "full") {
-          ctx2d.beginPath();
-          ctx2d.ellipse(0, headRy * 0.36, headRx * 0.34 * ap.mouthWidthScale, 6, 0, Math.PI, Math.PI * 2);
-          ctx2d.fill();
-        }
+        ctx2d.restore();
       }
 
-      // Eyes + Catchlights + Blinking
-      const eyeX = headRx * 0.38 * (ap.eyeSpacingScale ?? 1);
-      const eyeY = -headRy * 0.08;
+      // --- 7. Expressive Almond Eyes (Clipped + Upper Lid Crease + Catchlights) ---
+      const eyeX = headRx * 0.37 * (ap.eyeSpacingScale ?? 1);
+      const eyeY = -headRy * 0.04;
+      const eyeHalfW = headRx * 0.21;
       const blink = (weights.eyeBlinkLeft + weights.eyeBlinkRight) * 0.5;
-      const eyeOpenH = Math.max(2, (11 - blink * 9.5 + ((weights.eyeWideLeft + weights.eyeWideRight) * 0.5) * 3) * (ap.eyeSizeScale ?? 1));
+      const wide = (weights.eyeWideLeft + weights.eyeWideRight) * 0.5;
+      const squint = (weights.eyeSquintLeft + weights.eyeSquintRight) * 0.5;
+      const eyeOpenH = Math.max(1.8, (headRy * 0.105 * (ap.eyeSizeScale ?? 1)) * (1 - blink * 0.88 - squint * 0.36 + wide * 0.22));
+      const gazeX = ((weights.eyeLookOutRight || 0) - (weights.eyeLookInRight || 0)) * 3.5;
+
       for (const side of [-1, 1]) {
-        ctx2d.fillStyle = "#F8F7F4";
+        const ex = side * eyeX;
+        const traceEyeAlmond = () => {
+          ctx2d.beginPath();
+          ctx2d.moveTo(ex - eyeHalfW, eyeY + 1);
+          ctx2d.bezierCurveTo(
+            ex - eyeHalfW * 0.4,
+            eyeY - eyeOpenH * 1.18,
+            ex + eyeHalfW * 0.45,
+            eyeY - eyeOpenH * 1.18,
+            ex + eyeHalfW,
+            eyeY - (side === 1 ? 1.5 : -0.5)
+          );
+          ctx2d.bezierCurveTo(
+            ex + eyeHalfW * 0.45,
+            eyeY + eyeOpenH * 1.05,
+            ex - eyeHalfW * 0.4,
+            eyeY + eyeOpenH * 1.05,
+            ex - eyeHalfW,
+            eyeY + 1
+          );
+          ctx2d.closePath();
+        };
+
+        // Soft upper eyelid crease arc
+        ctx2d.strokeStyle = rgbCss(ap.skinRgb, 0.72, 0.5);
+        ctx2d.lineWidth = 1.6;
         ctx2d.beginPath();
-        ctx2d.ellipse(side * eyeX, eyeY, 13, eyeOpenH, 0, 0, Math.PI * 2);
+        ctx2d.moveTo(ex - eyeHalfW * 0.88, eyeY - eyeOpenH * 0.75 - 4);
+        ctx2d.quadraticCurveTo(ex, eyeY - eyeOpenH * 1.45 - 5, ex + eyeHalfW * 0.9, eyeY - eyeOpenH * 0.75 - 4);
+        ctx2d.stroke();
+
+        // Warm off-white sclera clipped to almond eye opening
+        ctx2d.save();
+        traceEyeAlmond();
+        ctx2d.fillStyle = "#FAF8F4";
         ctx2d.fill();
-        if (eyeOpenH > 4) {
-          ctx2d.fillStyle = rgbCss(ap.eyeRgb);
+        ctx2d.clip();
+
+        if (eyeOpenH > 3) {
+          const irisR = Math.min(eyeHalfW * 0.54, headRy * 0.095);
+          const ix = ex + gazeX;
+          const iy = eyeY;
+
+          // Limbal dark ring + Iris gradient
+          const iGrad = ctx2d.createRadialGradient(ix, iy, irisR * 0.2, ix, iy, irisR);
+          iGrad.addColorStop(0, rgbCss(ap.eyeRgb, 0.75));
+          iGrad.addColorStop(0.65, rgbCss(ap.eyeRgb, 1.08));
+          iGrad.addColorStop(0.92, rgbCss(ap.eyeRgb, 0.55));
+          iGrad.addColorStop(1, rgbCss(ap.eyeRgb, 0.3));
+          ctx2d.fillStyle = iGrad;
           ctx2d.beginPath();
-          ctx2d.arc(side * eyeX, eyeY, Math.min(7.5, eyeOpenH * 0.8), 0, Math.PI * 2);
+          ctx2d.arc(ix, iy, irisR, 0, Math.PI * 2);
           ctx2d.fill();
-          ctx2d.fillStyle = "#101013";
+
+          // Pupil
+          ctx2d.fillStyle = "#111216";
           ctx2d.beginPath();
-          ctx2d.arc(side * eyeX, eyeY, Math.min(3.5, eyeOpenH * 0.4), 0, Math.PI * 2);
+          ctx2d.arc(ix, iy, irisR * 0.44, 0, Math.PI * 2);
           ctx2d.fill();
-          ctx2d.fillStyle = "rgba(255,255,255,0.92)";
+
+          // Natural upper-eyelid shadow gradient over sclera & iris top
+          const topLidShadow = ctx2d.createLinearGradient(0, eyeY - eyeOpenH, 0, eyeY - eyeOpenH * 0.15);
+          topLidShadow.addColorStop(0, "rgba(25, 20, 20, 0.26)");
+          topLidShadow.addColorStop(1, "rgba(25, 20, 20, 0)");
+          ctx2d.fillStyle = topLidShadow;
+          ctx2d.fillRect(ex - eyeHalfW - 2, eyeY - eyeOpenH - 2, eyeHalfW * 2 + 4, eyeOpenH + 4);
+
+          // Crisp twin catchlights
+          ctx2d.fillStyle = "rgba(255,255,255,0.95)";
           ctx2d.beginPath();
-          ctx2d.arc(side * eyeX + 2.5, eyeY - 2.5, 2, 0, Math.PI * 2);
+          ctx2d.arc(ix + irisR * 0.28, iy - irisR * 0.28, irisR * 0.24, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.fillStyle = "rgba(255,255,255,0.75)";
+          ctx2d.beginPath();
+          ctx2d.arc(ix - irisR * 0.26, iy + irisR * 0.28, irisR * 0.12, 0, Math.PI * 2);
           ctx2d.fill();
         }
-      }
+        ctx2d.restore();
 
-      // Eyebrows
-      const browLift = weights.browInnerUp * 7 - ((weights.browDownLeft + weights.browDownRight) * 0.5) * 6;
-      ctx2d.strokeStyle = rgbCss(ap.hairRgb);
-      ctx2d.lineWidth = 4.5 * (ap.browThicknessScale ?? 1);
-      ctx2d.lineCap = "round";
-      for (const side of [-1, 1]) {
+        // Sleek upper lash rim
+        ctx2d.strokeStyle = rgbCss(ap.hairRgb, 0.65);
+        ctx2d.lineWidth = gd === "female" ? 3.2 : 2.3;
+        ctx2d.lineCap = "round";
         ctx2d.beginPath();
-        ctx2d.moveTo(side * (eyeX - 13), eyeY - 19 - browLift * 0.6);
-        ctx2d.quadraticCurveTo(side * eyeX, eyeY - 25 - browLift, side * (eyeX + 14), eyeY - 18);
+        ctx2d.moveTo(ex - eyeHalfW, eyeY + 1);
+        ctx2d.bezierCurveTo(
+          ex - eyeHalfW * 0.4,
+          eyeY - eyeOpenH * 1.18,
+          ex + eyeHalfW * 0.45,
+          eyeY - eyeOpenH * 1.18,
+          ex + eyeHalfW * (gd === "female" ? 1.1 : 1.0),
+          eyeY - (gd === "female" ? 2.5 : 0.5)
+        );
         ctx2d.stroke();
       }
 
-      // Nose
-      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.84);
+      // --- 8. Tapered Natural Polygon Eyebrows ---
+      const innerUp = weights.browInnerUp * 8;
+      const outerUp = ((weights.browOuterUpLeft + weights.browOuterUpRight) * 0.5) * 7;
+      const browDown = ((weights.browDownLeft + weights.browDownRight) * 0.5) * 7;
+      const browH = (gd === "female" ? 4.2 : 5.6) * (ap.browThicknessScale ?? 1);
+      ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.94);
+
+      for (const side of [-1, 1]) {
+        const innerX = side * (eyeX - eyeHalfW * 0.78);
+        const midX = side * (eyeX + eyeHalfW * 0.18);
+        const outerX = side * (eyeX + eyeHalfW * 1.12);
+        const baseY = eyeY - headRy * 0.175;
+        const yIn = baseY - innerUp + browDown;
+        const yMid = baseY - 5 - outerUp * 0.7 + browDown * 0.35;
+        const yOut = baseY + 1 - outerUp * 0.4;
+
+        ctx2d.beginPath();
+        ctx2d.moveTo(innerX, yIn - browH * 0.55);
+        ctx2d.quadraticCurveTo(midX, yMid - browH * 0.5, outerX, yOut);
+        ctx2d.quadraticCurveTo(midX, yMid + browH * 0.42, innerX, yIn + browH * 0.55);
+        ctx2d.closePath();
+        ctx2d.fill();
+      }
+
+      // --- 9. Sculpted 3D-Light Nose (Soft Bridge + Tip Highlight + Nostril Crescent) ---
+      const noseY = headRy * 0.21;
+      const noseHalf = headRx * 0.13 * ap.noseWidthScale;
+      const noseL = headRy * 0.24 * (ap.noseLengthScale ?? 1);
+
+      const bridgeHighlight = ctx2d.createLinearGradient(0, noseY - noseL, 0, noseY);
+      bridgeHighlight.addColorStop(0, "rgba(255,255,255,0)");
+      bridgeHighlight.addColorStop(0.75, "rgba(255,255,255,0.16)");
+      bridgeHighlight.addColorStop(1, "rgba(255,255,255,0.22)");
+      ctx2d.fillStyle = bridgeHighlight;
       ctx2d.beginPath();
-      ctx2d.ellipse(0, headRy * 0.16, 11 * ap.noseWidthScale, 7, 0, 0, Math.PI * 2);
+      ctx2d.ellipse(0, noseY - noseL * 0.42, noseHalf * 0.42, noseL * 0.55, 0, 0, Math.PI * 2);
       ctx2d.fill();
 
-      // Articulated Mouth
+      // Subtle under-nose cast shadow
+      const underNoseShadow = ctx2d.createRadialGradient(0, noseY + 4, 2, 0, noseY + 4, noseHalf * 1.45);
+      underNoseShadow.addColorStop(0, rgbCss(ap.skinRgb, 0.64, 0.55));
+      underNoseShadow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx2d.fillStyle = underNoseShadow;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, noseY + 4, noseHalf * 1.35, 7, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Delicate nostril dimples
+      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.48, 0.55);
+      for (const side of [-1, 1]) {
+        ctx2d.beginPath();
+        ctx2d.ellipse(side * noseHalf * 0.68, noseY + 2, 3.2, 2, side * -0.25, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      // --- 10. Sculpted Cupid's Bow Mouth, Teeth & Natural Mustache ---
       const smile = (weights.mouthSmileLeft + weights.mouthSmileRight) * 0.5;
       const frown = (weights.mouthFrownLeft + weights.mouthFrownRight) * 0.5;
       const jawOpen = Math.max(weights.jawOpen, weights.mouthOpen);
-      const mHalf = 20 * ap.mouthWidthScale * (1 + smile * 0.18);
-      const mY = headRy * 0.48;
-      const cY = mY - smile * 9 + frown * 9;
+      const mHalf = headRx * 0.28 * ap.mouthWidthScale * (1 + smile * 0.16);
+      const mY = headRy * 0.47;
+      const cY = mY - smile * 8.5 + frown * 8.5;
+      const lipThick = (ap.lipFullnessScale ?? 1) * 5.2;
 
-      if (jawOpen > 0.12 || smile > 0.3) {
-        ctx2d.fillStyle = "#3A1216";
+      // Upper shadow / natural curved mustache
+      if (ap.hasMustache || bd === "trimmed" || bd === "full") {
+        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.9, bd === "stubble" ? 0.5 : 0.88);
         ctx2d.beginPath();
-        ctx2d.ellipse(0, mY + jawOpen * 5, mHalf * 0.82, 4 + jawOpen * 12, 0, 0, Math.PI * 2);
+        ctx2d.moveTo(-mHalf * 1.12, mY - 1);
+        ctx2d.bezierCurveTo(-mHalf * 0.6, mY - 14, -mHalf * 0.14, mY - 12, 0, mY - 9.5);
+        ctx2d.bezierCurveTo(mHalf * 0.14, mY - 12, mHalf * 0.6, mY - 14, mHalf * 1.12, mY - 1);
+        ctx2d.quadraticCurveTo(mHalf * 0.5, mY - 6, 0, mY - 4.5);
+        ctx2d.quadraticCurveTo(-mHalf * 0.5, mY - 6, -mHalf * 1.12, mY - 1);
+        ctx2d.closePath();
         ctx2d.fill();
-        ctx2d.fillStyle = "#FAF8F4";
-        ctx2d.fillRect(-mHalf * 0.55, mY - 1, mHalf * 1.1, 4.5);
       }
-      ctx2d.strokeStyle = rgbCss(ap.lipRgb);
-      ctx2d.lineWidth = 4.5 * (ap.lipFullnessScale ?? 1);
-      ctx2d.beginPath();
-      ctx2d.moveTo(-mHalf, cY);
-      ctx2d.quadraticCurveTo(0, mY + jawOpen * 8 + smile * 6, mHalf, cY);
-      ctx2d.stroke();
 
-      // Hair Crown & Styled Tufts
-      ctx2d.fillStyle = rgbCss(ap.hairRgb);
-      ctx2d.beginPath();
-      ctx2d.ellipse(0, -headRy * 0.72, headRx * 1.08, headRy * 0.44, 0, Math.PI * 0.92, Math.PI * 2.08);
-      ctx2d.fill();
-      if (hs === "curly-top") {
-        for (const [cxOff, cyOff, r] of [
-          [-headRx * 0.5, -headRy * 0.95, 16],
-          [0, -headRy * 1.04, 19],
-          [headRx * 0.5, -headRy * 0.95, 16],
-          [-headRx * 0.85, -headRy * 0.75, 14],
-          [headRx * 0.85, -headRy * 0.75, 14],
-        ]) {
+      const openDepth = jawOpen * 18 + (smile > 0.35 ? smile * 4 : 0);
+
+      // Mouth Cavity + Teeth + Tongue
+      if (openDepth > 2) {
+        ctx2d.save();
+        ctx2d.beginPath();
+        ctx2d.moveTo(-mHalf * 0.88, cY);
+        ctx2d.quadraticCurveTo(0, mY - 2, mHalf * 0.88, cY);
+        ctx2d.quadraticCurveTo(0, mY + openDepth + 3, -mHalf * 0.88, cY);
+        ctx2d.closePath();
+        ctx2d.fillStyle = "#361116";
+        ctx2d.fill();
+        ctx2d.clip();
+
+        ctx2d.fillStyle = "#FAF8F4";
+        ctx2d.beginPath();
+        ctx2d.roundRect(-mHalf * 0.72, mY - 2, mHalf * 1.44, 7.5, 3);
+        ctx2d.fill();
+
+        if (jawOpen > 0.25) {
+          ctx2d.fillStyle = "#D66872";
           ctx2d.beginPath();
-          ctx2d.arc(cxOff, cyOff, r, 0, Math.PI * 2);
+          ctx2d.ellipse(0, mY + openDepth + 1, mHalf * 0.5, 7, 0, 0, Math.PI * 2);
           ctx2d.fill();
         }
-      } else if (hs === "short-textured" || hs === "side-part") {
-        ctx2d.beginPath();
-        ctx2d.ellipse(hs === "side-part" ? 8 : 0, -headRy * 0.92, headRx * 0.88, headRy * 0.26, hs === "side-part" ? -0.15 : 0, 0, Math.PI * 2);
-        ctx2d.fill();
+        ctx2d.restore();
       }
 
-      // Glasses
-      if (gl) {
-        ctx2d.strokeStyle = "#1B2420";
-        ctx2d.lineWidth = 2.6;
+      // Upper Lip (Cupid's bow)
+      ctx2d.fillStyle = rgbCss(ap.lipRgb, 0.86);
+      ctx2d.beginPath();
+      ctx2d.moveTo(-mHalf, cY);
+      ctx2d.bezierCurveTo(-mHalf * 0.45, mY - lipThick * 0.9, -mHalf * 0.16, mY - lipThick * 1.05, 0, mY - lipThick * 0.65);
+      ctx2d.bezierCurveTo(mHalf * 0.16, mY - lipThick * 1.05, mHalf * 0.45, mY - lipThick * 0.9, mHalf, cY);
+      ctx2d.quadraticCurveTo(0, mY + 1.5, -mHalf, cY);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Lower Lip + Subtle Center Gloss Highlight
+      ctx2d.fillStyle = rgbCss(ap.lipRgb, 1.04);
+      ctx2d.beginPath();
+      ctx2d.moveTo(-mHalf * 0.96, cY);
+      ctx2d.quadraticCurveTo(0, mY + openDepth * 0.88 + 1.5, mHalf * 0.96, cY);
+      ctx2d.quadraticCurveTo(0, mY + openDepth + lipThick * 1.5, -mHalf * 0.96, cY);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      ctx2d.fillStyle = "rgba(255,255,255,0.22)";
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, mY + openDepth + lipThick * 0.55, mHalf * 0.34, lipThick * 0.25, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Soft chin cleft shadow under lower lip
+      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.65, 0.35);
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, mY + openDepth + lipThick * 1.65, mHalf * 0.32, 2.6, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // --- 11. Temple Fade / Sideburns inside head clip ---
+      if (hs !== "buzz") {
+        ctx2d.fillStyle = hairBase;
         for (const side of [-1, 1]) {
           ctx2d.beginPath();
-          ctx2d.arc(side * eyeX, eyeY, 17, 0, Math.PI * 2);
+          ctx2d.moveTo(side * cheekX * 1.02, -headRy * 0.58);
+          ctx2d.quadraticCurveTo(side * cheekX * 0.9, -headRy * 0.2, side * cheekX * 0.96, headRy * 0.04);
+          ctx2d.lineTo(side * cheekX * 1.06, headRy * 0.02);
+          ctx2d.lineTo(side * cheekX * 1.06, -headRy * 0.58);
+          ctx2d.closePath();
+          ctx2d.fill();
+        }
+      }
+
+      ctx2d.restore(); // End head clip
+
+      // --- 12. Natural Volumetric Hair Crown (Seamless Hairline + Waves + Specular Shine) ---
+      ctx2d.save();
+      const hairGrad = ctx2d.createRadialGradient(-headRx * 0.2, -headRy * 0.95, 6, 0, -headRy * 0.72, headRx * 1.35);
+      hairGrad.addColorStop(0, hairLight);
+      hairGrad.addColorStop(0.55, hairBase);
+      hairGrad.addColorStop(1, hairDark);
+      ctx2d.fillStyle = hairGrad;
+
+      if (hs === "buzz") {
+        ctx2d.beginPath();
+        ctx2d.moveTo(-cheekX * 0.96, -headRy * 0.36);
+        ctx2d.bezierCurveTo(-cheekX * 0.96, -headRy * 1.02, headRx * 0.96, -headRy * 1.02, cheekX * 0.96, -headRy * 0.36);
+        ctx2d.quadraticCurveTo(0, -headRy * 0.56, -cheekX * 0.96, -headRy * 0.36);
+        ctx2d.fill();
+      } else if (hs === "layered-long" || hs === "bob") {
+        for (const side of [-1, 1]) {
+          ctx2d.beginPath();
+          ctx2d.moveTo(side * 4, -headRy * 0.74);
+          ctx2d.bezierCurveTo(side * headRx * 0.55, -headRy * 1.1, side * headRx * 1.25, -headRy * 0.72, side * cheekX * 1.1, -headRy * 0.08);
+          ctx2d.quadraticCurveTo(side * cheekX * 0.88, -headRy * 0.45, side * 4, -headRy * 0.74);
+          ctx2d.fill();
+        }
+      } else {
+        // Integrated natural hairline + layered wavy/curly crown
+        ctx2d.beginPath();
+        ctx2d.moveTo(-cheekX * 1.0, -headRy * 0.28);
+        ctx2d.bezierCurveTo(-cheekX * 1.14, -headRy * 0.85, -headRx * 0.65, -headRy * 1.2, 0, -headRy * 1.18);
+        ctx2d.bezierCurveTo(headRx * 0.65, -headRy * 1.2, cheekX * 1.14, -headRy * 0.85, cheekX * 1.0, -headRy * 0.28);
+        // Natural tapered forehead hairline (no flat cut)
+        ctx2d.quadraticCurveTo(cheekX * 0.65, -headRy * 0.52, hs === "side-part" ? headRx * 0.18 : 0, -headRy * 0.58);
+        ctx2d.quadraticCurveTo(-cheekX * 0.65, -headRy * 0.52, -cheekX * 1.0, -headRy * 0.28);
+        ctx2d.closePath();
+        ctx2d.fill();
+
+        // Sculpted curly/wavy crown tufts seamlessly layered onto top
+        const curls: Array<[number, number, number, number]> =
+          hs === "curly-top"
+            ? [
+                [-0.58, -0.94, 0.28, 0.24],
+                [-0.22, -1.06, 0.34, 0.28],
+                [0.2, -1.08, 0.36, 0.29],
+                [0.58, -0.94, 0.28, 0.24],
+                [-0.78, -0.72, 0.22, 0.24],
+                [0.78, -0.72, 0.22, 0.24],
+                [0, -0.82, 0.32, 0.22],
+              ]
+            : hs === "side-part"
+              ? [
+                  [-0.36, -0.94, 0.42, 0.22],
+                  [0.28, -1.0, 0.48, 0.26],
+                  [0.64, -0.84, 0.26, 0.22],
+                ]
+              : [
+                  [-0.48, -0.92, 0.32, 0.22],
+                  [0.02, -1.02, 0.42, 0.26],
+                  [0.48, -0.92, 0.32, 0.22],
+                  [-0.72, -0.74, 0.22, 0.22],
+                  [0.72, -0.74, 0.22, 0.22],
+                ];
+
+        for (const [cxMul, cyMul, rxMul, ryMul] of curls) {
+          ctx2d.beginPath();
+          ctx2d.ellipse(cxMul * headRx, cyMul * headRy, rxMul * headRx, ryMul * headRy, 0, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+
+        // Glossy top hair sheen highlight
+        ctx2d.strokeStyle = "rgba(255,255,255,0.16)";
+        ctx2d.lineWidth = 4.5;
+        ctx2d.lineCap = "round";
+        ctx2d.beginPath();
+        ctx2d.arc(0, -headRy * 0.72, headRx * 0.62, Math.PI * 1.18, Math.PI * 1.72);
+        ctx2d.stroke();
+      }
+      ctx2d.restore();
+
+      // --- 13. Stylish Glasses ---
+      if (gl) {
+        ctx2d.strokeStyle = "#18221D";
+        ctx2d.lineWidth = 2.8;
+        for (const side of [-1, 1]) {
+          ctx2d.fillStyle = "rgba(255,255,255,0.14)";
+          ctx2d.beginPath();
+          ctx2d.roundRect(side * eyeX - eyeHalfW * 1.25, eyeY - eyeHalfW * 0.9, eyeHalfW * 2.5, eyeHalfW * 1.85, 8);
+          ctx2d.fill();
           ctx2d.stroke();
         }
         ctx2d.beginPath();
-        ctx2d.moveTo(-eyeX + 17, eyeY);
-        ctx2d.lineTo(eyeX - 17, eyeY);
+        ctx2d.moveTo(-eyeX + eyeHalfW * 1.25, eyeY - 2);
+        ctx2d.lineTo(eyeX - eyeHalfW * 1.25, eyeY - 2);
         ctx2d.stroke();
       }
 
