@@ -309,16 +309,26 @@ export const LiveAnalysisPage: React.FC = () => {
         const video = videoRef.current;
         if (video && video.readyState >= 2 && video.videoWidth > 0) {
           const mpFace = getActiveFaceSnapshot();
-          const hit = await classifyGenderOnFaceBox(video, mpFace?.box);
+          const needClassification = samples.length < 3 || appearanceSamples.length < 2;
+          const hit = needClassification
+            ? await classifyGenderOnFaceBox(video, mpFace?.box)
+            : samples[samples.length - 1] || null;
           if (cancelled) break;
 
           if (hit) {
-            samples.push(hit);
+            if (needClassification) {
+              samples.push(hit);
+            }
 
-            // Extract real facial colors & proportions on frontal frames (or initial fallback frame)
+            // Extract real facial colors & structure from 468-pt or 68-pt landmarks
             const isFrontPose = !mpFace || Math.abs(mpFace.yaw) <= 0.16;
-            if (isFrontPose || appearanceSamples.length === 0) {
-              const extracted = extractUserAppearance(video, mpFace?.landmarks, hit.box);
+            if ((isFrontPose && appearanceSamples.length < 2) || appearanceSamples.length === 0) {
+              const extracted = extractUserAppearance(
+                video,
+                mpFace?.landmarks,
+                mpFace?.box || hit.box,
+                mpFace?.landmarks68
+              );
               if (extracted) {
                 appearanceSamples.push(extracted);
                 if (!previewedAppearance) {
@@ -328,8 +338,11 @@ export const LiveAnalysisPage: React.FC = () => {
               }
             }
 
-            // Detect yaw angle when MediaPipe landmarks are active; otherwise record front immediately
-            if (mpFace && mpFace.landmarks.length > 0) {
+            // Detect yaw angle when landmarks (468 or 68) are active; otherwise complete cleanly
+            const hasYawLandmarks = Boolean(
+              mpFace && (mpFace.landmarks.length > 0 || (mpFace.landmarks68?.length ?? 0) > 0)
+            );
+            if (mpFace && hasYawLandmarks) {
               if (Math.abs(mpFace.yaw) <= 0.14) {
                 seen.front = true;
               } else if (mpFace.yaw < -0.14) {
@@ -339,7 +352,7 @@ export const LiveAnalysisPage: React.FC = () => {
               }
             } else {
               seen.front = true;
-              if (samples.length >= 3) {
+              if (samples.length >= 2) {
                 seen.left = true;
                 seen.right = true;
               }
@@ -397,7 +410,7 @@ export const LiveAnalysisPage: React.FC = () => {
                 confidence: Math.round(curConf * 1000) / 1000,
                 framesScanned: samples.length,
                 anglesCaptured: capturedAngles,
-                box: hit.box,
+                box: mpFace?.box || hit.box,
                 appearance: finalAppearance,
               });
               setScanProgress(100);
@@ -411,7 +424,7 @@ export const LiveAnalysisPage: React.FC = () => {
             setScanStatusText("Searching for your face — keep face inside frame...");
           }
         }
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, samples.length >= 3 ? 180 : 340));
       }
     };
 

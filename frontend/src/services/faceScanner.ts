@@ -166,7 +166,8 @@ function getSourceInfo(source: VisualFrameSource): { width: number; height: numb
 export function extractUserAppearance(
   source: VisualFrameSource,
   landmarks: Array<{ x: number; y: number; z?: number }> | undefined,
-  box: { x: number; y: number; width: number; height: number }
+  box: { x: number; y: number; width: number; height: number },
+  landmarks68?: Array<{ x: number; y: number }>
 ): UserAppearanceProfile | null {
   const { width: srcW, height: srcH, ready } = getSourceInfo(source);
   if (!ready) {
@@ -402,6 +403,54 @@ export function extractUserAppearance(
         faceShape = "oval";
       }
     }
+  } else if (landmarks68 && landmarks68.length >= 68) {
+    // 68-landmark structural fallback when MediaPipe WebGL is unavailable
+    const dist68 = (i1: number, i2: number) =>
+      Math.hypot(
+        (landmarks68[i1].x - landmarks68[i2].x) * srcW,
+        (landmarks68[i1].y - landmarks68[i2].y) * srcH
+      );
+    const cheekW = dist68(0, 16);
+    const midCheekW = dist68(2, 14);
+    const jawW = dist68(4, 12);
+    const chinW = dist68(6, 10);
+    // Estimate top of forehead above brows (19/24) to chin (8)
+    const browY = (landmarks68[19].y + landmarks68[24].y) * 0.5;
+    const faceH = Math.max(20, (landmarks68[8].y - browY) * srcH * 1.36);
+    const noseW = dist68(31, 35);
+    const noseL = dist68(27, 33);
+    const mouthW = dist68(48, 54);
+    const lipH = dist68(51, 57);
+    const interEye = dist68(39, 42);
+    const eyeW = (dist68(36, 39) + dist68(42, 45)) * 0.5;
+    const eyeH = (dist68(37, 41) + dist68(44, 46)) * 0.5;
+
+    if (cheekW > 20 && faceH > 20) {
+      const widthRatio = cheekW / faceH;
+      faceWidthScale = clampScale(widthRatio / 0.78, 0.86, 1.22);
+      faceHeightScale = clampScale(0.78 / Math.max(0.45, widthRatio), 0.86, 1.18);
+      cheekboneWidthScale = clampScale((midCheekW / cheekW) / 0.94, 0.88, 1.18);
+      jawWidthScale = clampScale((jawW / cheekW) / 0.78, 0.84, 1.22);
+      chinWidthScale = clampScale((chinW / Math.max(10, jawW)) / 0.48, 0.82, 1.22);
+      noseWidthScale = clampScale((noseW / cheekW) / 0.24, 0.84, 1.24);
+      noseLengthScale = clampScale((noseL / faceH) / 0.25, 0.84, 1.2);
+      mouthWidthScale = clampScale((mouthW / cheekW) / 0.36, 0.84, 1.22);
+      lipFullnessScale = clampScale((lipH / Math.max(10, mouthW)) / 0.32, 0.82, 1.28);
+      eyeSizeScale = clampScale((eyeH / Math.max(6, eyeW)) / 0.32, 0.86, 1.24);
+      eyeSpacingScale = clampScale((interEye / cheekW) / 0.24, 0.88, 1.16);
+
+      if (faceWidthScale >= 1.08 && jawWidthScale >= 1.05) {
+        faceShape = "square";
+      } else if (faceWidthScale >= 1.07 && jawWidthScale < 1.05) {
+        faceShape = "round";
+      } else if (faceHeightScale >= 1.08 && faceWidthScale <= 0.96) {
+        faceShape = "long";
+      } else if (chinWidthScale <= 0.92 && cheekboneWidthScale >= 1.0) {
+        faceShape = "heart";
+      } else {
+        faceShape = "oval";
+      }
+    }
   }
 
   return {
@@ -503,6 +552,13 @@ export function averageAppearanceProfiles(
   };
 }
 
+let detectDownscaleCanvas: HTMLCanvasElement | null = null;
+let detectedCpuBackend = false;
+
+export function isFaceApiCpuMode(): boolean {
+  return detectedCpuBackend || !canUseWebGL();
+}
+
 function canUseWebGL(): boolean {
   try {
     const c = document.createElement("canvas");
@@ -520,11 +576,11 @@ export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
         tf?: {
           removeBackend?: (name: string) => void;
           setBackend?: (name: string) => Promise<boolean>;
+          getBackend?: () => string;
           ready?: () => Promise<void>;
         };
       }).tf;
       if (tfAny) {
-        // Avoid probing missing tfjs-backend-wasm .wasm files in SPA hosting
         try {
           tfAny.removeBackend?.("wasm");
         } catch {
@@ -555,6 +611,7 @@ export async function getConfiguredFaceApi(): Promise<FaceApiModule> {
             // Best-effort CPU fallback
           }
         }
+        detectedCpuBackend = tfAny.getBackend?.() === "cpu";
       }
       return fa;
     })();
@@ -644,11 +701,22 @@ export async function classifyGenderOnFaceBox(
     };
   }
 
-  // Fallback when MediaPipe box is unavailable
+  // Fallback when tracker box is unavailable — draw to small 160px canvas so CPU stays snappy
+  if (!detectDownscaleCanvas) {
+    detectDownscaleCanvas = document.createElement("canvas");
+  }
+  const dw = 192;
+  const dh = Math.max(108, Math.round((dw / Math.max(1, srcW)) * srcH));
+  detectDownscaleCanvas.width = dw;
+  detectDownscaleCanvas.height = dh;
+  const dctx = detectDownscaleCanvas.getContext("2d");
+  if (!dctx) return null;
+  dctx.drawImage(source, 0, 0, dw, dh);
+
   const detection = await faceapi
     .detectSingleFace(
-      source,
-      new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.25, inputSize: 320 })
+      detectDownscaleCanvas,
+      new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.28, inputSize: 160 })
     )
     .withAgeAndGender();
 
@@ -659,10 +727,10 @@ export async function classifyGenderOnFaceBox(
     gender: String(detection.gender).toLowerCase() === "male" ? "male" : "female",
     probability: Number(detection.genderProbability ?? 0.5),
     box: {
-      x: Math.max(0, b.x / srcW),
-      y: Math.max(0, b.y / srcH),
-      width: Math.min(1, b.width / srcW),
-      height: Math.min(1, b.height / srcH),
+      x: Math.max(0, b.x / dw),
+      y: Math.max(0, b.y / dh),
+      width: Math.max(0.02, Math.min(1, b.width / dw)),
+      height: Math.max(0.02, Math.min(1, b.height / dh)),
     },
   };
 }

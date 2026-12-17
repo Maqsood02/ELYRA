@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { EmotionClass, PredictedExpression } from "../types/elyra";
 import type {
   AvatarHairStyle,
@@ -695,38 +694,38 @@ function buildFacialHairGroup(
   });
 
   if (density !== "none") {
-    // Chin & jawline horseshoe beard hugging lower mandible cleanly
+    // Chin & jawline horseshoe beard hugging lower mandible cleanly (flush with sculpted head surface)
     const jawCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.112 * jawW, -0.022, 0.008),
-      new THREE.Vector3(-0.088 * jawW, -0.085, 0.068),
-      new THREE.Vector3(-0.042 * jawW, -0.132, 0.105),
-      new THREE.Vector3(0, -0.146, 0.114),
-      new THREE.Vector3(0.042 * jawW, -0.132, 0.105),
-      new THREE.Vector3(0.088 * jawW, -0.085, 0.068),
-      new THREE.Vector3(0.112 * jawW, -0.022, 0.008),
+      new THREE.Vector3(-0.104 * jawW, -0.02, 0.008),
+      new THREE.Vector3(-0.076 * jawW, -0.082, 0.056),
+      new THREE.Vector3(-0.036 * jawW, -0.126, 0.082),
+      new THREE.Vector3(0, -0.142, 0.086),
+      new THREE.Vector3(0.036 * jawW, -0.126, 0.082),
+      new THREE.Vector3(0.076 * jawW, -0.082, 0.056),
+      new THREE.Vector3(0.104 * jawW, -0.02, 0.008),
     ]);
-    const tubeRadius = density === "full" ? 0.024 : density === "trimmed" ? 0.017 : 0.01;
+    const tubeRadius = density === "full" ? 0.021 : density === "trimmed" ? 0.015 : 0.009;
     const jawBeard = new THREE.Mesh(new THREE.TubeGeometry(jawCurve, 28, tubeRadius, 12, false), beardMat);
-    jawBeard.scale.set(1, 1.05, 0.82);
+    jawBeard.scale.set(1, 1.02, 0.88);
     group.add(jawBeard);
 
     if (density === "full" || density === "trimmed") {
       const chinCap = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), beardMat);
-      chinCap.position.set(0, -0.125, 0.105);
-      chinCap.scale.set(0.052 * jawW, density === "full" ? 0.042 : 0.03, 0.032);
+      chinCap.position.set(0, -0.124, 0.085);
+      chinCap.scale.set(0.048 * jawW, density === "full" ? 0.038 : 0.028, 0.026);
       group.add(chinCap);
     }
   }
 
   if (hasMustache || density === "trimmed" || density === "full") {
     const stacheCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.046 * mouthW, -0.058, 0.115),
-      new THREE.Vector3(-0.022 * mouthW, -0.048, 0.127),
-      new THREE.Vector3(0, -0.051, 0.129),
-      new THREE.Vector3(0.022 * mouthW, -0.048, 0.127),
-      new THREE.Vector3(0.046 * mouthW, -0.058, 0.115),
+      new THREE.Vector3(-0.042 * mouthW, -0.056, 0.111),
+      new THREE.Vector3(-0.02 * mouthW, -0.047, 0.122),
+      new THREE.Vector3(0, -0.05, 0.124),
+      new THREE.Vector3(0.02 * mouthW, -0.047, 0.122),
+      new THREE.Vector3(0.042 * mouthW, -0.056, 0.111),
     ]);
-    const stacheRad = isStubble ? 0.0055 : 0.0095;
+    const stacheRad = isStubble ? 0.005 : 0.0085;
     const stache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 18, stacheRad, 10, false), beardMat);
     group.add(stache);
   }
@@ -916,18 +915,13 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     const camera = new THREE.PerspectiveCamera(27, width / height, 0.05, 50);
     camera.position.set(0, 1.56, 0.88);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTexture;
-    scene.environmentIntensity = 0.65;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -942,12 +936,12 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     controls.maxAzimuthAngle = Math.PI / 2.4;
     controls.update();
 
-    const hemiLight = new THREE.HemisphereLight(0xf6faf4, 0x1e3526, 0.72);
-    const keyLight = new THREE.DirectionalLight(0xfff5ec, 1.45);
+    const hemiLight = new THREE.HemisphereLight(0xf6faf4, 0x26412f, 1.05);
+    const keyLight = new THREE.DirectionalLight(0xfff5ec, 1.65);
     keyLight.position.set(1.2, 2.2, 2.1);
-    const rimLight = new THREE.DirectionalLight(0x98b568, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x98b568, 1.25);
     rimLight.position.set(-1.8, 1.9, -1.5);
-    const fillLight = new THREE.DirectionalLight(0xe4efe6, 0.78);
+    const fillLight = new THREE.DirectionalLight(0xe4efe6, 0.92);
     fillLight.position.set(-1.3, 1.3, 1.6);
     scene.add(hemiLight, keyLight, rimLight, fillLight);
 
@@ -1092,20 +1086,17 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
 
       const preset = stateRef.current.lightingPreset;
       if (preset === "studio") {
-        keyLight.intensity = 1.75;
-        rimLight.intensity = 0.8;
-        fillLight.intensity = 0.95;
-        scene.environmentIntensity = 0.78;
+        keyLight.intensity = 1.95;
+        rimLight.intensity = 0.9;
+        fillLight.intensity = 1.08;
       } else if (preset === "rim") {
-        keyLight.intensity = 1.0;
-        rimLight.intensity = 2.0;
-        fillLight.intensity = 0.38;
-        scene.environmentIntensity = 0.45;
+        keyLight.intensity = 1.15;
+        rimLight.intensity = 2.15;
+        fillLight.intensity = 0.48;
       } else {
-        keyLight.intensity = 1.45;
-        rimLight.intensity = 1.15;
-        fillLight.intensity = 0.78;
-        scene.environmentIntensity = 0.65;
+        keyLight.intensity = 1.65;
+        rimLight.intensity = 1.25;
+        fillLight.intensity = 0.92;
       }
 
       controls.update();
@@ -1131,8 +1122,6 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       controls.dispose();
       arRingGeom.dispose();
       arRingMat.dispose();
-      envTexture.dispose();
-      pmrem.dispose();
       sceneCtxRef.current = null;
       renderer.dispose();
     };
@@ -1533,8 +1522,8 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
         lookOut: number,
         side: -1 | 1
       ) => {
-        rig.upperLid.rotation.x = -1.16 + wide * 0.24 - squint * 0.28 + blink * 1.12;
-        rig.lowerLid.rotation.x = 1.16 - wide * 0.16 - squint * 0.26 - blink * 0.95;
+        rig.upperLid.rotation.x = -1.16 - wide * 0.24 + squint * 0.28 + blink * 1.12;
+        rig.lowerLid.rotation.x = 1.16 + wide * 0.16 - squint * 0.26 - blink * 0.95;
         rig.ball.rotation.x = (lookDown - lookUp) * 0.26;
         rig.ball.rotation.y = -Math.PI / 2 + side * (lookOut - lookIn) * 0.24;
       };
@@ -1799,11 +1788,28 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       ctx2d.quadraticCurveTo(0, mY + jawOpen * 8 + smile * 6, mHalf, cY);
       ctx2d.stroke();
 
-      // Hair Crown
+      // Hair Crown & Styled Tufts
       ctx2d.fillStyle = rgbCss(ap.hairRgb);
       ctx2d.beginPath();
-      ctx2d.ellipse(0, -headRy * 0.72, headRx * 1.08, headRy * 0.46, 0, Math.PI * 0.92, Math.PI * 2.08);
+      ctx2d.ellipse(0, -headRy * 0.72, headRx * 1.08, headRy * 0.44, 0, Math.PI * 0.92, Math.PI * 2.08);
       ctx2d.fill();
+      if (hs === "curly-top") {
+        for (const [cxOff, cyOff, r] of [
+          [-headRx * 0.5, -headRy * 0.95, 16],
+          [0, -headRy * 1.04, 19],
+          [headRx * 0.5, -headRy * 0.95, 16],
+          [-headRx * 0.85, -headRy * 0.75, 14],
+          [headRx * 0.85, -headRy * 0.75, 14],
+        ]) {
+          ctx2d.beginPath();
+          ctx2d.arc(cxOff, cyOff, r, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      } else if (hs === "short-textured" || hs === "side-part") {
+        ctx2d.beginPath();
+        ctx2d.ellipse(hs === "side-part" ? 8 : 0, -headRy * 0.92, headRx * 0.88, headRy * 0.26, hs === "side-part" ? -0.15 : 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
 
       // Glasses
       if (gl) {

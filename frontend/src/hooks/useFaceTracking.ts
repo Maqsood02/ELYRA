@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
-import { getConfiguredFaceApi } from "../services/faceScanner";
+import { getConfiguredFaceApi, isFaceApiCpuMode } from "../services/faceScanner";
 
 export interface TrackedFace {
   trackId: number;
   // Normalized [0..1] coordinates in original video frame space
   box: { x: number; y: number; width: number; height: number };
   landmarks: Array<{ x: number; y: number; z?: number }>;
+  landmarks68?: Array<{ x: number; y: number }>;
   // Display-space horizontal yaw ratio: < -0.14 = turning left, > 0.14 = turning right
   yaw: number;
 }
@@ -76,6 +77,7 @@ export function useFaceTracking({
   const lastFallbackRunRef = useRef(0);
   const faceApiRef = useRef<typeof import("@vladmandic/face-api") | null>(null);
   const faceApiReadyRef = useRef(false);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const prevCentroidsRef = useRef<Array<{ id: number; cx: number; cy: number }>>([]);
   const nextIdRef = useRef(1);
@@ -98,6 +100,13 @@ export function useFaceTracking({
 
     async function initMediaPipe(isRetry = false) {
       try {
+        const probe = document.createElement("canvas");
+        const hasWebgl = Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
+        if (!hasWebgl) {
+          setLandmarkerReady(false);
+          setTrackerWarning("WebGL unavailable — running fast CPU facial landmark tracker.");
+          return;
+        }
         const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
         const mpCanvas = document.createElement("canvas");
         mpCanvas.width = 640;
@@ -201,6 +210,7 @@ export function useFaceTracking({
       rawFaces: Array<{
         box: TrackedFace["box"];
         landmarks: TrackedFace["landmarks"];
+        landmarks68?: TrackedFace["landmarks68"];
         yaw: number;
       }>
     ): TrackedFace[] => {
@@ -231,6 +241,7 @@ export function useFaceTracking({
           trackId: matchedId,
           box: raw.box,
           landmarks: raw.landmarks,
+          landmarks68: raw.landmarks68,
           yaw: raw.yaw,
         });
       }
@@ -363,7 +374,8 @@ export function useFaceTracking({
 
     const runFallbackFaceApi = async (video: HTMLVideoElement) => {
       const now = performance.now();
-      if (fallbackBusyRef.current || now - lastFallbackRunRef.current < 160) return;
+      const throttleMs = isFaceApiCpuMode() ? 450 : 180;
+      if (fallbackBusyRef.current || now - lastFallbackRunRef.current < throttleMs) return;
       fallbackBusyRef.current = true;
       lastFallbackRunRef.current = now;
       try {
@@ -378,15 +390,30 @@ export function useFaceTracking({
           ]);
           faceApiReadyRef.current = true;
         }
-        const dets = await fa
-          .detectAllFaces(
-            video,
-            new fa.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.35 })
-          )
-          .withFaceLandmarks(true);
 
+        // Downscale camera frame to tiny 192px canvas so CPU backend runs in ~20ms without lagging UI
+        if (!fallbackCanvasRef.current) {
+          fallbackCanvasRef.current = document.createElement("canvas");
+        }
         const vw = Math.max(1, video.videoWidth);
         const vh = Math.max(1, video.videoHeight);
+        const sw = 192;
+        const sh = Math.max(108, Math.round((sw / vw) * vh));
+        const sc = fallbackCanvasRef.current;
+        if (sc.width !== sw || sc.height !== sh) {
+          sc.width = sw;
+          sc.height = sh;
+        }
+        const sctx = sc.getContext("2d");
+        if (!sctx) return;
+        sctx.drawImage(video, 0, 0, sw, sh);
+
+        const dets = await fa
+          .detectAllFaces(
+            sc,
+            new fa.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.3 })
+          )
+          .withFaceLandmarks(true);
 
         const rawFaces = dets
           .map((d) => {
@@ -400,15 +427,17 @@ export function useFaceTracking({
             const rawYaw = (noseTip.x - midX) / (faceW * 0.5);
             const yaw = mirrored ? -rawYaw : rawYaw;
 
-            const padX = (b.width / vw) * 0.12;
-            const padY = (b.height / vh) * 0.16;
-            const x = Math.max(0, Math.min(0.95, b.x / vw - padX));
-            const y = Math.max(0, Math.min(0.95, b.y / vh - padY));
-            const width = Math.max(0.02, Math.min(1 - x, b.width / vw + padX * 2));
-            const height = Math.max(0.02, Math.min(1 - y, b.height / vh + padY * 2));
+            const padX = (b.width / sw) * 0.12;
+            const padY = (b.height / sh) * 0.16;
+            const x = Math.max(0, Math.min(0.95, b.x / sw - padX));
+            const y = Math.max(0, Math.min(0.95, b.y / sh - padY));
+            const width = Math.max(0.02, Math.min(1 - x, b.width / sw + padX * 2));
+            const height = Math.max(0.02, Math.min(1 - y, b.height / sh + padY * 2));
+            const norm68 = pts.map((p) => ({ x: p.x / sw, y: p.y / sh }));
             return {
               box: { x, y, width, height },
               landmarks: [] as TrackedFace["landmarks"],
+              landmarks68: norm68,
               yaw,
               pts68: pts,
             };
@@ -416,7 +445,7 @@ export function useFaceTracking({
           .filter((f) => Number.isFinite(f.box.width) && Number.isFinite(f.box.height));
 
         const tracked = assignTrackingIds(
-          rawFaces.map(({ box, landmarks, yaw }) => ({ box, landmarks, yaw }))
+          rawFaces.map(({ box, landmarks, landmarks68, yaw }) => ({ box, landmarks, landmarks68, yaw }))
         );
         latestFacesRef.current = tracked;
 
