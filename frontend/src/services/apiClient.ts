@@ -113,7 +113,7 @@ async function request<T>(
       (typeof payload === "string" && !payload.trim().startsWith("<") && payload) ||
       `Request failed with status ${response.status}`;
     if (typeof payload === "string" && payload.trim().startsWith("<")) {
-      msg = "Authentication service is temporarily unavailable. You can enter as Guest Demo to explore all features.";
+      msg = "Authentication service is temporarily unavailable. Please try again shortly.";
     }
     const code = detail.detail?.errorCode || detail.error || `HTTP_${response.status}`;
     throw new ApiError(response.status, code, msg, detail.details || detail.detail || detail);

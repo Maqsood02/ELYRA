@@ -1,6 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CheckCircle2, KeyRound, Lock, Mail, RefreshCw, ShieldCheck, Sparkles, User } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { api, ApiError } from "../services/apiClient";
 import { EmotiSenseLogo } from "../components/EmotiSenseLogo";
@@ -33,8 +45,54 @@ const AuthShell: React.FC<{
   </div>
 );
 
+interface PasswordFieldProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  autoComplete?: string;
+  minLength?: number;
+}
+
+const PasswordField: React.FC<PasswordFieldProps> = ({
+  id,
+  value,
+  onChange,
+  placeholder = "••••••••••••",
+  autoComplete,
+  minLength,
+}) => {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
+      <input
+        id={id}
+        type={visible ? "text" : "password"}
+        required
+        minLength={minLength}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="liquid-input w-full rounded-full pl-10 pr-11 py-2.5 text-sm"
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        title={visible ? "Hide password" : "Show password"}
+        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#506658] hover:text-[#12261A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D7326]"
+      >
+        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+};
+
 export const LoginPage: React.FC = () => {
-  const { login, loginAsGuest } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,30 +107,22 @@ export const LoginPage: React.FC = () => {
       await login(email.trim(), password);
       navigate("/app/overview");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to sign in. Please check your credentials or use Demo Mode.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to sign in. Please check your credentials."
+      );
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleGuestEnter = async () => {
-    await loginAsGuest("Maqsood MD");
-    navigate("/app/overview");
   };
 
   return (
     <AuthShell title="Welcome to EmotiSense" subtitle="Sign in with your verified account">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
-            <p>{error}</p>
-            <button
-              type="button"
-              onClick={handleGuestEnter}
-              className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
-            >
-              Continue in Demo Mode instead →
-            </button>
+          <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
+            {error}
           </div>
         )}
 
@@ -104,19 +154,12 @@ export const LoginPage: React.FC = () => {
               Forgot password?
             </Link>
           </div>
-          <div className="relative">
-            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="login-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-            />
-          </div>
+          <PasswordField
+            id="login-password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
         </div>
 
         <GlassCapsuleButton
@@ -129,24 +172,6 @@ export const LoginPage: React.FC = () => {
         </GlassCapsuleButton>
       </form>
 
-      <div className="relative py-1">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-[#12261A]/10" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#F8FBF9] px-2 text-[#506658] rounded-full">Or Quick Test</span>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={handleGuestEnter}
-        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#12261A] hover:border-[#4D7326] flex items-center justify-center gap-2 bg-[#4D7326]/15 border-[#4D7326]/40"
-      >
-        <Sparkles className="h-4 w-4 text-[#4D7326]" />
-        <span>Instant Guest Access (Demo Mode)</span>
-      </button>
-
       <p className="text-center text-xs text-[#506658]">
         New to EmotiSense?{" "}
         <Link to="/register" className="text-[#12261A] underline decoration-[#4D7326]">
@@ -158,7 +183,7 @@ export const LoginPage: React.FC = () => {
 };
 
 export const RegisterPage: React.FC = () => {
-  const { requestRegisterOtp, verifyRegisterOtp, loginAsGuest } = useAuth();
+  const { requestRegisterOtp, verifyRegisterOtp } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<"details" | "otp">("details");
@@ -210,7 +235,7 @@ export const RegisterPage: React.FC = () => {
         }
         setError(err.message);
       } else {
-        setError("Failed to send OTP. Ensure backend is running or continue with Guest Demo below.");
+        setError("Failed to send OTP. Please check your connection and try again.");
       }
     } finally {
       setSubmitting(false);
@@ -229,15 +254,14 @@ export const RegisterPage: React.FC = () => {
       await verifyRegisterOtp(email.trim(), otp.trim());
       navigate("/app/overview");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "OTP verification failed. Please check the code and retry.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "OTP verification failed. Please check the code and retry."
+      );
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleGuestEnter = async () => {
-    await loginAsGuest(name || "Maqsood MD");
-    navigate("/app/overview");
   };
 
   return (
@@ -252,15 +276,8 @@ export const RegisterPage: React.FC = () => {
       {step === "details" ? (
         <form onSubmit={handleRequestOtp} className="space-y-4">
           {error && (
-            <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
-              <p>{error}</p>
-              <button
-                type="button"
-                onClick={handleGuestEnter}
-                className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
-              >
-                Continue as Guest (Demo Mode) →
-              </button>
+            <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
+              {error}
             </div>
           )}
 
@@ -306,19 +323,13 @@ export const RegisterPage: React.FC = () => {
             <label htmlFor="reg-password" className="block text-xs font-medium text-[#506658]">
               Password
             </label>
-            <div className="relative">
-              <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="reg-password"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 10 characters"
-                className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-              />
-            </div>
+            <PasswordField
+              id="reg-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Minimum 10 characters"
+              autoComplete="new-password"
+            />
             <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#506658]">
               <span className={policyChecks.length ? "text-[#4D7326] font-medium" : ""}>• 10+ characters</span>
               <span className={policyChecks.upper ? "text-[#4D7326] font-medium" : ""}>• Uppercase letter</span>
@@ -412,24 +423,6 @@ export const RegisterPage: React.FC = () => {
           </div>
         </form>
       )}
-
-      <div className="relative py-1">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-[#12261A]/10" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#F8FBF9] px-2 text-[#506658] rounded-full">Or Quick Test</span>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={handleGuestEnter}
-        className="w-full liquid-capsule py-2.5 px-4 text-xs font-semibold text-[#12261A] hover:border-[#4D7326] flex items-center justify-center gap-2 bg-[#4D7326]/15 border-[#4D7326]/40"
-      >
-        <Sparkles className="h-4 w-4 text-[#4D7326]" />
-        <span>Instant Guest Access (Demo Mode)</span>
-      </button>
 
       <p className="text-center text-xs text-[#506658]">
         Already registered?{" "}
@@ -552,18 +545,12 @@ export const ResetPasswordPage: React.FC = () => {
           <label htmlFor="reset-password" className="block text-xs font-medium text-[#506658]">
             New Password
           </label>
-          <div className="relative">
-            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reset-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 10 characters"
-              className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-            />
-          </div>
+          <PasswordField
+            id="reset-password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Minimum 10 characters"
+          />
         </div>
         <GlassCapsuleButton type="submit" disabled={busy} className="w-full py-2.5">
           {busy ? "Updating..." : "Reset Password"}
