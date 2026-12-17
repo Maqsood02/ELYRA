@@ -862,6 +862,12 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     gl: showGlasses,
   });
 
+  const sceneCtxRef = useRef<{
+    scene: THREE.Scene;
+    avatarMount: THREE.Group;
+    updateFrameHook: ((w: Record<string, number>, elapsed: number, headTiltX: number, headTiltY: number, headTiltZ: number, hasLiveFace: boolean) => void) | null;
+  } | null>(null);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -878,7 +884,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      powerPreference: "high-performance",
+      powerPreference: "default",
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
@@ -915,16 +921,211 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     fillLight.position.set(-1.3, 1.3, 1.6);
     scene.add(hemiLight, keyLight, rimLight, fillLight);
 
-    // Floating AR emotion halo
     const arRingMat = new THREE.MeshBasicMaterial({
       color: 0x829a55,
       transparent: true,
       opacity: 0.44,
     });
-    const arRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.0038, 16, 96), arRingMat);
+    const arRingGeom = new THREE.TorusGeometry(0.28, 0.0038, 16, 96);
+    const arRing = new THREE.Mesh(arRingGeom, arRingMat);
     arRing.rotation.x = Math.PI / 2;
     arRing.position.set(0, 1.24, 0);
     scene.add(arRing);
+
+    const avatarMount = new THREE.Group();
+    scene.add(avatarMount);
+
+    sceneCtxRef.current = {
+      scene,
+      avatarMount,
+      updateFrameHook: null,
+    };
+
+    const curWeights: Record<string, number> = {};
+    ALL_ARKIT_KEYS.forEach((k) => {
+      curWeights[k] = 0;
+    });
+    let curHeadTiltX = 0;
+    let curHeadTiltY = 0;
+    let curHeadTiltZ = 0;
+    let blinkTimer = 0;
+    let nextBlink = 2.6;
+    let animId = 0;
+    let lastTime = performance.now();
+
+    const computeBlendedTarget = (): ArkitExpressionTarget => {
+      const { expression: expr, probabilities: probs, uncertain: isUncertain } = stateRef.current;
+      if (isUncertain || expr === "uncertain") {
+        return ARKIT_EXPRESSION_TARGETS.uncertain;
+      }
+      if (!probs || Object.keys(probs).length === 0) {
+        return ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
+      }
+
+      const blended: Record<string, number> = {};
+      ALL_ARKIT_KEYS.forEach((k) => (blended[k] = 0));
+      let headTiltX = 0;
+      let headTiltY = 0;
+      let headTiltZ = 0;
+      let totalWeight = 0;
+
+      (Object.keys(probs) as EmotionClass[]).forEach((cls) => {
+        const w = Math.max(0, probs[cls] ?? 0);
+        const t = ARKIT_EXPRESSION_TARGETS[cls];
+        if (!t) return;
+        const weighted = cls === expr ? w * 1.55 : w * 0.75;
+        totalWeight += weighted;
+        for (const [k, val] of Object.entries(t.blendshapes)) {
+          blended[k] = (blended[k] || 0) + val * weighted;
+        }
+        headTiltX += t.headTiltX * weighted;
+        headTiltY += t.headTiltY * weighted;
+        headTiltZ += t.headTiltZ * weighted;
+      });
+
+      if (totalWeight <= 0.001) {
+        return ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
+      }
+      for (const k of ALL_ARKIT_KEYS) {
+        blended[k] /= totalWeight;
+      }
+      return {
+        blendshapes: blended,
+        headTiltX: headTiltX / totalWeight,
+        headTiltY: headTiltY / totalWeight,
+        headTiltZ: headTiltZ / totalWeight,
+        auraColor: ARKIT_EXPRESSION_TARGETS[expr]?.auraColor ?? 0x829a55,
+      };
+    };
+
+    const animate = (now: number) => {
+      animId = requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const elapsed = now * 0.001;
+
+      const target = computeBlendedTarget();
+      const liveReaction = stateRef.current.liveReactionGetter?.() ?? null;
+      const hasLiveFace = Boolean(liveReaction);
+      const lambda = hasLiveFace ? 14 : 9;
+
+      blinkTimer += dt;
+      let blinkWeight = 0;
+      if (blinkTimer > nextBlink) {
+        const phase = (blinkTimer - nextBlink) / 0.14;
+        if (phase < 1) {
+          blinkWeight = Math.sin(phase * Math.PI);
+        } else {
+          blinkTimer = 0;
+          nextBlink = 2.4 + Math.random() * 2.8;
+        }
+      }
+
+      for (const key of ALL_ARKIT_KEYS) {
+        const cnnGoal = target.blendshapes[key] || 0;
+        let goal = cnnGoal;
+        if (liveReaction) {
+          const liveVal = Math.max(0, Math.min(1, liveReaction.blendshapes[key] || 0));
+          if (key === "eyeBlinkLeft" || key === "eyeBlinkRight") {
+            goal = Math.max(cnnGoal, liveVal * 1.15);
+          } else {
+            const hasActiveCnn = Boolean(stateRef.current.probabilities);
+            goal = hasActiveCnn
+              ? Math.min(1, cnnGoal * 0.56 + liveVal * 0.74)
+              : Math.min(1, Math.max(cnnGoal, liveVal * 1.12));
+          }
+        } else if (key === "eyeBlinkLeft" || key === "eyeBlinkRight") {
+          goal = Math.max(goal, blinkWeight);
+        }
+        curWeights[key] = THREE.MathUtils.damp(curWeights[key] || 0, goal, lambda, dt);
+      }
+
+      const goalPitch = liveReaction ? liveReaction.headPitch : target.headTiltX;
+      const goalYaw = liveReaction ? liveReaction.headYaw : target.headTiltY;
+      const goalRoll = liveReaction ? liveReaction.headRoll : target.headTiltZ;
+
+      curHeadTiltX = THREE.MathUtils.damp(curHeadTiltX, goalPitch, hasLiveFace ? 10 : 5.5, dt);
+      curHeadTiltY = THREE.MathUtils.damp(curHeadTiltY, goalYaw, hasLiveFace ? 10 : 5.5, dt);
+      curHeadTiltZ = THREE.MathUtils.damp(curHeadTiltZ, goalRoll, hasLiveFace ? 10 : 5.5, dt);
+
+      sceneCtxRef.current?.updateFrameHook?.(
+        curWeights,
+        elapsed,
+        curHeadTiltX,
+        curHeadTiltY,
+        curHeadTiltZ,
+        hasLiveFace
+      );
+
+      arRing.rotation.z = elapsed * 0.3;
+      arRingMat.color.lerp(new THREE.Color(target.auraColor), 0.08);
+
+      const preset = stateRef.current.lightingPreset;
+      if (preset === "studio") {
+        keyLight.intensity = 1.75;
+        rimLight.intensity = 0.8;
+        fillLight.intensity = 0.95;
+        scene.environmentIntensity = 0.78;
+      } else if (preset === "rim") {
+        keyLight.intensity = 1.0;
+        rimLight.intensity = 2.0;
+        fillLight.intensity = 0.38;
+        scene.environmentIntensity = 0.45;
+      } else {
+        keyLight.intensity = 1.45;
+        rimLight.intensity = 1.15;
+        fillLight.intensity = 0.78;
+        scene.environmentIntensity = 0.65;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    };
+
+    animId = requestAnimationFrame(animate);
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = Math.max(entry.contentRect.width, 100);
+        const h = Math.max(entry.contentRect.height, 100);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    });
+    resizeObserver.observe(container);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      resizeObserver.disconnect();
+      controls.dispose();
+      arRingGeom.dispose();
+      arRingMat.dispose();
+      envTexture.dispose();
+      pmrem.dispose();
+      sceneCtxRef.current = null;
+      renderer.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!ctx) return;
+
+    // Clear previous avatar rig inside persistent WebGL scene without creating a new WebGLRenderer
+    const disposeMountChildren = () => {
+      ctx.updateFrameHook = null;
+      ctx.avatarMount.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((m) => m.dispose());
+        }
+      });
+      ctx.avatarMount.clear();
+    };
+    disposeMountChildren();
 
     // --- Materials & Procedural Textures ---
     const skinTex = createStylizedSkinTexture(effectiveAppearance.skinRgb, gender);
@@ -974,7 +1175,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     });
 
     const avatarRoot = new THREE.Group();
-    scene.add(avatarRoot);
+    ctx.avatarMount.add(avatarRoot);
 
     // --- Stylized Snapchat-style Hoodie Bust & Neck ---
     const bustGroup = new THREE.Group();
@@ -1030,7 +1231,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     const eyeSpacing = effectiveAppearance.eyeSpacingScale ?? 1.0;
     const browThick = effectiveAppearance.browThicknessScale ?? 1.0;
 
-    // Head Mesh (centered at local y = 0.035 inside headPivot)
+    // Head Mesh (centered at local y = 0.038 inside headPivot)
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 0.038, 0);
     headPivot.add(headGroup);
@@ -1093,12 +1294,9 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       headGroup.add(root);
 
       const ball = new THREE.Mesh(new THREE.SphereGeometry(eyeRadius, 30, 26), eyeMat);
-      // Orient SphereGeometry center (u=0.5 -> +X unless rotated) cleanly toward +Z:
-      // SphereGeometry with default phiStart=0 places u=0.5 at -X! Rotate Y by -PI/2 so u=0.5 faces +Z!
       ball.rotation.y = -Math.PI / 2;
       root.add(ball);
 
-      // Upper & lower curved eyelids + crisp lash rim
       const lidGeomUpper = new THREE.SphereGeometry(eyeRadius * 1.08, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.48);
       const upperLid = new THREE.Mesh(lidGeomUpper, featureSkinMat);
       const lashMat = new THREE.MeshStandardMaterial({ color: rgbCss(effectiveAppearance.hairRgb, 0.65), roughness: 0.7 });
@@ -1215,7 +1413,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       const openGap = jawOpen * 0.024 + (smile > 0.4 ? smile * 0.006 : 0);
 
       for (let i = 0; i <= lipUSegs; i++) {
-        const s = (i / lipUSegs) * 2 - 1; // [-1..1]
+        const s = (i / lipUSegs) * 2 - 1;
         const absS = Math.abs(s);
         const edgeFade = Math.max(0.18, Math.sqrt(Math.max(0, 1 - s * s * 0.92)));
         const cupidsBow = Math.exp(-Math.pow((absS - 0.22) / 0.14, 2)) * 0.0028 - Math.exp(-Math.pow(s / 0.11, 2)) * 0.0014;
@@ -1254,7 +1452,6 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
       updateTubeAlongPoints(lowerLipGeom, lipPts, lowerLipRadii, lipRSegs, 1.15);
 
-      // Teeth & cavity visibility tracking mouth opening cleanly
       const showTeeth = openGap > 0.002 || smile > 0.32;
       upperTeeth.visible = showTeeth;
       lowerTeeth.visible = jawOpen > 0.24;
@@ -1294,109 +1491,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       headGroup.add(buildGlassesGroup(eyeSpacing));
     }
 
-    setModelLoading(false);
-
-    // --- Animation Loop ---
-    const curWeights: Record<string, number> = {};
-    ALL_ARKIT_KEYS.forEach((k) => {
-      curWeights[k] = 0;
-    });
-    let curHeadTiltX = 0;
-    let curHeadTiltY = 0;
-    let curHeadTiltZ = 0;
-    let blinkTimer = 0;
-    let nextBlink = 2.6;
-    let animId = 0;
-    let lastTime = performance.now();
-
-    const computeBlendedTarget = (): ArkitExpressionTarget => {
-      const { expression: expr, probabilities: probs, uncertain: isUncertain } = stateRef.current;
-      if (isUncertain || expr === "uncertain") {
-        return ARKIT_EXPRESSION_TARGETS.uncertain;
-      }
-      if (!probs || Object.keys(probs).length === 0) {
-        return ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
-      }
-
-      const blended: Record<string, number> = {};
-      ALL_ARKIT_KEYS.forEach((k) => (blended[k] = 0));
-      let headTiltX = 0;
-      let headTiltY = 0;
-      let headTiltZ = 0;
-      let totalWeight = 0;
-
-      (Object.keys(probs) as EmotionClass[]).forEach((cls) => {
-        const w = Math.max(0, probs[cls] ?? 0);
-        const t = ARKIT_EXPRESSION_TARGETS[cls];
-        if (!t) return;
-        const weighted = cls === expr ? w * 1.55 : w * 0.75;
-        totalWeight += weighted;
-        for (const [k, val] of Object.entries(t.blendshapes)) {
-          blended[k] = (blended[k] || 0) + val * weighted;
-        }
-        headTiltX += t.headTiltX * weighted;
-        headTiltY += t.headTiltY * weighted;
-        headTiltZ += t.headTiltZ * weighted;
-      });
-
-      if (totalWeight <= 0.001) {
-        return ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
-      }
-      for (const k of ALL_ARKIT_KEYS) {
-        blended[k] /= totalWeight;
-      }
-      return {
-        blendshapes: blended,
-        headTiltX: headTiltX / totalWeight,
-        headTiltY: headTiltY / totalWeight,
-        headTiltZ: headTiltZ / totalWeight,
-        auraColor: ARKIT_EXPRESSION_TARGETS[expr]?.auraColor ?? 0x829a55,
-      };
-    };
-
-    const animate = (now: number) => {
-      animId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      const elapsed = now * 0.001;
-
-      const target = computeBlendedTarget();
-      const liveReaction = stateRef.current.liveReactionGetter?.() ?? null;
-      const hasLiveFace = Boolean(liveReaction);
-      const lambda = hasLiveFace ? 14 : 9;
-
-      blinkTimer += dt;
-      let blinkWeight = 0;
-      if (blinkTimer > nextBlink) {
-        const phase = (blinkTimer - nextBlink) / 0.14;
-        if (phase < 1) {
-          blinkWeight = Math.sin(phase * Math.PI);
-        } else {
-          blinkTimer = 0;
-          nextBlink = 2.4 + Math.random() * 2.8;
-        }
-      }
-
-      for (const key of ALL_ARKIT_KEYS) {
-        const cnnGoal = target.blendshapes[key] || 0;
-        let goal = cnnGoal;
-        if (liveReaction) {
-          const liveVal = Math.max(0, Math.min(1, liveReaction.blendshapes[key] || 0));
-          if (key === "eyeBlinkLeft" || key === "eyeBlinkRight") {
-            goal = Math.max(cnnGoal, liveVal * 1.15);
-          } else {
-            const hasActiveCnn = Boolean(stateRef.current.probabilities);
-            goal = hasActiveCnn
-              ? Math.min(1, cnnGoal * 0.56 + liveVal * 0.74)
-              : Math.min(1, Math.max(cnnGoal, liveVal * 1.12));
-          }
-        } else if (key === "eyeBlinkLeft" || key === "eyeBlinkRight") {
-          goal = Math.max(goal, blinkWeight);
-        }
-        curWeights[key] = THREE.MathUtils.damp(curWeights[key] || 0, goal, lambda, dt);
-      }
-
-      // Animate eyelids & eyeball gaze
+    ctx.updateFrameHook = (curWeights, elapsed, curHeadTiltX, curHeadTiltY, curHeadTiltZ, hasLiveFace) => {
       const applyEyeAnim = (
         rig: EyeRig,
         blink: number,
@@ -1408,15 +1503,10 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
         lookOut: number,
         side: -1 | 1
       ) => {
-        const upperOpenAngle = -1.16 + wide * 0.24 - squint * 0.28 + blink * 1.12;
-        const lowerOpenAngle = 1.16 - wide * 0.16 - squint * 0.26 - blink * 0.95;
-        rig.upperLid.rotation.x = upperOpenAngle;
-        rig.lowerLid.rotation.x = lowerOpenAngle;
-
-        const gazeX = (lookDown - lookUp) * 0.26;
-        const gazeY = side * (lookOut - lookIn) * 0.24;
-        rig.ball.rotation.x = gazeX;
-        rig.ball.rotation.y = -Math.PI / 2 + gazeY;
+        rig.upperLid.rotation.x = -1.16 + wide * 0.24 - squint * 0.28 + blink * 1.12;
+        rig.lowerLid.rotation.x = 1.16 - wide * 0.16 - squint * 0.26 - blink * 0.95;
+        rig.ball.rotation.x = (lookDown - lookUp) * 0.26;
+        rig.ball.rotation.y = -Math.PI / 2 + side * (lookOut - lookIn) * 0.24;
       };
 
       applyEyeAnim(
@@ -1442,97 +1532,27 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
         1
       );
 
-      // Animate Eyebrows & Mouth
-      updateEyebrow(
-        leftBrowGeom,
-        -1,
-        curWeights.browInnerUp,
-        curWeights.browOuterUpLeft,
-        curWeights.browDownLeft
-      );
-      updateEyebrow(
-        rightBrowGeom,
-        1,
-        curWeights.browInnerUp,
-        curWeights.browOuterUpRight,
-        curWeights.browDownRight
-      );
+      updateEyebrow(leftBrowGeom, -1, curWeights.browInnerUp, curWeights.browOuterUpLeft, curWeights.browDownLeft);
+      updateEyebrow(rightBrowGeom, 1, curWeights.browInnerUp, curWeights.browOuterUpRight, curWeights.browDownRight);
       updateMouthFromBlendshapes(curWeights);
 
       if (facialHairGroup) {
         facialHairGroup.position.y = -(Math.max(curWeights.jawOpen, curWeights.mouthOpen) * 0.012);
       }
 
-      // Smooth Head Pose Tracking
-      const goalPitch = liveReaction ? liveReaction.headPitch : target.headTiltX;
-      const goalYaw = liveReaction ? liveReaction.headYaw : target.headTiltY;
-      const goalRoll = liveReaction ? liveReaction.headRoll : target.headTiltZ;
-
-      curHeadTiltX = THREE.MathUtils.damp(curHeadTiltX, goalPitch, hasLiveFace ? 10 : 5.5, dt);
-      curHeadTiltY = THREE.MathUtils.damp(curHeadTiltY, goalYaw, hasLiveFace ? 10 : 5.5, dt);
-      curHeadTiltZ = THREE.MathUtils.damp(curHeadTiltZ, goalRoll, hasLiveFace ? 10 : 5.5, dt);
-
       const idlePitch = hasLiveFace ? 0 : Math.sin(elapsed * 1.15) * 0.015;
       const idleYaw = hasLiveFace ? 0 : Math.sin(elapsed * 0.65) * 0.028;
 
       headPivot.rotation.set(curHeadTiltX + idlePitch, curHeadTiltY + idleYaw, curHeadTiltZ);
       bustGroup.position.y = Math.sin(elapsed * 1.8) * 0.0025;
-
-      arRing.rotation.z = elapsed * 0.3;
-      arRingMat.color.lerp(new THREE.Color(target.auraColor), 0.08);
-
-      const preset = stateRef.current.lightingPreset;
-      if (preset === "studio") {
-        keyLight.intensity = 1.75;
-        rimLight.intensity = 0.8;
-        fillLight.intensity = 0.95;
-        scene.environmentIntensity = 0.78;
-      } else if (preset === "rim") {
-        keyLight.intensity = 1.0;
-        rimLight.intensity = 2.0;
-        fillLight.intensity = 0.38;
-        scene.environmentIntensity = 0.45;
-      } else {
-        keyLight.intensity = 1.45;
-        rimLight.intensity = 1.15;
-        fillLight.intensity = 0.78;
-        scene.environmentIntensity = 0.65;
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
     };
 
-    animId = requestAnimationFrame(animate);
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.max(entry.contentRect.width, 100);
-        const h = Math.max(entry.contentRect.height, 100);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      }
-    });
-    resizeObserver.observe(container);
+    setModelLoading(false);
 
     return () => {
-      cancelAnimationFrame(animId);
-      resizeObserver.disconnect();
-      controls.dispose();
       skinTex.dispose();
       eyeTex.dispose();
-      envTexture.dispose();
-      pmrem.dispose();
-      scene.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => m.dispose());
-        }
-      });
-      renderer.dispose();
+      disposeMountChildren();
     };
   }, [rigKey]);
 

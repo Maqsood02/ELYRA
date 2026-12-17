@@ -213,6 +213,7 @@ export async function analyzeUploadedImage(
       }
     }
   } catch {
+    imageLandmarkerPromise = null;
     // Fall back to face-api detection below if MediaPipe fails in unusual image
   }
 

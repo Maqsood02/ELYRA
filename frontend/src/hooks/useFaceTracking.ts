@@ -67,6 +67,14 @@ export function useFaceTracking({
   const [trackerWarning, setTrackerWarning] = useState<string | null>(null);
 
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
+  const mpCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mpContextLostRef = useRef(false);
+  const reinitAttemptsRef = useRef(0);
+  const lastDetectTsRef = useRef(0);
+  const fallbackBusyRef = useRef(false);
+  const lastFallbackRunRef = useRef(0);
+  const faceApiRef = useRef<typeof import("@vladmandic/face-api") | null>(null);
+  const faceApiReadyRef = useRef(false);
   const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const prevCentroidsRef = useRef<Array<{ id: number; cx: number; cy: number }>>([]);
   const nextIdRef = useRef(1);
@@ -85,42 +93,90 @@ export function useFaceTracking({
 
   useEffect(() => {
     let cancelled = false;
-    async function initMediaPipe() {
+    let retryTimer = 0;
+
+    async function initMediaPipe(isRetry = false) {
       try {
         const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+        const mpCanvas = document.createElement("canvas");
+        mpCanvas.width = 640;
+        mpCanvas.height = 480;
+        mpContextLostRef.current = false;
+
+        const onLost = (e: Event) => {
+          e.preventDefault();
+          mpContextLostRef.current = true;
+          try {
+            landmarkerRef.current?.close();
+          } catch {
+            // Ignore close errors after context loss
+          }
+          landmarkerRef.current = null;
+          setLandmarkerReady(false);
+          if (!cancelled && reinitAttemptsRef.current < 1) {
+            reinitAttemptsRef.current += 1;
+            retryTimer = window.setTimeout(() => void initMediaPipe(true), 450);
+          }
+        };
+        mpCanvas.addEventListener("webglcontextlost", onLost);
+        mpCanvasRef.current = mpCanvas;
+
         const landmarker = await FaceLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath: "/mediapipe/face_landmarker.task",
             delegate: "CPU",
           },
+          canvas: mpCanvas,
           runningMode: "VIDEO",
           numFaces: 4,
           outputFaceBlendshapes: true,
-          minFaceDetectionConfidence: 0.5,
-          minFacePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
+          minFaceDetectionConfidence: 0.45,
+          minFacePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
         });
-        if (!cancelled) {
+        if (!cancelled && !mpContextLostRef.current) {
           landmarkerRef.current = landmarker;
           setLandmarkerReady(true);
           setTrackerWarning(null);
         } else {
-          landmarker.close();
+          try {
+            landmarker.close();
+          } catch {
+            // Ignore
+          }
         }
       } catch {
         if (!cancelled) {
           setLandmarkerReady(false);
           setTrackerWarning(
-            "Local MediaPipe FaceLandmarker unavailable — using local face detector & Python AI fallback."
+            isRetry
+              ? "Switched to CPU/WebGL backup face landmark tracker."
+              : "Using backup face landmark tracker."
           );
         }
       }
     }
-    void initMediaPipe();
+
+    const handleGlobalReinit = () => {
+      if (!cancelled && !landmarkerRef.current && reinitAttemptsRef.current < 1) {
+        reinitAttemptsRef.current += 1;
+        retryTimer = window.setTimeout(() => void initMediaPipe(true), 450);
+      }
+    };
+    window.addEventListener("elyra:mp-recover", handleGlobalReinit);
+
+    void initMediaPipe(false);
     return () => {
       cancelled = true;
-      landmarkerRef.current?.close();
+      window.clearTimeout(retryTimer);
+      window.removeEventListener("elyra:mp-recover", handleGlobalReinit);
+      try {
+        landmarkerRef.current?.close();
+      } catch {
+        // Ignore WASM teardown error
+      }
       landmarkerRef.current = null;
+      mpCanvasRef.current = null;
     };
   }, []);
 
@@ -304,15 +360,144 @@ export function useFaceTracking({
       }
     };
 
+    const runFallbackFaceApi = async (video: HTMLVideoElement) => {
+      const now = performance.now();
+      if (fallbackBusyRef.current || now - lastFallbackRunRef.current < 160) return;
+      fallbackBusyRef.current = true;
+      lastFallbackRunRef.current = now;
+      try {
+        if (!faceApiRef.current) {
+          faceApiRef.current = await import("@vladmandic/face-api");
+        }
+        const fa = faceApiRef.current;
+        if (!faceApiReadyRef.current) {
+          await Promise.all([
+            fa.nets.tinyFaceDetector.loadFromUri("/models/face-api"),
+            fa.nets.faceLandmark68TinyNet.loadFromUri("/models/face-api"),
+          ]);
+          faceApiReadyRef.current = true;
+        }
+        const dets = await fa
+          .detectAllFaces(
+            video,
+            new fa.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.35 })
+          )
+          .withFaceLandmarks(true);
+
+        const vw = Math.max(1, video.videoWidth);
+        const vh = Math.max(1, video.videoHeight);
+
+        const rawFaces = dets.map((d) => {
+          const b = d.detection.box;
+          const pts = d.landmarks.positions;
+          const leftCheek = pts[0];
+          const rightCheek = pts[16];
+          const noseTip = pts[30];
+          const faceW = Math.max(10, Math.abs(rightCheek.x - leftCheek.x));
+          const midX = (leftCheek.x + rightCheek.x) * 0.5;
+          const rawYaw = (noseTip.x - midX) / (faceW * 0.5);
+          const yaw = mirrored ? -rawYaw : rawYaw;
+
+          const padX = (b.width / vw) * 0.12;
+          const padY = (b.height / vh) * 0.16;
+          const x = Math.max(0, b.x / vw - padX);
+          const y = Math.max(0, b.y / vh - padY);
+          return {
+            box: {
+              x,
+              y,
+              width: Math.min(1 - x, b.width / vw + padX * 2),
+              height: Math.min(1 - y, b.height / vh + padY * 2),
+            },
+            landmarks: [] as TrackedFace["landmarks"],
+            yaw,
+            pts68: pts,
+          };
+        });
+
+        const tracked = assignTrackingIds(
+          rawFaces.map(({ box, landmarks, yaw }) => ({ box, landmarks, yaw }))
+        );
+        latestFacesRef.current = tracked;
+
+        if (tracked.length > 0 && rawFaces[0]?.pts68?.length >= 68) {
+          const pts = rawFaces[0].pts68;
+          const faceW = Math.max(10, Math.abs(pts[16].x - pts[0].x));
+          const mouthW = Math.hypot(pts[54].x - pts[48].x, pts[54].y - pts[48].y);
+          const mouthH = Math.abs(pts[66].y - pts[62].y);
+          const cornerAvgY = (pts[48].y + pts[54].y) * 0.5;
+          const mouthMidY = (pts[62].y + pts[66].y) * 0.5;
+          const smileCue = Math.max(0, Math.min(1, ((mouthMidY - cornerAvgY) / faceW + 0.01) * 9));
+          const jawCue = Math.max(0, Math.min(1, (mouthH / faceW - 0.03) * 5));
+          const headRoll =
+            Math.atan2(pts[45].y - pts[36].y, pts[45].x - pts[36].x) *
+            (mirrored ? -0.6 : 0.6);
+
+          latestReactionRef.current = {
+            blendshapes: {
+              mouthSmileLeft: smileCue,
+              mouthSmileRight: smileCue,
+              jawOpen: jawCue,
+              mouthOpen: jawCue,
+            },
+            headPitch: 0,
+            headYaw: Math.max(-0.38, Math.min(0.38, tracked[0].yaw * 0.42)),
+            headRoll,
+          };
+          // Expose approximate normalized width/ratio cue during scan overlay
+          void mouthW;
+        } else {
+          latestReactionRef.current = null;
+        }
+
+        setFaces(tracked);
+        if (
+          tracked.length > 0 &&
+          (!selectedIdRef.current || !tracked.some((f) => f.trackId === selectedIdRef.current))
+        ) {
+          setSelectedTrackId(tracked[0].trackId);
+        }
+        drawOverlay(tracked);
+      } catch {
+        // Non-fatal fallback skip
+      } finally {
+        fallbackBusyRef.current = false;
+      }
+    };
+
     const tick = () => {
       rafId = requestAnimationFrame(tick);
       const video = videoRef.current;
       if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
-      if (!landmarkerRef.current) return;
+
+      const landmarker = landmarkerRef.current;
+      if (!landmarker || mpContextLostRef.current) {
+        void runFallbackFaceApi(video);
+        return;
+      }
 
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
-        const result = landmarkerRef.current.detectForVideo(video, performance.now());
+        let result;
+        try {
+          const ts = Math.max(lastDetectTsRef.current + 1, Math.round(performance.now()));
+          lastDetectTsRef.current = ts;
+          result = landmarker.detectForVideo(video, ts);
+        } catch {
+          // Recover cleanly from WASM/WebGL context loss without crashing RAF loop
+          try {
+            landmarker.close();
+          } catch {
+            // Ignore close failure
+          }
+          landmarkerRef.current = null;
+          setLandmarkerReady(false);
+          setTrackerWarning("Switched to CPU/WebGL backup face landmark tracker.");
+          window.dispatchEvent(new Event("elyra:mp-recover"));
+          void runFallbackFaceApi(video);
+          return;
+        }
+
         const rawFaces = (result.faceLandmarks || []).map((lms) => {
           let minX = 1,
             minY = 1,
