@@ -2,6 +2,7 @@ import { Router } from "express";
 import { config } from "../config/env.js";
 import { inferenceRateLimiter } from "../middleware/security.js";
 import { isCloudModeEnabled, verifyCloudToken } from "../services/cloudFallback.js";
+import { isSupabaseConfigured, saveSupabaseExpressionResult } from "../services/supabaseDb.js";
 import { aiClient, buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 import { analyzeFrameSchema, validateBody } from "../validators/schemas.js";
 
@@ -16,7 +17,7 @@ inferenceRouter.post(
     const accessCookie = req.cookies?.[config.accessCookieName];
     const cloudUser = verifyCloudToken(accessCookie);
 
-    if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
+    if (!authHeaders["Authorization"] && !isCloudModeEnabled() && !cloudUser) {
       res.status(401).json({
         error: "UNAUTHORIZED",
         message: "Sign in to run live CNN facial expression inference.",
@@ -25,9 +26,9 @@ inferenceRouter.post(
     }
 
     try {
-      let useCloud = isCloudModeEnabled() || Boolean(cloudUser);
+      const useSupabaseOrCloud = isSupabaseConfigured() || isCloudModeEnabled() || Boolean(cloudUser);
 
-      if (!useCloud) {
+      if (!useSupabaseOrCloud) {
         // Verify active session with Java Spring Boot before dispatching to internal Python AI
         const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
         if (userCheck.status !== 200) {
@@ -60,29 +61,40 @@ inferenceRouter.post(
       }
 
       const prediction = aiResponse.data;
-      let persistedResult = null;
+      let persistedResultId: number | null = null;
 
-      if (!useCloud && sessionId && saveResult && prediction?.success) {
-        const persistResp = await javaClient.post(
-          `/api/analysis/sessions/${encodeURIComponent(sessionId)}/results`,
-          {
+      if (sessionId && saveResult && prediction?.success) {
+        if (isSupabaseConfigured()) {
+          persistedResultId = await saveSupabaseExpressionResult(sessionId, {
             expressionClass: prediction.predictedExpression,
             confidence: prediction.confidence,
             uncertain: prediction.uncertain,
             probabilities: prediction.probabilities,
             inferenceLatencyMs: prediction.inferenceLatencyMs,
             modelVersion: prediction.modelVersion,
-          },
-          { headers: authHeaders }
-        );
-        if (persistResp.status >= 200 && persistResp.status < 300) {
-          persistedResult = persistResp.data;
+          });
+        } else if (!useSupabaseOrCloud) {
+          const persistResp = await javaClient.post(
+            `/api/analysis/sessions/${encodeURIComponent(sessionId)}/results`,
+            {
+              expressionClass: prediction.predictedExpression,
+              confidence: prediction.confidence,
+              uncertain: prediction.uncertain,
+              probabilities: prediction.probabilities,
+              inferenceLatencyMs: prediction.inferenceLatencyMs,
+              modelVersion: prediction.modelVersion,
+            },
+            { headers: authHeaders }
+          );
+          if (persistResp.status >= 200 && persistResp.status < 300) {
+            persistedResultId = persistResp.data?.id ?? null;
+          }
         }
       }
 
       res.json({
         ...prediction,
-        persistedRecordId: persistedResult?.id ?? null,
+        persistedRecordId: persistedResultId,
       });
     } catch (err) {
       forwardError(res, err, "Inference orchestration failed.");

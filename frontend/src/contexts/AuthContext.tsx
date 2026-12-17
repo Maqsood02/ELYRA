@@ -8,6 +8,12 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  requestRegisterOtp: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<{ message: string; expiresInSeconds: number; cooldownSeconds: number }>;
+  verifyRegisterOtp: (email: string, otp: string) => Promise<void>;
   loginAsGuest: (name?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -60,6 +66,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await refreshProfile();
   };
 
+  const requestRegisterOtp = async (name: string, email: string, password: string) => {
+    return api.auth.requestRegisterOtp({ name, email, password });
+  };
+
+  const verifyRegisterOtp = async (email: string, otp: string) => {
+    const res = await api.auth.verifyRegisterOtp({ email, otp });
+    localStorage.removeItem(DEMO_USER_KEY);
+    if (res.user) {
+      setUser(res.user as UserProfile);
+    } else {
+      await refreshProfile();
+    }
+  };
+
   const loginAsGuest = async (name?: string) => {
     const demoProfile: UserProfile = {
       id: "demo-user-1",
@@ -93,7 +113,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, refreshProfile, login, register, loginAsGuest, logout }}
+      value={{
+        user,
+        loading,
+        refreshProfile,
+        login,
+        register,
+        requestRegisterOtp,
+        verifyRegisterOtp,
+        loginAsGuest,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

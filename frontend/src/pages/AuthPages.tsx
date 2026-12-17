@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck, Sparkles, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, KeyRound, Lock, Mail, RefreshCw, ShieldCheck, Sparkles, User } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { api, ApiError } from "../services/apiClient";
 import { EmotiSenseLogo } from "../components/EmotiSenseLogo";
@@ -27,7 +27,7 @@ const AuthShell: React.FC<{
       </GlassCard>
       <p className="text-center text-xs text-[#506658] flex items-center justify-center gap-1.5">
         <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-        Protected by Argon2id hashing &amp; HttpOnly session tokens
+        Protected by Email OTP Verification, Rate Limiting &amp; Supabase Postgres
       </p>
     </div>
   </div>
@@ -49,7 +49,7 @@ export const LoginPage: React.FC = () => {
       await login(email.trim(), password);
       navigate("/app/overview");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to sign in. Please try again or use Demo Mode.");
+      setError(err instanceof ApiError ? err.message : "Unable to sign in. Please check your credentials or use Demo Mode.");
     } finally {
       setSubmitting(false);
     }
@@ -61,7 +61,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <AuthShell title="Welcome to EmotiSense" subtitle="Sign in to your Emotional AI workspace">
+    <AuthShell title="Welcome to EmotiSense" subtitle="Sign in with your verified account">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
@@ -129,13 +129,12 @@ export const LoginPage: React.FC = () => {
         </GlassCapsuleButton>
       </form>
 
-      {/* Guest Demo Mode Quick Entry */}
       <div className="relative py-1">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-[#12261A]/10" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#F8FBF9] px-2 text-[#506658]">Or Quick Test</span>
+          <span className="bg-[#F8FBF9] px-2 text-[#506658] rounded-full">Or Quick Test</span>
         </div>
       </div>
 
@@ -159,11 +158,16 @@ export const LoginPage: React.FC = () => {
 };
 
 export const RegisterPage: React.FC = () => {
-  const { register, loginAsGuest } = useAuth();
+  const { requestRegisterOtp, verifyRegisterOtp, loginAsGuest } = useAuth();
   const navigate = useNavigate();
+
+  const [step, setStep] = useState<"details" | "otp">("details");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -176,23 +180,56 @@ export const RegisterPage: React.FC = () => {
   };
   const passwordValid = Object.values(policyChecks).every(Boolean);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSec((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSec]);
+
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!passwordValid) {
       setError("Please satisfy all password security requirements.");
       return;
     }
     setError(null);
+    setStatusNotice(null);
     setSubmitting(true);
     try {
-      await register(name.trim(), email.trim(), password);
+      const res = await requestRegisterOtp(name.trim(), email.trim(), password);
+      setStep("otp");
+      setCooldownSec(res.cooldownSeconds || 60);
+      setStatusNotice(res.message);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        const retryAfter = (err.details as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds;
+        if (err.status === 429 && typeof retryAfter === "number") {
+          setCooldownSec(retryAfter);
+        }
+        setError(err.message);
+      } else {
+        setError("Failed to send OTP. Ensure backend is running or continue with Guest Demo below.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter the 6-digit numeric OTP code sent to your email.");
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await verifyRegisterOtp(email.trim(), otp.trim());
       navigate("/app/overview");
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Registration failed. Backend may be offline — you can enter as Guest Demo below."
-      );
+      setError(err instanceof ApiError ? err.message : "OTP verification failed. Please check the code and retry.");
     } finally {
       setSubmitting(false);
     }
@@ -205,104 +242,183 @@ export const RegisterPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Create Account"
-      subtitle="Start analyzing facial expressions with your animated 2D avatar"
+      title={step === "details" ? "Create Account" : "Verify Email OTP"}
+      subtitle={
+        step === "details"
+          ? "Create an OTP-verified account stored securely in Supabase"
+          : `Enter the 6-digit code sent from elyra.emotionalai@gmail.com to ${email}`
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
-            <p>{error}</p>
+      {step === "details" ? (
+        <form onSubmit={handleRequestOtp} className="space-y-4">
+          {error && (
+            <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800 space-y-2">
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={handleGuestEnter}
+                className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
+              >
+                Continue as Guest (Demo Mode) →
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="reg-name" className="block text-xs font-medium text-[#506658]">
+              Full Name
+            </label>
+            <div className="relative">
+              <User className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="reg-name"
+                type="text"
+                required
+                minLength={2}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Maqsood MD"
+                className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="reg-email" className="block text-xs font-medium text-[#506658]">
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="reg-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@domain.com"
+                className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="reg-password" className="block text-xs font-medium text-[#506658]">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="reg-password"
+                type="password"
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 10 characters"
+                className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#506658]">
+              <span className={policyChecks.length ? "text-[#4D7326] font-medium" : ""}>• 10+ characters</span>
+              <span className={policyChecks.upper ? "text-[#4D7326] font-medium" : ""}>• Uppercase letter</span>
+              <span className={policyChecks.lower ? "text-[#4D7326] font-medium" : ""}>• Lowercase letter</span>
+              <span className={policyChecks.digit ? "text-[#4D7326] font-medium" : ""}>• Numeric digit</span>
+              <span className={policyChecks.special ? "text-[#4D7326] font-medium" : ""}>• Special symbol</span>
+            </div>
+          </div>
+
+          <GlassCapsuleButton
+            type="submit"
+            disabled={submitting}
+            icon={<Mail className="h-4 w-4" />}
+            className="w-full py-2.5 mt-2"
+          >
+            {submitting ? "Sending OTP..." : "Create Account & Send OTP"}
+          </GlassCapsuleButton>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyOtp} className="space-y-4">
+          {statusNotice && (
+            <div className="rounded-2xl bg-[#E7F2E9] border border-[#4D7326]/35 px-4 py-3 text-xs text-[#12261A] flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#4D7326] shrink-0" />
+              <span>{statusNotice}</span>
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="reg-otp" className="block text-xs font-medium text-[#506658]">
+              6-Digit Verification OTP
+            </label>
+            <div className="relative">
+              <KeyRound className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="reg-otp"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="123456"
+                className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-center text-lg font-mono tracking-[0.4em]"
+              />
+            </div>
+            <p className="text-[11px] text-[#506658] text-center">
+              Expires in 10 minutes · Max 5 verification attempts
+            </p>
+          </div>
+
+          <GlassCapsuleButton
+            type="submit"
+            disabled={submitting || otp.length !== 6}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            className="w-full py-2.5"
+          >
+            {submitting ? "Verifying OTP..." : "Verify OTP & Activate Account"}
+          </GlassCapsuleButton>
+
+          <div className="flex items-center justify-between gap-2 pt-1 text-xs">
             <button
               type="button"
-              onClick={handleGuestEnter}
-              className="text-[#4D7326] hover:text-[#5C8232] underline font-medium block"
+              onClick={() => {
+                setStep("details");
+                setOtp("");
+                setError(null);
+              }}
+              className="text-[#506658] hover:text-[#12261A] inline-flex items-center gap-1"
             >
-              Continue as Guest (Demo Mode) →
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Edit details
+            </button>
+
+            <button
+              type="button"
+              disabled={cooldownSec > 0 || submitting}
+              onClick={() => void handleRequestOtp()}
+              className={`inline-flex items-center gap-1 font-medium ${
+                cooldownSec > 0 ? "text-[#506658] opacity-60 cursor-not-allowed" : "text-[#4D7326] hover:text-[#12261A]"
+              }`}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {cooldownSec > 0 ? `Resend OTP in ${cooldownSec}s` : "Resend OTP"}
             </button>
           </div>
-        )}
+        </form>
+      )}
 
-        <div className="space-y-1.5">
-          <label htmlFor="reg-name" className="block text-xs font-medium text-[#506658]">
-            Full Name
-          </label>
-          <div className="relative">
-            <User className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-name"
-              type="text"
-              required
-              minLength={2}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Maqsood MD"
-              className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="reg-email" className="block text-xs font-medium text-[#506658]">
-            Email Address
-          </label>
-          <div className="relative">
-            <Mail className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="maqsoodmd.ac.in@gmail.com"
-              className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="reg-password" className="block text-xs font-medium text-[#506658]">
-            Password
-          </label>
-          <div className="relative">
-            <Lock className="h-4 w-4 text-[#506658] absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-password"
-              type="password"
-              required
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 10 characters"
-              className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#506658]">
-            <span className={policyChecks.length ? "text-[#4D7326]" : ""}>• 10+ characters</span>
-            <span className={policyChecks.upper ? "text-[#4D7326]" : ""}>• Uppercase letter</span>
-            <span className={policyChecks.lower ? "text-[#4D7326]" : ""}>• Lowercase letter</span>
-            <span className={policyChecks.digit ? "text-[#4D7326]" : ""}>• Numeric digit</span>
-            <span className={policyChecks.special ? "text-[#4D7326]" : ""}>• Special symbol</span>
-          </div>
-        </div>
-
-        <GlassCapsuleButton
-          type="submit"
-          disabled={submitting}
-          icon={<ArrowRight className="h-4 w-4" />}
-          className="w-full py-2.5 mt-2"
-        >
-          {submitting ? "Creating Account..." : "Create Account"}
-        </GlassCapsuleButton>
-      </form>
-
-      {/* Guest Demo Mode Quick Entry */}
       <div className="relative py-1">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-[#12261A]/10" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-[#F8FBF9] px-2 text-[#506658]">Or Quick Test</span>
+          <span className="bg-[#F8FBF9] px-2 text-[#506658] rounded-full">Or Quick Test</span>
         </div>
       </div>
 

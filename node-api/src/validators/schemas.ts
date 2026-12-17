@@ -7,6 +7,11 @@ export const registerSchema = z.object({
   password: z.string().min(10).max(128),
 });
 
+export const verifyOtpSchema = z.object({
+  email: z.string().trim().email().max(255),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be a 6-digit numeric code."),
+});
+
 export const loginSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(128),

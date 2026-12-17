@@ -6,13 +6,18 @@ import {
   isCloudModeEnabled,
   verifyCloudToken,
 } from "../services/cloudFallback.js";
+import {
+  createSupabaseAnalysisSession,
+  isSupabaseConfigured,
+  listSupabaseSessions,
+} from "../services/supabaseDb.js";
 import { aiClient, buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 
 export const proxyRouter = Router();
 
 proxyRouter.all("/users*", async (req, res) => {
   const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
-  if (cloudUser || isCloudModeEnabled()) {
+  if (cloudUser || isCloudModeEnabled() || isSupabaseConfigured()) {
     if (req.method === "GET" && req.path === "/users/me" && cloudUser) {
       res.json(cloudUser);
       return;
@@ -48,7 +53,29 @@ proxyRouter.all("/users*", async (req, res) => {
 });
 
 proxyRouter.all("/analysis*", async (req, res) => {
-  if (isCloudModeEnabled() || verifyCloudToken(req.cookies?.[config.accessCookieName])) {
+  const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
+  if (isSupabaseConfigured() && cloudUser) {
+    if (req.method === "POST" && req.path === "/analysis/sessions") {
+      const created = await createSupabaseAnalysisSession(
+        cloudUser.id,
+        req.body?.title || "Live Facial Expression Session",
+        req.body?.modelVersion || "1.0.0-fer2013"
+      );
+      res.status(201).json(created);
+      return;
+    }
+    if (req.path === "/analysis/sessions") {
+      const page = Number(req.query.page || 0);
+      const size = Number(req.query.size || 8);
+      const list = await listSupabaseSessions(cloudUser.id, page, size);
+      res.json(list);
+      return;
+    }
+    res.json({ success: true });
+    return;
+  }
+
+  if (isCloudModeEnabled() || cloudUser) {
     const demo = getCloudDemoAnalytics();
     if (req.method === "POST" && req.path === "/analysis/sessions") {
       res.status(201).json({

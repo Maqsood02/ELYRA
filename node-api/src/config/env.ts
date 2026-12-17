@@ -4,6 +4,22 @@ import path from "node:path";
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
 
+function resolvePostgresUrl(): string {
+  const candidates = [
+    process.env.SUPABASE_DB_URL,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ];
+  for (const val of candidates) {
+    if (val && /^postgres(ql)?:\/\//i.test(val.trim())) {
+      return val.trim();
+    }
+  }
+  return "";
+}
+
 export const config = {
   port: Number(process.env.NODE_API_PORT || 4000),
   nodeEnv: process.env.NODE_ENV || "development",
@@ -15,6 +31,13 @@ export const config = {
   javaBackendUrl: (process.env.JAVA_BACKEND_URL || "http://localhost:8085").replace(/\/+$/, ""),
   aiServiceUrl: (process.env.ELYRA_AI_SERVICE_URL || "http://localhost:8001").replace(/\/+$/, ""),
   aiInternalToken: process.env.ELYRA_AI_INTERNAL_SERVICE_TOKEN || "dev-internal-ai-secret-change-in-production",
+  supabaseDbUrl: resolvePostgresUrl(),
+  smtpHost: process.env.SMTP_HOST || "smtp.gmail.com",
+  smtpPort: Number(process.env.SMTP_PORT || 465),
+  smtpSecure: (process.env.SMTP_SECURE || "true").toLowerCase() !== "false",
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPass: (process.env.SMTP_PASS || "").replace(/\s+/g, ""),
+  smtpFrom: process.env.SMTP_FROM || `EmotiSense AI <${process.env.SMTP_USER || "elyra.emotionalai@gmail.com"}>`,
   accessCookieName: "elyra_access_token",
   refreshCookieName: "elyra_refresh_token",
   csrfCookieName: "XSRF-TOKEN",

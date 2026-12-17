@@ -116,7 +116,7 @@ async function request<T>(
       msg = "Authentication service is temporarily unavailable. You can enter as Guest Demo to explore all features.";
     }
     const code = detail.detail?.errorCode || detail.error || `HTTP_${response.status}`;
-    throw new ApiError(response.status, code, msg, detail.details || detail.detail);
+    throw new ApiError(response.status, code, msg, detail.details || detail.detail || detail);
   }
 
   return payload as T;
@@ -130,6 +130,22 @@ export const api = {
         {},
         false,
         2000
+      ),
+    requestRegisterOtp: (body: { name: string; email: string; password: string }) =>
+      request<{ success: boolean; message: string; expiresInSeconds: number; cooldownSeconds: number }>(
+        "/api/auth/register/request-otp",
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        }
+      ),
+    verifyRegisterOtp: (body: { email: string; otp: string }) =>
+      request<{ authenticated: boolean; emailVerified: boolean; user: UserSummary }>(
+        "/api/auth/register/verify-otp",
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        }
       ),
     register: (body: { name: string; email: string; password: string }) =>
       request<{ authenticated: boolean; user: UserSummary }>("/api/auth/register", {

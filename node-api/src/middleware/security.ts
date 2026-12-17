@@ -14,6 +14,28 @@ export const authRateLimiter = rateLimit({
   },
 });
 
+export const otpSendRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "OTP_RATE_LIMITED",
+    message: "Too many OTP email requests from this network. Please wait 15 minutes before trying again.",
+  },
+});
+
+export const otpVerifyRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "OTP_VERIFY_RATE_LIMITED",
+    message: "Too many OTP verification attempts. Please wait before retrying.",
+  },
+});
+
 export const inferenceRateLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 180,
@@ -69,6 +91,8 @@ export function clearAuthCookies(res: Response): void {
 const CSRF_EXEMPT_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/register",
+  "/api/auth/register/request-otp",
+  "/api/auth/register/verify-otp",
   "/api/auth/refresh",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",

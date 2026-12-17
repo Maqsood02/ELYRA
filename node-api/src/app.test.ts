@@ -1,6 +1,8 @@
 import request from "supertest";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createApp } from "./app.js";
+import { setOtpMailSenderForTest } from "./services/otpService.js";
+import { resetMemoryStoresForTest } from "./services/supabaseDb.js";
 import { aiClient, javaClient } from "./services/upstreamClients.js";
 
 describe("ELYRA Node.js Integration Gateway", () => {
@@ -8,6 +10,8 @@ describe("ELYRA Node.js Integration Gateway", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    setOtpMailSenderForTest(null);
+    resetMemoryStoresForTest();
   });
 
   it("responds healthy on /api/health", async () => {
@@ -124,6 +128,68 @@ describe("ELYRA Node.js Integration Gateway", () => {
     expect(res.body.predictedExpression).toBe("happy");
     expect(res.body.persistedRecordId).toBe(99);
     expect(javaPostSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces OTP email verification, cooldown rate-limit, and verifies signup cleanly", async () => {
+    let capturedOtp = "";
+    setOtpMailSenderForTest(async ({ otp }) => {
+      capturedOtp = otp;
+    });
+
+    const req1 = await request(app)
+      .post("/api/auth/register/request-otp")
+      .send({
+        name: "Maqsood MD",
+        email: "verify-test@elyra.ai",
+        password: "StrongPassword!2026",
+      });
+
+    expect(req1.status).toBe(200);
+    expect(req1.body.success).toBe(true);
+    expect(capturedOtp).toMatch(/^\d{6}$/);
+
+    // Immediate resend triggers 429 cooldown rate limit
+    const reqCooldown = await request(app)
+      .post("/api/auth/register/request-otp")
+      .send({
+        name: "Maqsood MD",
+        email: "verify-test@elyra.ai",
+        password: "StrongPassword!2026",
+      });
+    expect(reqCooldown.status).toBe(429);
+    expect(reqCooldown.body.error).toBe("OTP_COOLDOWN");
+
+    // Wrong OTP is rejected
+    const badVerify = await request(app)
+      .post("/api/auth/register/verify-otp")
+      .send({
+        email: "verify-test@elyra.ai",
+        otp: capturedOtp === "000000" ? "111111" : "000000",
+      });
+    expect(badVerify.status).toBe(400);
+    expect(badVerify.body.error).toBe("INVALID_OTP");
+
+    // Valid OTP creates verified account and sets HttpOnly session cookies
+    const okVerify = await request(app)
+      .post("/api/auth/register/verify-otp")
+      .send({
+        email: "verify-test@elyra.ai",
+        otp: capturedOtp,
+      });
+    expect(okVerify.status).toBe(201);
+    expect(okVerify.body.authenticated).toBe(true);
+    expect(okVerify.body.emailVerified).toBe(true);
+    expect(okVerify.body.user.email).toBe("verify-test@elyra.ai");
+
+    // Verified user can subsequently log in with password
+    const loginRes = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: "verify-test@elyra.ai",
+        password: "StrongPassword!2026",
+      });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.authenticated).toBe(true);
   });
 });
 
