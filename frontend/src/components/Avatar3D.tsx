@@ -830,25 +830,26 @@ function createDynamicMouthController(
     const sneerAsym = (upperUpL - upperUpR) * 18;
 
     if (!isOpen) {
-      // Closed expressive mouth curve (Neutral friendly curve OR Sad frown OR Angry press)
+      // Closed expressive mouth curve (Neutral friendly curve OR Sad frown OR Angry scowl)
+      const wideCurve = Math.max(halfW, W * (0.24 + frown * 0.04));
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
       // Soft lower lip shadow pillow
-      ctx.strokeStyle = rgbCss(curWarmSkin, 0.8, 0.38);
+      ctx.strokeStyle = rgbCss(curWarmSkin, 0.78, 0.36);
       ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.moveTo(cx - halfW * 0.52, cy + 16 + cornerDrop * 0.2);
-      ctx.quadraticCurveTo(cx, cy + 24, cx + halfW * 0.52, cy + 16 + cornerDrop * 0.2);
+      ctx.moveTo(cx - wideCurve * 0.5, cy + 16 + cornerDrop * 0.18);
+      ctx.quadraticCurveTo(cx, cy + 23, cx + wideCurve * 0.5, cy + 16 + cornerDrop * 0.18);
       ctx.stroke();
 
       // Main crisp mouth crease
       ctx.strokeStyle = outlineColor;
-      ctx.lineWidth = 9.5;
+      ctx.lineWidth = 11;
       ctx.beginPath();
-      ctx.moveTo(cx - halfW, cy + cornerDrop * 0.85);
-      ctx.quadraticCurveTo(cx, cy - cornerDrop * 0.35, cx + halfW, cy + cornerDrop * 0.85);
+      ctx.moveTo(cx - wideCurve, cy + cornerDrop * 0.9);
+      ctx.quadraticCurveTo(cx, cy - cornerDrop * 0.45, cx + wideCurve, cy + cornerDrop * 0.9);
       ctx.stroke();
       ctx.restore();
     } else {
@@ -1040,23 +1041,13 @@ function buildPixarAvatarRig(
   bustGroup.add(shouldersMesh);
 
   const collarMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(0.058, 0.017, 14, 36),
+    new THREE.TorusGeometry(0.056, 0.012, 14, 36),
     collarMat
   );
   collarMesh.rotation.x = Math.PI / 2 - 0.16;
   collarMesh.scale.set(1.16, 0.88, 1);
-  collarMesh.position.set(0, 1.44, -0.004);
+  collarMesh.position.set(0, 1.432, -0.006);
   bustGroup.add(collarMesh);
-
-  // Subtle hoodie hood fold behind collar for Pixar hoodie polish
-  const hoodBack = new THREE.Mesh(
-    new THREE.TorusGeometry(0.072, 0.018, 12, 32, Math.PI * 1.15),
-    shirtMat
-  );
-  hoodBack.rotation.x = Math.PI / 2 + 0.25;
-  hoodBack.rotation.z = Math.PI - (Math.PI * 1.15) / 2;
-  hoodBack.position.set(0, 1.445, -0.016);
-  bustGroup.add(hoodBack);
 
   const stringMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
   for (const side of [-1, 1]) {

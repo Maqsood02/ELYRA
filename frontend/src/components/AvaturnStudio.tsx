@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Download,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -342,6 +343,12 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       return;
     }
 
+    // Without a paid server-side AVATURN_API_KEY, seamlessly launch Avaturn's Web SDK Creator
+    if (!avaturnStatus?.apiConfigured) {
+      await openWebSdkCreatorSession();
+      return;
+    }
+
     setSdkError(null);
     setNeedsKeyFallbackPrompt(false);
     setGenerationMessage("Securely uploading validated facial selfie to Avaturn AI...");
@@ -364,14 +371,22 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       setStage("editor");
     } catch (err) {
       if (err instanceof ApiError && err.code === "AVATURN_API_KEY_NOT_CONFIGURED") {
-        setSdkError(err.message);
-        setNeedsKeyFallbackPrompt(true);
-        setStage("review");
+        await openWebSdkCreatorSession();
       } else {
         setSdkError(err instanceof Error ? err.message : "Avaturn reconstruction failed.");
         setStage("review");
       }
     }
+  };
+
+  const handleDownloadCapturedSelfie = () => {
+    if (!frontalSelfie) return;
+    const a = document.createElement("a");
+    a.href = frontalSelfie;
+    a.download = "elyra-validated-selfie.jpg";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   // Mount & wire @avaturn/sdk inside editor stage
@@ -595,12 +610,12 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                 type="button"
                 disabled={!canJump && !isCurrent}
                 onClick={() => canJump && setStage(stepKey)}
-                className={`liquid-capsule px-3 py-1 text-[11px] font-medium transition-all ${
+                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all ${
                   isCurrent
-                    ? "border-[#4D7326] bg-[#4D7326] text-white font-semibold"
+                    ? "border border-[#3d5e1e] bg-[#4D7326] text-white font-semibold shadow-sm"
                     : canJump
-                      ? "border-[#4D7326]/30 text-[#12261A] hover:border-[#4D7326]"
-                      : "text-[#506658]/70 opacity-60 cursor-default"
+                      ? "liquid-capsule border-[#4D7326]/30 text-[#12261A] hover:border-[#4D7326]"
+                      : "liquid-capsule text-[#506658]/70 opacity-60 cursor-default"
                 }`}
               >
                 {labels[stepKey] || idx + 1}
@@ -636,7 +651,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
               <button
                 type="button"
                 onClick={() => void openWebSdkCreatorSession()}
-                className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-4 py-1.5 text-xs font-semibold"
+                className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all"
               >
                 Launch Interactive Avaturn Web SDK Creator
               </button>
@@ -678,7 +693,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                     type="button"
                     disabled={!consentGranted || cameraStarting}
                     onClick={() => void handleStartCamera()}
-                    className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                    className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
                   >
                     {cameraStarting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -771,7 +786,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                   type="button"
                   disabled={!quality.ready}
                   onClick={handleCaptureSelfie}
-                  className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-5 py-2 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-45"
+                  className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-5 py-2 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-45"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   <span>Capture Front-Facing Selfie</span>
@@ -889,15 +904,32 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                 {(sideLeftSelfie || sideRightSelfie) &&
                   " Multi-angle profile captures attached for enhanced ear and jaw depth."}
               </p>
+              {!avaturnStatus?.apiConfigured && (
+                <div className="rounded-xl bg-[#EEF5F0] border border-[#4D7326]/25 p-3 text-xs text-[#12261A]">
+                  <span className="font-semibold">Avaturn Web SDK Mode:</span> Click below to open Avaturn&apos;s interactive 3D Creator (`demo.avaturn.dev`). You can save your validated selfie image or take a quick shot directly inside Avaturn, customize hair/outfits/proportions, and export `.glb`/`.gltf`!
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => void handleGenerateAvatarFromSelfie()}
-                  className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-5 py-2 text-xs font-semibold flex items-center gap-2"
+                  className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-5 py-2 text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Generate Realistic 3D Avatar</span>
+                  <span>
+                    {avaturnStatus?.apiConfigured
+                      ? "Generate Realistic 3D Avatar"
+                      : "Continue to Avaturn 3D Creator"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadCapturedSelfie}
+                  className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] flex items-center gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Save Selfie (.jpg)</span>
                 </button>
                 <button
                   type="button"
@@ -905,7 +937,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                   className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] flex items-center gap-1.5"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Retake / Rescan Selfie</span>
+                  <span>Retake / Rescan</span>
                 </button>
               </div>
             </div>
@@ -941,7 +973,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                     type="button"
                     disabled={exportingGlb}
                     onClick={() => void handleTriggerExportToPreview()}
-                    className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5"
+                    className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
                   >
                     {exportingGlb ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

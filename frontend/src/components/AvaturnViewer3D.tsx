@@ -400,7 +400,7 @@ export const AvaturnViewer3D: React.FC<AvaturnViewer3DProps> = ({
             type="button"
             disabled={loading || exportingFormat !== null}
             onClick={() => void handleDownloadExport("glb")}
-            className="liquid-capsule border-[#4D7326] bg-[#4D7326] text-white px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+            className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5e1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
           >
             {exportingFormat === "glb" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

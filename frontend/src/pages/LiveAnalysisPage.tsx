@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import type { ExportAvatarResult } from "@avaturn/sdk";
 import {
   AlertTriangle,
   Camera,
@@ -31,8 +31,12 @@ import {
 } from "../services/faceScanner";
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
-import { loadExportedAvaturnAvatar } from "../services/avaturnStorage";
+import { AvaturnStudio } from "../components/AvaturnStudio";
 import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
+import {
+  loadExportedAvaturnAvatar,
+  saveExportedAvaturnAvatar,
+} from "../services/avaturnStorage";
 import {
   EmotionBadge,
   GlassCapsuleButton,
@@ -49,8 +53,11 @@ import {
 } from "../types/elyra";
 
 export const LiveAnalysisPage: React.FC = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
+  const [liveTab, setLiveTab] = useState<"analysis" | "avaturn">("analysis");
+  const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
+    loadExportedAvaturnAvatar()
+  );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -625,6 +632,59 @@ export const LiveAnalysisPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Live Analysis / Avaturn Selfie 3D Mode Bar */}
+      <GlassCard className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xs">
+          <Sparkles className="h-4 w-4 text-[#4D7326]" />
+          <span className="font-semibold text-[#12261A]">
+            {liveTab === "avaturn"
+              ? "Avaturn Selfie-to-3D GLB Avatar Reconstruction"
+              : exportedAvaturn
+                ? "Live CNN Emotion Analysis (Synced with Avaturn 3D GLB)"
+                : "Live CNN Emotion Analysis & AR Avatar"}
+          </span>
+        </div>
+        <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setLiveTab("analysis")}
+            className={`px-3.5 py-1.5 text-xs rounded-full transition-all ${
+              liveTab === "analysis"
+                ? "bg-[#4D7326] text-white font-semibold shadow-sm"
+                : "text-[#506658] hover:text-[#12261A]"
+            }`}
+          >
+            Live Emotion Analysis
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void stopCamera();
+              setLiveTab("avaturn");
+            }}
+            className={`px-3.5 py-1.5 text-xs rounded-full transition-all inline-flex items-center gap-1.5 ${
+              liveTab === "avaturn"
+                ? "bg-[#4D7326] text-white font-semibold shadow-sm"
+                : "text-[#506658] hover:text-[#12261A]"
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>Avaturn Selfie 3D</span>
+          </button>
+        </div>
+      </GlassCard>
+
+      {liveTab === "avaturn" ? (
+        <AvaturnStudio
+          expression={currentExpression}
+          initialExportedAvatar={exportedAvaturn}
+          onAvatarExported={(res) => {
+            saveExportedAvaturnAvatar(res);
+            setExportedAvaturn(res);
+          }}
+        />
+      ) : (
+      <>
       {/* Model Weights / Integrity Diagnostic Banner */}
       {modelStatus && !modelStatus.trainedWeightsLoaded && (
         <div
@@ -1135,7 +1195,7 @@ export const LiveAnalysisPage: React.FC = () => {
                     probabilities={prediction?.probabilities}
                     confidence={prediction?.confidence}
                     uncertain={prediction?.uncertain}
-                    customGlbUrl={loadExportedAvaturnAvatar()?.url}
+                    customGlbUrl={exportedAvaturn?.url}
                     appearance={resolvedAppearance}
                     liveReactionGetter={getLiveReaction}
                     showGlasses={showGlasses}
@@ -1183,7 +1243,10 @@ export const LiveAnalysisPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate("/app/avatar?tab=avaturn")}
+                      onClick={() => {
+                        void stopCamera();
+                        setLiveTab("avaturn");
+                      }}
                       className="liquid-capsule border-[#4D7326]/50 px-2.5 py-0.5 text-[#4D7326] font-semibold"
                     >
                       Avaturn Selfie 3D
@@ -1277,6 +1340,8 @@ export const LiveAnalysisPage: React.FC = () => {
             </div>
           </GlassCard>
         </div>
+      )}
+      </>
       )}
     </div>
   );
