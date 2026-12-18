@@ -83,7 +83,7 @@ export const LiveAnalysisPage: React.FC = () => {
   }>({ front: false, left: false, right: false });
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
   const [genderOverride, setGenderOverride] = useState<"auto" | AvatarGender>("auto");
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">("avaturn");
+  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">("3d");
   const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
     loadExportedAvaturnAvatar()
   );
@@ -965,8 +965,19 @@ export const LiveAnalysisPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {/* Avaturn / 3D / 2D Avatar Mode Toggle */}
+                {/* Live 3D / Avaturn / 2D Avatar Mode Toggle */}
                 <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 mr-1">
+                  <button
+                    type="button"
+                    onClick={() => setAvatarMode("3d")}
+                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
+                      avatarMode === "3d"
+                        ? "bg-[#4D7326] text-white font-bold shadow"
+                        : "text-[#506658] hover:text-[#12261A]"
+                    }`}
+                  >
+                    Live 3D Avatar
+                  </button>
                   <button
                     type="button"
                     onClick={() => setAvatarMode("avaturn")}
@@ -988,17 +999,6 @@ export const LiveAnalysisPage: React.FC = () => {
                     }`}
                   >
                     2D Avatar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("3d")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "3d"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    3D Live Sync
                   </button>
                 </div>
 
@@ -1175,53 +1175,87 @@ export const LiveAnalysisPage: React.FC = () => {
                     hairStyleOverride={hairStyleOverride}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
+                {!exportedAvaturn &&
+                resolvedAppearance?.realFaceImageUrl &&
+                (resolvedAppearance.realFaceLandmarks?.length ?? 0) >= 468 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="liquid-capsule border-[#4D7326]/40 text-[#12261A] px-2.5 py-0.5 font-medium">
+                      Exact Scanned 3D Face (468 pts)
+                    </span>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={hs}
                         type="button"
-                        onClick={() => setHairStyleOverride(hs)}
-                        className={`liquid-capsule px-2.5 py-0.5 capitalize ${
-                          (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
-                            ? "border-[#4D7326] text-[#12261A] font-medium"
-                            : "text-[#506658]"
+                        onClick={() => setShowGlasses((g) => !g)}
+                        className={`liquid-capsule px-2.5 py-0.5 ${
+                          showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                         }`}
                       >
-                        {hs.replace("-", " ")}
+                        Glasses: {showGlasses ? "On" : "Off"}
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setAvatarMode("avaturn")}
+                        className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
+                      >
+                        Generate Avaturn 3D
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
-                      className={`liquid-capsule px-2.5 py-0.5 ${
-                        (beardOverride ?? resolvedAppearance?.hasBeard)
-                          ? "border-[#4D7326] text-[#12261A]"
-                          : "text-[#506658]"
-                      }`}
-                    >
-                      Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowGlasses((g) => !g)}
-                      className={`liquid-capsule px-2.5 py-0.5 ${
-                        showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                      }`}
-                    >
-                      Glasses: {showGlasses ? "On" : "Off"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarMode("avaturn")}
-                      className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
-                    >
-                      {exportedAvaturn ? "360° Export & Customize" : "Generate Avaturn 3D"}
-                    </button>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    {!exportedAvaturn && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
+                          <button
+                            key={hs}
+                            type="button"
+                            onClick={() => setHairStyleOverride(hs)}
+                            className={`liquid-capsule px-2.5 py-0.5 capitalize ${
+                              (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
+                                ? "border-[#4D7326] text-[#12261A] font-medium"
+                                : "text-[#506658]"
+                            }`}
+                          >
+                            {hs.replace("-", " ")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      {!exportedAvaturn && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
+                            className={`liquid-capsule px-2.5 py-0.5 ${
+                              (beardOverride ?? resolvedAppearance?.hasBeard)
+                                ? "border-[#4D7326] text-[#12261A]"
+                                : "text-[#506658]"
+                            }`}
+                          >
+                            Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowGlasses((g) => !g)}
+                            className={`liquid-capsule px-2.5 py-0.5 ${
+                              showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                            }`}
+                          >
+                            Glasses: {showGlasses ? "On" : "Off"}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setAvatarMode("avaturn")}
+                        className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
+                      >
+                        {exportedAvaturn ? "360° Export & Customize" : "Generate Avaturn 3D"}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </GlassCard>
