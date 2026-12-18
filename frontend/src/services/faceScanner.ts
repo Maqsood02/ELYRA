@@ -176,7 +176,6 @@ function buildRealFaceCapture(
   box: { x: number; y: number; width: number; height: number },
   lm: Array<{ x: number; y: number; z?: number }> | null
 ): { realFaceImageUrl?: string; realFaceLandmarks?: RealFaceLandmark[] } {
-  if (!lm || lm.length < 468) return {};
   try {
     if (!realFaceCropCanvas) {
       realFaceCropCanvas = document.createElement("canvas");
@@ -200,11 +199,14 @@ function buildRealFaceCapture(
     rctx.drawImage(source, sx, sy, sSize, sSize, 0, 0, size, size);
     const realFaceImageUrl = realFaceCropCanvas.toDataURL("image/jpeg", 0.92);
 
-    const realFaceLandmarks: RealFaceLandmark[] = lm.slice(0, 468).map((p) => ({
-      x: (p.x * srcW - sx) / sSize,
-      y: (p.y * srcH - sy) / sSize,
-      z: ((p.z ?? 0) * srcW) / sSize,
-    }));
+    const realFaceLandmarks: RealFaceLandmark[] | undefined =
+      lm && lm.length >= 468
+        ? lm.slice(0, 468).map((p) => ({
+            x: (p.x * srcW - sx) / sSize,
+            y: (p.y * srcH - sy) / sSize,
+            z: ((p.z ?? 0) * srcW) / sSize,
+          }))
+        : undefined;
 
     return { realFaceImageUrl, realFaceLandmarks };
   } catch {

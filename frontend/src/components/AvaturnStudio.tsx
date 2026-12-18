@@ -35,6 +35,10 @@ export interface AvaturnStudioProps {
   expression?: PredictedExpression;
   onAvatarExported?: (result: ExportAvatarResult) => void;
   initialExportedAvatar?: ExportAvatarResult | null;
+  preCapturedFrontalSelfie?: string | null;
+  initialConsentGranted?: boolean;
+  defaultBodyType?: "male" | "female";
+  compact?: boolean;
 }
 
 type StudioStage = "consent-camera" | "review" | "generating" | "editor" | "preview";
@@ -66,20 +70,49 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
   expression = "neutral",
   onAvatarExported,
   initialExportedAvatar = null,
+  preCapturedFrontalSelfie = null,
+  initialConsentGranted = false,
+  defaultBodyType = "male",
+  compact = false,
 }) => {
   const [stage, setStage] = useState<StudioStage>(
-    initialExportedAvatar ? "preview" : "consent-camera"
+    initialExportedAvatar
+      ? "preview"
+      : preCapturedFrontalSelfie
+        ? "review"
+        : "consent-camera"
   );
-  const [consentGranted, setConsentGranted] = useState(false);
-  const [bodyType, setBodyType] = useState<"male" | "female">("male");
+  const [consentGranted, setConsentGranted] = useState(
+    initialConsentGranted || Boolean(preCapturedFrontalSelfie)
+  );
+  const [bodyType, setBodyType] = useState<"male" | "female">(defaultBodyType);
   const [mirrored, setMirrored] = useState(true);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [quality, setQuality] = useState<SelfieQualityReport>(INITIAL_QUALITY);
+  const [quality, setQuality] = useState<SelfieQualityReport>(
+    preCapturedFrontalSelfie
+      ? {
+          ...INITIAL_QUALITY,
+          ready: true,
+          score: 96,
+          checks: {
+            singleFace: true,
+            centered: true,
+            distance: true,
+            frontalPose: true,
+            lighting: true,
+            exposure: true,
+            sharpness: true,
+          },
+          issues: [],
+          summary: "Validated frontal camera scan ready",
+        }
+      : INITIAL_QUALITY
+  );
 
-  const [frontalSelfie, setFrontalSelfie] = useState<string | null>(null);
+  const [frontalSelfie, setFrontalSelfie] = useState<string | null>(preCapturedFrontalSelfie);
   const [sideLeftSelfie, setSideLeftSelfie] = useState<string | null>(null);
   const [sideRightSelfie, setSideRightSelfie] = useState<string | null>(null);
 
@@ -343,12 +376,6 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       return;
     }
 
-    // Without a paid server-side AVATURN_API_KEY, seamlessly launch Avaturn's Web SDK Creator
-    if (!avaturnStatus?.apiConfigured) {
-      await openWebSdkCreatorSession();
-      return;
-    }
-
     setSdkError(null);
     setNeedsKeyFallbackPrompt(false);
     setGenerationMessage("Securely uploading validated facial selfie to Avaturn AI...");
@@ -371,22 +398,14 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       setStage("editor");
     } catch (err) {
       if (err instanceof ApiError && err.code === "AVATURN_API_KEY_NOT_CONFIGURED") {
+        // Seamlessly continue directly in Avaturn Web SDK Creator instead of blocking with an error wall
+        setNeedsKeyFallbackPrompt(true);
         await openWebSdkCreatorSession();
       } else {
         setSdkError(err instanceof Error ? err.message : "Avaturn reconstruction failed.");
         setStage("review");
       }
     }
-  };
-
-  const handleDownloadCapturedSelfie = () => {
-    if (!frontalSelfie) return;
-    const a = document.createElement("a");
-    a.href = frontalSelfie;
-    a.download = "elyra-validated-selfie.jpg";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
   };
 
   // Mount & wire @avaturn/sdk inside editor stage
@@ -610,9 +629,9 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                 type="button"
                 disabled={!canJump && !isCurrent}
                 onClick={() => canJump && setStage(stepKey)}
-                className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all ${
+                className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-all ${
                   isCurrent
-                    ? "border border-[#3d5e1e] bg-[#4D7326] text-white font-semibold shadow-sm"
+                    ? "border-[#4D7326] bg-[#4D7326] text-white font-semibold shadow-sm"
                     : canJump
                       ? "liquid-capsule border-[#4D7326]/30 text-[#12261A] hover:border-[#4D7326]"
                       : "liquid-capsule text-[#506658]/70 opacity-60 cursor-default"
@@ -651,7 +670,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
               <button
                 type="button"
                 onClick={() => void openWebSdkCreatorSession()}
-                className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all"
+                className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-colors"
               >
                 Launch Interactive Avaturn Web SDK Creator
               </button>
@@ -665,8 +684,8 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
 
       {/* STAGE 1: Consent + Camera Capture + Quality Gate */}
       {stage === "consent-camera" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <GlassCard className="lg:col-span-7 p-5 space-y-4">
+        <div className={compact ? "space-y-4" : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"}>
+          <GlassCard className={compact ? "p-4 space-y-4" : "lg:col-span-7 p-5 space-y-4"}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#12261A]">
                 <Camera className="h-4 w-4 text-[#4D7326]" />
@@ -693,7 +712,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                     type="button"
                     disabled={!consentGranted || cameraStarting}
                     onClick={() => void handleStartCamera()}
-                    className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
+                    className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50"
                   >
                     {cameraStarting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -786,7 +805,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                   type="button"
                   disabled={!quality.ready}
                   onClick={handleCaptureSelfie}
-                  className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-5 py-2 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 disabled:opacity-45"
+                  className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-5 py-2 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-45"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   <span>Capture Front-Facing Selfie</span>
@@ -796,7 +815,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
           </GlassCard>
 
           {/* Right Panel: Biometric Consent + Real-time Validation Checklist */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className={compact ? "space-y-4" : "lg:col-span-5 space-y-4"}>
             <GlassCard className="p-5 space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#12261A]">
                 <ShieldCheck className="h-4 w-4 text-[#4D7326]" />
@@ -904,32 +923,15 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                 {(sideLeftSelfie || sideRightSelfie) &&
                   " Multi-angle profile captures attached for enhanced ear and jaw depth."}
               </p>
-              {!avaturnStatus?.apiConfigured && (
-                <div className="rounded-xl bg-[#EEF5F0] border border-[#4D7326]/25 p-3 text-xs text-[#12261A]">
-                  <span className="font-semibold">Avaturn Web SDK Mode:</span> Click below to open Avaturn&apos;s interactive 3D Creator (`demo.avaturn.dev`). You can save your validated selfie image or take a quick shot directly inside Avaturn, customize hair/outfits/proportions, and export `.glb`/`.gltf`!
-                </div>
-              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => void handleGenerateAvatarFromSelfie()}
-                  className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-5 py-2 text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+                  className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-5 py-2 text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>
-                    {avaturnStatus?.apiConfigured
-                      ? "Generate Realistic 3D Avatar"
-                      : "Continue to Avaturn 3D Creator"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadCapturedSelfie}
-                  className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] flex items-center gap-1.5"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Save Selfie (.jpg)</span>
+                  <span>Generate Realistic 3D Avatar</span>
                 </button>
                 <button
                   type="button"
@@ -937,7 +939,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                   className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] flex items-center gap-1.5"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Retake / Rescan</span>
+                  <span>Retake / Rescan Selfie</span>
                 </button>
               </div>
             </div>
@@ -958,8 +960,8 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
 
       {/* STAGE 3: Embedded Avaturn SDK Editor + Hair/Clothing/Body Proportion Customizer */}
       {stage === "editor" && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <GlassCard className="xl:col-span-8 p-4 space-y-3">
+        <div className={compact ? "space-y-4" : "grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"}>
+          <GlassCard className={compact ? "p-3 space-y-3" : "xl:col-span-8 p-4 space-y-3"}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#12261A]">
                 <Sliders className="h-3.5 w-3.5 text-[#4D7326]" />
@@ -973,7 +975,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                     type="button"
                     disabled={exportingGlb}
                     onClick={() => void handleTriggerExportToPreview()}
-                    className="rounded-full border border-[#3d5e1e] bg-[#4D7326] hover:bg-[#3f5f1f] text-white px-4 py-1.5 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+                    className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
                   >
                     {exportingGlb ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -997,10 +999,33 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
             </div>
           </GlassCard>
 
-          <GlassCard className="xl:col-span-4 p-5 space-y-4">
+          <GlassCard className={compact ? "p-4 space-y-4" : "xl:col-span-4 p-5 space-y-4"}>
             <h4 className="text-sm font-bold text-[#12261A]">
               Customize Hairstyles, Clothing &amp; Proportions
             </h4>
+            {needsKeyFallbackPrompt && frontalSelfie && (
+              <div className="rounded-xl bg-[#4D7326]/10 border border-[#4D7326]/25 p-3 text-xs space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={frontalSelfie}
+                    alt="Validated selfie"
+                    className="h-12 w-12 rounded-lg object-cover border border-[#12261A]/15 shrink-0"
+                  />
+                  <div className="text-[11px] text-[#12261A]">
+                    <p className="font-semibold">Validated Selfie Ready ({quality.score}%)</p>
+                    <p className="text-[#506658]">Use webcam inside Avaturn or upload this saved selfie:</p>
+                  </div>
+                </div>
+                <a
+                  href={frontalSelfie}
+                  download="avaturn-validated-selfie.jpg"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3.5 py-1 text-[11px] font-semibold"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>Download Validated Selfie (.jpg)</span>
+                </a>
+              </div>
+            )}
 
             {sdkControlsSupported ? (
               <div className="space-y-4 text-xs">

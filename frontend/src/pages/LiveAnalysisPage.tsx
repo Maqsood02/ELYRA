@@ -32,11 +32,11 @@ import {
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
 import { AvaturnStudio } from "../components/AvaturnStudio";
-import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
 import {
   loadExportedAvaturnAvatar,
   saveExportedAvaturnAvatar,
 } from "../services/avaturnStorage";
+import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
 import {
   EmotionBadge,
   GlassCapsuleButton,
@@ -54,10 +54,6 @@ import {
 
 export const LiveAnalysisPage: React.FC = () => {
   const { user } = useAuth();
-  const [liveTab, setLiveTab] = useState<"analysis" | "avaturn">("analysis");
-  const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
-    loadExportedAvaturnAvatar()
-  );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -87,7 +83,10 @@ export const LiveAnalysisPage: React.FC = () => {
   }>({ front: false, left: false, right: false });
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
   const [genderOverride, setGenderOverride] = useState<"auto" | AvatarGender>("auto");
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d">("3d");
+  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">("avaturn");
+  const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
+    loadExportedAvaturnAvatar()
+  );
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
   const [showGlasses, setShowGlasses] = useState(false);
@@ -632,59 +631,6 @@ export const LiveAnalysisPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Live Analysis / Avaturn Selfie 3D Mode Bar */}
-      <GlassCard className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 text-xs">
-          <Sparkles className="h-4 w-4 text-[#4D7326]" />
-          <span className="font-semibold text-[#12261A]">
-            {liveTab === "avaturn"
-              ? "Avaturn Selfie-to-3D GLB Avatar Reconstruction"
-              : exportedAvaturn
-                ? "Live CNN Emotion Analysis (Synced with Avaturn 3D GLB)"
-                : "Live CNN Emotion Analysis & AR Avatar"}
-          </span>
-        </div>
-        <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setLiveTab("analysis")}
-            className={`px-3.5 py-1.5 text-xs rounded-full transition-all ${
-              liveTab === "analysis"
-                ? "bg-[#4D7326] text-white font-semibold shadow-sm"
-                : "text-[#506658] hover:text-[#12261A]"
-            }`}
-          >
-            Live Emotion Analysis
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void stopCamera();
-              setLiveTab("avaturn");
-            }}
-            className={`px-3.5 py-1.5 text-xs rounded-full transition-all inline-flex items-center gap-1.5 ${
-              liveTab === "avaturn"
-                ? "bg-[#4D7326] text-white font-semibold shadow-sm"
-                : "text-[#506658] hover:text-[#12261A]"
-            }`}
-          >
-            <Camera className="h-3.5 w-3.5" />
-            <span>Avaturn Selfie 3D</span>
-          </button>
-        </div>
-      </GlassCard>
-
-      {liveTab === "avaturn" ? (
-        <AvaturnStudio
-          expression={currentExpression}
-          initialExportedAvatar={exportedAvaturn}
-          onAvatarExported={(res) => {
-            saveExportedAvaturnAvatar(res);
-            setExportedAvaturn(res);
-          }}
-        />
-      ) : (
-      <>
       {/* Model Weights / Integrity Diagnostic Banner */}
       {modelStatus && !modelStatus.trainedWeightsLoaded && (
         <div
@@ -1019,8 +965,19 @@ export const LiveAnalysisPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {/* 2D / 3D Avatar Mode Toggle */}
+                {/* Avaturn / 3D / 2D Avatar Mode Toggle */}
                 <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 mr-1">
+                  <button
+                    type="button"
+                    onClick={() => setAvatarMode("avaturn")}
+                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
+                      avatarMode === "avaturn"
+                        ? "bg-[#4D7326] text-white font-bold shadow"
+                        : "text-[#506658] hover:text-[#12261A]"
+                    }`}
+                  >
+                    Avaturn 3D
+                  </button>
                   <button
                     type="button"
                     onClick={() => setAvatarMode("2d")}
@@ -1041,7 +998,7 @@ export const LiveAnalysisPage: React.FC = () => {
                         : "text-[#506658] hover:text-[#12261A]"
                     }`}
                   >
-                    3D Rig
+                    3D Live Sync
                   </button>
                 </div>
 
@@ -1162,6 +1119,21 @@ export const LiveAnalysisPage: React.FC = () => {
                   </>
                 )}
               </div>
+            ) : avatarMode === "avaturn" ? (
+              <AvaturnStudio
+                key={`${resolvedAppearance?.realFaceImageUrl?.slice(0, 32) || "scan"}-${exportedAvaturn?.avatarId || "new"}`}
+                expression={currentExpression}
+                preCapturedFrontalSelfie={resolvedAppearance?.realFaceImageUrl || null}
+                initialConsentGranted={consentGiven}
+                defaultBodyType={activeAvatarGender}
+                compact
+                initialExportedAvatar={exportedAvaturn}
+                onAvatarExported={(res) => {
+                  saveExportedAvaturnAvatar(res);
+                  setExportedAvaturn(res);
+                  setAvatarMode("3d");
+                }}
+              />
             ) : avatarMode === "2d" ? (
               <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center relative overflow-hidden">
                 <Avatar2D
@@ -1243,13 +1215,10 @@ export const LiveAnalysisPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        void stopCamera();
-                        setLiveTab("avaturn");
-                      }}
-                      className="liquid-capsule border-[#4D7326]/50 px-2.5 py-0.5 text-[#4D7326] font-semibold"
+                      onClick={() => setAvatarMode("avaturn")}
+                      className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
                     >
-                      Avaturn Selfie 3D
+                      {exportedAvaturn ? "360° Export & Customize" : "Generate Avaturn 3D"}
                     </button>
                   </div>
                 </div>
@@ -1340,8 +1309,6 @@ export const LiveAnalysisPage: React.FC = () => {
             </div>
           </GlassCard>
         </div>
-      )}
-      </>
       )}
     </div>
   );
