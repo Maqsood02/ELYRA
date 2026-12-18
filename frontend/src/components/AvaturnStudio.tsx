@@ -480,8 +480,8 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       .init(sdkContainerRef.current, {
         url: sessionUrl,
         iframeClassName: compact
-          ? "w-full h-full min-h-[460px] rounded-2xl border-0"
-          : "w-full h-full min-h-[540px] rounded-2xl border-0",
+          ? "w-full h-full min-h-[660px] rounded-2xl border-0"
+          : "w-full h-full min-h-[680px] rounded-2xl border-0",
       })
       .then(() => {
         if (!cancelled) {
@@ -569,7 +569,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       setSdkError(
         err instanceof Error
           ? err.message
-          : "Click Next inside the Avaturn editor above to finish and export your 3D GLB avatar."
+          : "Complete your avatar inside the Avaturn editor below and click Next inside Avaturn to export your 3D GLB."
       );
     } finally {
       setExportingGlb(false);
@@ -984,7 +984,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                {sdkLoaded && (
+                {sdkLoaded && sdkControlsSupported && (
                   <button
                     type="button"
                     disabled={exportingGlb}
@@ -1002,7 +1002,41 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
               </div>
             </div>
 
-            <div className="relative h-[560px] w-full rounded-2xl overflow-hidden bg-[#EEF5F0] border border-[#12261A]/10">
+            {needsKeyFallbackPrompt && frontalSelfie && (
+              <div className="rounded-xl bg-[#4D7326]/10 border border-[#4D7326]/25 p-3 text-xs flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={frontalSelfie}
+                    alt="Validated selfie"
+                    className="h-11 w-11 rounded-lg object-cover border border-[#12261A]/15 shrink-0"
+                  />
+                  <div className="text-[11px] text-[#12261A] min-w-0">
+                    <p className="font-semibold">
+                      Scan QR on phone OR upload selfie inside Avaturn below
+                    </p>
+                    <p className="text-[#506658]">
+                      Customize hair &amp; outfit in Avaturn, then click <strong>Next</strong> inside the frame to import into 3D preview.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={frontalSelfie}
+                  download="avaturn-validated-selfie.jpg"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3.5 py-1.5 text-[11px] font-semibold shrink-0"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>Download Selfie (.jpg)</span>
+                </a>
+              </div>
+            )}
+
+            <div
+              className={
+                compact
+                  ? "relative h-[660px] w-full rounded-2xl overflow-hidden bg-[#EEF5F0] border border-[#12261A]/10"
+                  : "relative h-[680px] w-full rounded-2xl overflow-hidden bg-[#EEF5F0] border border-[#12261A]/10"
+              }
+            >
               <div ref={sdkContainerRef} className="w-full h-full" />
               {!sdkLoaded && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#EEF5F0]/80 text-xs text-[#506658]">
