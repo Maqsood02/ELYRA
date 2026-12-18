@@ -153,6 +153,10 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const sdkContainerRef = useRef<HTMLDivElement | null>(null);
   const sdkRef = useRef<AvaturnSDK | null>(null);
+  const onExportedRef = useRef(onAvatarExported);
+  useEffect(() => {
+    onExportedRef.current = onAvatarExported;
+  }, [onAvatarExported]);
 
   const { faces, getActiveFaceSnapshot, getLiveReaction, trackerWarning } = useFaceTracking({
     videoRef,
@@ -461,7 +465,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       if (cancelled) return;
       setExportingGlb(false);
       setExportedResult(result);
-      onAvatarExported?.(result);
+      onExportedRef.current?.(result);
       setStage("preview");
     });
 
@@ -475,7 +479,9 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
     sdk
       .init(sdkContainerRef.current, {
         url: sessionUrl,
-        iframeClassName: "w-full h-full min-h-[540px] rounded-2xl border-0",
+        iframeClassName: compact
+          ? "w-full h-full min-h-[460px] rounded-2xl border-0"
+          : "w-full h-full min-h-[540px] rounded-2xl border-0",
       })
       .then(() => {
         if (!cancelled) {
@@ -495,7 +501,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       cancelled = true;
       destroySdk();
     };
-  }, [stage, sessionUrl, destroySdk, onAvatarExported]);
+  }, [stage, sessionUrl, destroySdk, compact]);
 
   const handleSelectAsset = async (id: string) => {
     if (!sdkRef.current) return;
@@ -556,7 +562,7 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
       const result = await sdkRef.current.exportAvatar();
       if (result?.url) {
         setExportedResult(result);
-        onAvatarExported?.(result);
+        onExportedRef.current?.(result);
         setStage("preview");
       }
     } catch (err) {
@@ -596,20 +602,22 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
   return (
     <div className="space-y-6">
       {/* Step Header & Rescan Controls */}
-      <GlassCard className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#4D7326]">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Avaturn Realistic 3D Avatar Reconstruction</span>
+      <GlassCard className={compact ? "p-3.5 space-y-3" : "p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"}>
+        {!compact && (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#4D7326]">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Avaturn Realistic 3D Avatar Reconstruction</span>
+            </div>
+            <h3 className="text-xl font-bold text-[#12261A]">
+              Selfie-to-3D GLB Avatar Generator (@avaturn/sdk)
+            </h3>
+            <p className="text-xs text-[#506658]">
+              Capture a validated front-facing selfie, generate your realistic 3D head &amp; body mesh,
+              customize hairstyles, outfits, and proportions, preview in 360° Three.js, and export GLB / glTF.
+            </p>
           </div>
-          <h3 className="text-xl font-bold text-[#12261A]">
-            Selfie-to-3D GLB Avatar Generator (@avaturn/sdk)
-          </h3>
-          <p className="text-xs text-[#506658]">
-            Capture a validated front-facing selfie, generate your realistic 3D head &amp; body mesh,
-            customize hairstyles, outfits, and proportions, preview in 360° Three.js, and export GLB / glTF.
-          </p>
-        </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {(["consent-camera", "review", "editor", "preview"] as const).map((stepKey, idx) => {
@@ -901,44 +909,50 @@ export const AvaturnStudio: React.FC<AvaturnStudioProps> = ({
 
       {/* STAGE 2: Review Captured Selfie & Submit */}
       {stage === "review" && frontalSelfie && (
-        <GlassCard className="p-6 space-y-5">
-          <div className="flex flex-col md:flex-row gap-6 items-center">
-            <div className="w-56 h-56 rounded-2xl overflow-hidden border border-[#12261A]/15 bg-[#EEF5F0] shrink-0">
+        <GlassCard className={compact ? "p-4 space-y-4 overflow-hidden" : "p-6 space-y-5 overflow-hidden"}>
+          <div className={compact ? "flex flex-col gap-4 items-center text-center" : "flex flex-col md:flex-row gap-6 items-center"}>
+            <div
+              className={
+                compact
+                  ? "w-44 h-44 rounded-2xl overflow-hidden border border-[#12261A]/15 bg-[#EEF5F0] shrink-0"
+                  : "w-56 h-56 rounded-2xl overflow-hidden border border-[#12261A]/15 bg-[#EEF5F0] shrink-0"
+              }
+            >
               <img
                 src={frontalSelfie}
                 alt="Validated front-facing facial capture"
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="space-y-3 flex-1">
+            <div className={compact ? "space-y-2.5 w-full min-w-0" : "space-y-3 flex-1 min-w-0"}>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4D7326]">
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>Front-Facing Capture Validated ({quality.score}% quality)</span>
               </div>
-              <h4 className="text-lg font-bold text-[#12261A]">
+              <h4 className="text-base sm:text-lg font-bold text-[#12261A]">
                 Ready for Avaturn 3D Facial Reconstruction
               </h4>
               <p className="text-xs text-[#506658] leading-relaxed">
-                This selfie preserves your eye geometry, nose bridge, lip shape, skin tone, and jawline for Avaturn&apos;s neural 3D reconstruction pipeline.
+                Preserves your eye geometry, nose bridge, lip shape, skin tone, and jawline using Avaturn&apos;s 3D reconstruction pipeline.
                 {(sideLeftSelfie || sideRightSelfie) &&
                   " Multi-angle profile captures attached for enhanced ear and jaw depth."}
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className={compact ? "flex flex-wrap justify-center items-center gap-2.5 pt-1" : "flex flex-wrap items-center gap-3 pt-2"}>
                 <button
                   type="button"
                   onClick={() => void handleGenerateAvatarFromSelfie()}
-                  className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-5 py-2 text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors"
+                  className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-4 py-2 text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-colors"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>Generate Realistic 3D Avatar</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleRescan}
-                  className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] flex items-center gap-1.5"
+                  className="liquid-capsule px-4 py-2 text-xs font-medium text-[#12261A] inline-flex items-center gap-1.5"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="h-3.5 w-3.5 shrink-0" />
                   <span>Retake / Rescan Selfie</span>
                 </button>
               </div>
