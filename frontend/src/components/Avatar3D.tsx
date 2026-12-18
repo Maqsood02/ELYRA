@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { EmotionClass, PredictedExpression } from "../types/elyra";
 import type {
   AvatarHairStyle,
   BeardDensity,
+  RealFaceLandmark,
   RgbColor,
   UserAppearanceProfile,
 } from "../services/faceScanner";
@@ -45,6 +47,402 @@ interface CustomizableMaterialEntry {
   generatedMap: THREE.CanvasTexture | null;
   originalNormalScale: THREE.Vector2;
   originalRoughness: number;
+}
+
+const FACE_OVAL_LOOP = [
+  10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378,
+  400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21,
+  54, 103, 67, 109,
+];
+
+const LEFT_UPPER_LID = [159, 158, 160, 161, 246];
+const LEFT_LOWER_LID = [145, 144, 153, 154, 163];
+const RIGHT_UPPER_LID = [386, 385, 387, 388, 466];
+const RIGHT_LOWER_LID = [374, 373, 380, 381, 390];
+const LEFT_INNER_BROW = [107, 66, 55];
+const LEFT_OUTER_BROW = [70, 63, 105, 52, 53, 46];
+const RIGHT_INNER_BROW = [336, 296, 285];
+const RIGHT_OUTER_BROW = [300, 293, 334, 282, 283, 276];
+const LEFT_MOUTH_CORNER = [61, 185, 40, 146, 78, 95, 43, 57, 202, 212];
+const RIGHT_MOUTH_CORNER = [291, 409, 270, 375, 308, 324, 273, 287, 422, 432];
+const UPPER_LIP_CENTER = [0, 11, 12, 13, 37, 39, 267, 269, 72, 73, 302, 303];
+const LOWER_JAW_GROUP = [
+  14, 15, 16, 17, 84, 85, 86, 87, 178, 88, 314, 315, 316, 317, 402, 318,
+  199, 200, 175, 152, 148, 377, 176, 400, 149, 378, 150, 379,
+];
+const LEFT_CHEEK_APPLE = [118, 119, 120, 205, 50, 101];
+const RIGHT_CHEEK_APPLE = [347, 348, 349, 425, 280, 330];
+
+let cachedFaceTriangles: Array<[number, number, number]> | null = null;
+
+function getCanonicalFaceTriangles(): Array<[number, number, number]> {
+  if (cachedFaceTriangles) return cachedFaceTriangles;
+  const edges = FaceLandmarker.FACE_LANDMARKS_TESSELATION;
+  const adj = new Map<number, Set<number>>();
+  for (const { start, end } of edges) {
+    if (!adj.has(start)) adj.set(start, new Set());
+    if (!adj.has(end)) adj.set(end, new Set());
+    adj.get(start)!.add(end);
+    adj.get(end)!.add(start);
+  }
+  const tris: Array<[number, number, number]> = [];
+  const seen = new Set<string>();
+  adj.forEach((na, a) => {
+    na.forEach((b) => {
+      if (b <= a) return;
+      const nb = adj.get(b)!;
+      na.forEach((c) => {
+        if (c <= b || !nb.has(c)) return;
+        const key = `${a},${b},${c}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          tris.push([a, b, c]);
+        }
+      });
+    });
+  });
+  cachedFaceTriangles = tris;
+  return tris;
+}
+
+interface RealFaceRigController {
+  root: THREE.Group;
+  headPivot: THREE.Group;
+  updateExpressions: (w: Record<string, number>) => void;
+  setGlassesVisible: (visible: boolean) => void;
+  dispose: () => void;
+}
+
+/**
+ * Builds an interactive 3D photo-mapped face mesh directly from the user's
+ * scanned 468 MediaPipe 3D landmarks and live camera/photo texture, stitched into
+ * a complete 3D cranium, hairline, ears, neck, and shoulders bust.
+ */
+function buildRealScannedHeadRig(
+  realFaceImageUrl: string,
+  lm: RealFaceLandmark[],
+  appearance: UserAppearanceProfile,
+  showGlasses: boolean
+): RealFaceRigController {
+  const root = new THREE.Group();
+  const faceTex = new THREE.TextureLoader().load(realFaceImageUrl);
+  faceTex.colorSpace = THREE.SRGBColorSpace;
+  faceTex.anisotropy = 4;
+
+  const cx = lm[1].x;
+  const cy = (lm[10].y + lm[152].y) * 0.5;
+  const cz = lm[168].z;
+  const spanY = Math.max(0.12, lm[152].y - lm[10].y);
+  const scaleM = 0.215 / spanY;
+
+  const restPos = new Float32Array(468 * 3);
+  const uvArr = new Float32Array(468 * 2);
+
+  for (let i = 0; i < 468; i++) {
+    const p = lm[i];
+    const vx = (p.x - cx) * scaleM;
+    const vy = -(p.y - cy) * scaleM;
+    const domeCurve = -0.014 * Math.pow(vx / 0.085, 2);
+    const vz = -(p.z - cz) * scaleM * 0.85 + domeCurve;
+
+    restPos[i * 3] = vx;
+    restPos[i * 3 + 1] = vy;
+    restPos[i * 3 + 2] = vz;
+
+    uvArr[i * 2] = Math.max(0, Math.min(1, p.x));
+    uvArr[i * 2 + 1] = Math.max(0, Math.min(1, 1 - p.y));
+  }
+
+  // Build oriented 854-triangle mesh from MediaPipe canonical topology
+  const rawTris = getCanonicalFaceTriangles();
+  const triIndices: number[] = [];
+  for (const [a, b, c] of rawTris) {
+    if (a >= 468 || b >= 468 || c >= 468) continue;
+    const ax = restPos[a * 3], ay = restPos[a * 3 + 1];
+    const bx = restPos[b * 3], by = restPos[b * 3 + 1];
+    const cx0 = restPos[c * 3], cy0 = restPos[c * 3 + 1];
+    const crossZ = (bx - ax) * (cy0 - ay) - (by - ay) * (cx0 - ax);
+    if (crossZ >= 0) {
+      triIndices.push(a, b, c);
+    } else {
+      triIndices.push(a, c, b);
+    }
+  }
+
+  const faceGeom = new THREE.BufferGeometry();
+  const livePos = new Float32Array(restPos);
+  faceGeom.setAttribute("position", new THREE.BufferAttribute(livePos, 3));
+  faceGeom.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+  faceGeom.setIndex(triIndices);
+  faceGeom.computeVertexNormals();
+
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: faceTex,
+    roughness: 0.82,
+    metalness: 0.0,
+  });
+
+  // Stitched boundary extension strip (Ring 0 = face oval, Ring 1 = forehead hair/temples/jaw skirt from padded photo)
+  const ringCount = FACE_OVAL_LOOP.length;
+  const skirtPos = new Float32Array(ringCount * 2 * 3);
+  const skirtUv = new Float32Array(ringCount * 2 * 2);
+  const skirtIndices: number[] = [];
+
+  for (let k = 0; k < ringCount; k++) {
+    const idx = FACE_OVAL_LOOP[k];
+    const rx = restPos[idx * 3];
+    const ry = restPos[idx * 3 + 1];
+    const rz = restPos[idx * 3 + 2];
+
+    // Inner edge (matches face oval vertex k)
+    skirtPos[k * 3] = rx;
+    skirtPos[k * 3 + 1] = ry;
+    skirtPos[k * 3 + 2] = rz;
+    skirtUv[k * 2] = uvArr[idx * 2];
+    skirtUv[k * 2 + 1] = uvArr[idx * 2 + 1];
+
+    // Outer edge sweeps backward behind cheeks/forehead/chin & pulls hairline/temples cleanly from padded photo
+    const isTop = ry > 0.02;
+    const expandX = isTop ? 1.07 : 1.02;
+    const expandY = isTop ? 1.13 : 1.03;
+    const ox = rx * expandX;
+    const oy = ry * expandY;
+    const oz = rz - 0.032;
+
+    const ok = ringCount + k;
+    skirtPos[ok * 3] = ox;
+    skirtPos[ok * 3 + 1] = oy;
+    skirtPos[ok * 3 + 2] = oz;
+
+    const uOut = lm[idx].x + (lm[idx].x - cx) * (isTop ? 0.14 : 0.04);
+    const vOut = 1 - (lm[idx].y + (lm[idx].y - cy) * (isTop ? 0.22 : 0.05));
+    skirtUv[ok * 2] = Math.max(0.01, Math.min(0.99, uOut));
+    skirtUv[ok * 2 + 1] = Math.max(0.01, Math.min(0.99, vOut));
+
+    const nextK = (k + 1) % ringCount;
+    const a = k;
+    const b = nextK;
+    const c = ringCount + k;
+    const d = ringCount + nextK;
+    skirtIndices.push(a, c, b, b, c, d);
+  }
+
+  const skirtGeom = new THREE.BufferGeometry();
+  const skirtLivePos = new Float32Array(skirtPos);
+  skirtGeom.setAttribute("position", new THREE.BufferAttribute(skirtLivePos, 3));
+  skirtGeom.setAttribute("uv", new THREE.BufferAttribute(skirtUv, 2));
+  skirtGeom.setIndex(skirtIndices);
+  skirtGeom.computeVertexNormals();
+
+  // Bust (Neck + Shirt Collar matched to user's shirt & skin)
+  const bustGroup = new THREE.Group();
+  root.add(bustGroup);
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: rgbCss(appearance.skinRgb, 0.92),
+    roughness: 0.72,
+    metalness: 0.0,
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: rgbCss(appearance.hairRgb),
+    roughness: 0.78,
+    metalness: 0.02,
+  });
+  const shirtRgb = appearance.shirtRgb ?? [34, 62, 46];
+  const shirtMat = new THREE.MeshStandardMaterial({
+    color: rgbCss(shirtRgb),
+    roughness: 0.85,
+    metalness: 0.0,
+  });
+
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.054, 0.13, 28), skinMat);
+  neckMesh.position.set(0, 1.46, -0.045);
+  bustGroup.add(neckMesh);
+
+  const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.19, 0.2, 36), shirtMat);
+  torsoMesh.scale.set(1.25, 1, 0.65);
+  torsoMesh.position.set(0, 1.31, -0.045);
+  bustGroup.add(torsoMesh);
+
+  const collarMesh = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 12, 32), shirtMat);
+  collarMesh.rotation.x = Math.PI / 2 - 0.15;
+  collarMesh.scale.set(1.16, 0.94, 1);
+  collarMesh.position.set(0, 1.41, -0.042);
+  bustGroup.add(collarMesh);
+
+  // Head Pivot & Mesh Stack
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.6, 0);
+  root.add(headPivot);
+
+  const realFaceMesh = new THREE.Mesh(faceGeom, faceMat);
+  const skirtMesh = new THREE.Mesh(skirtGeom, faceMat);
+  headPivot.add(realFaceMesh, skirtMesh);
+
+  // Seamless 3D Cranium + Hair Crown behind the face oval
+  const headW = Math.max(0.075, Math.abs(restPos[454 * 3] - restPos[234 * 3]) * 0.5);
+  const craniumLower = new THREE.Mesh(new THREE.SphereGeometry(0.095, 28, 22), skinMat);
+  craniumLower.scale.set(headW / 0.092, 1.08, 1.05);
+  craniumLower.position.set(0, -0.005, -0.065);
+  headPivot.add(craniumLower);
+
+  const hairCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.102, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    hairMat
+  );
+  hairCrown.scale.set((headW / 0.092) * 1.05, 1.16, 1.1);
+  hairCrown.position.set(0, 0.018, -0.064);
+  hairCrown.rotation.x = -0.35;
+  headPivot.add(hairCrown);
+
+  // Ears positioned neatly at cheek outer rims
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 12), skinMat);
+    ear.scale.set(0.45, 1.15, 0.65);
+    ear.position.set(side * (headW + 0.004), 0.005, -0.048);
+    ear.rotation.y = side * 0.3;
+    headPivot.add(ear);
+  }
+
+  // Interior Mouth Cavity + Teeth right behind the real mouth slit (lm[13]/lm[14])
+  const mouthCenterX = (restPos[13 * 3] + restPos[14 * 3]) * 0.5;
+  const mouthCenterY = (restPos[13 * 3 + 1] + restPos[14 * 3 + 1]) * 0.5;
+  const mouthCenterZ = (restPos[13 * 3 + 2] + restPos[14 * 3 + 2]) * 0.5;
+  const mouthCavityMat = new THREE.MeshBasicMaterial({ color: 0x2a0b10 });
+  const mouthCavity = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.036), mouthCavityMat);
+  mouthCavity.position.set(mouthCenterX, mouthCenterY - 0.004, mouthCenterZ - 0.01);
+  headPivot.add(mouthCavity);
+
+  const teethMat = new THREE.MeshBasicMaterial({ color: 0xf4f1ea });
+  const teethStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.009), teethMat);
+  teethStrip.position.set(mouthCenterX, mouthCenterY + 0.003, mouthCenterZ - 0.008);
+  headPivot.add(teethStrip);
+
+  const glassesGroup = buildMaleGlassesAttachment(appearance.eyeSpacingScale ?? 1.0);
+  glassesGroup.position.set(0, -0.005, -0.095);
+  glassesGroup.visible = showGlasses;
+  headPivot.add(glassesGroup);
+
+  const ovalIndexLookup = new Map<number, number>();
+  FACE_OVAL_LOOP.forEach((lmIdx, ovalIdx) => ovalIndexLookup.set(lmIdx, ovalIdx));
+
+  const updateExpressions = (w: Record<string, number>) => {
+    const arr = (faceGeom.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    arr.set(restPos);
+
+    const smileL = w.mouthSmileLeft || 0;
+    const smileR = w.mouthSmileRight || 0;
+    const frownL = w.mouthFrownLeft || 0;
+    const frownR = w.mouthFrownRight || 0;
+    const jawOpen = Math.max(w.jawOpen || 0, w.mouthOpen || 0);
+    const upperUp = ((w.mouthUpperUpLeft || 0) + (w.mouthUpperUpRight || 0)) * 0.5;
+    const sneer = ((w.noseSneerLeft || 0) + (w.noseSneerRight || 0)) * 0.5;
+    const blinkL = w.eyeBlinkLeft || 0;
+    const blinkR = w.eyeBlinkRight || 0;
+    const squintL = w.eyeSquintLeft || 0;
+    const squintR = w.eyeSquintRight || 0;
+    const wideL = w.eyeWideLeft || 0;
+    const wideR = w.eyeWideRight || 0;
+    const browInUp = w.browInnerUp || 0;
+    const browOutUpL = w.browOuterUpLeft || 0;
+    const browOutUpR = w.browOuterUpRight || 0;
+    const browDownL = w.browDownLeft || 0;
+    const browDownR = w.browDownRight || 0;
+    const cheekL = w.cheekSquintLeft || 0;
+    const cheekR = w.cheekSquintRight || 0;
+
+    // 1. Eyelid pinch & widen
+    for (let i = 0; i < LEFT_UPPER_LID.length; i++) {
+      const ui = LEFT_UPPER_LID[i];
+      const li = LEFT_LOWER_LID[i];
+      const span = Math.max(0.002, restPos[ui * 3 + 1] - restPos[li * 3 + 1]);
+      const closeRatio = Math.min(1.05, blinkL * 0.92 + squintL * 0.25);
+      arr[ui * 3 + 1] -= span * closeRatio * 0.72 - span * wideL * 0.22;
+      arr[li * 3 + 1] += span * closeRatio * 0.28 - span * wideL * 0.08;
+    }
+    for (let i = 0; i < RIGHT_UPPER_LID.length; i++) {
+      const ui = RIGHT_UPPER_LID[i];
+      const li = RIGHT_LOWER_LID[i];
+      const span = Math.max(0.002, restPos[ui * 3 + 1] - restPos[li * 3 + 1]);
+      const closeRatio = Math.min(1.05, blinkR * 0.92 + squintR * 0.25);
+      arr[ui * 3 + 1] -= span * closeRatio * 0.72 - span * wideR * 0.22;
+      arr[li * 3 + 1] += span * closeRatio * 0.28 - span * wideR * 0.08;
+    }
+
+    // 2. Eyebrows
+    for (const idx of LEFT_INNER_BROW) {
+      arr[idx * 3 + 1] += browInUp * 0.009 - browDownL * 0.008;
+      arr[idx * 3] += browDownL * 0.003;
+    }
+    for (const idx of LEFT_OUTER_BROW) {
+      arr[idx * 3 + 1] += browOutUpL * 0.008 - browDownL * 0.004;
+    }
+    for (const idx of RIGHT_INNER_BROW) {
+      arr[idx * 3 + 1] += browInUp * 0.009 - browDownR * 0.008;
+      arr[idx * 3] -= browDownR * 0.003;
+    }
+    for (const idx of RIGHT_OUTER_BROW) {
+      arr[idx * 3 + 1] += browOutUpR * 0.008 - browDownR * 0.004;
+    }
+
+    // 3. Mouth corners & cheeks
+    for (const idx of LEFT_MOUTH_CORNER) {
+      const dx = restPos[idx * 3] - mouthCenterX;
+      const cornerWeight = Math.min(1, Math.abs(dx) / 0.025);
+      arr[idx * 3] -= (smileL * 0.005) * cornerWeight;
+      arr[idx * 3 + 1] += (smileL * 0.009 - frownL * 0.008 - jawOpen * 0.006) * cornerWeight;
+      arr[idx * 3 + 2] -= smileL * 0.003 * cornerWeight;
+    }
+    for (const idx of RIGHT_MOUTH_CORNER) {
+      const dx = restPos[idx * 3] - mouthCenterX;
+      const cornerWeight = Math.min(1, Math.abs(dx) / 0.025);
+      arr[idx * 3] += (smileR * 0.005) * cornerWeight;
+      arr[idx * 3 + 1] += (smileR * 0.009 - frownR * 0.008 - jawOpen * 0.006) * cornerWeight;
+      arr[idx * 3 + 2] -= smileR * 0.003 * cornerWeight;
+    }
+    for (const idx of LEFT_CHEEK_APPLE) {
+      arr[idx * 3 + 1] += cheekL * 0.005;
+      arr[idx * 3 + 2] += cheekL * 0.003;
+    }
+    for (const idx of RIGHT_CHEEK_APPLE) {
+      arr[idx * 3 + 1] += cheekR * 0.005;
+      arr[idx * 3 + 2] += cheekR * 0.003;
+    }
+
+    // 4. Upper lip & jaw drop
+    for (const idx of UPPER_LIP_CENTER) {
+      arr[idx * 3 + 1] += upperUp * 0.005 + sneer * 0.006 + jawOpen * 0.003;
+    }
+    const chinDrop = jawOpen * 0.024;
+    for (const idx of LOWER_JAW_GROUP) {
+      const rel = Math.max(0.25, Math.min(1, (-restPos[idx * 3 + 1] + 0.02) / 0.11));
+      arr[idx * 3 + 1] -= chinDrop * rel;
+      arr[idx * 3 + 2] -= chinDrop * 0.25 * rel;
+    }
+
+    (faceGeom.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+    // Keep stitched outer oval skirt locked to moved jaw/face oval vertices
+    const sArr = (skirtGeom.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    ovalIndexLookup.forEach((ovalIdx, lmIdx) => {
+      sArr[ovalIdx * 3] = arr[lmIdx * 3];
+      sArr[ovalIdx * 3 + 1] = arr[lmIdx * 3 + 1];
+      sArr[ovalIdx * 3 + 2] = arr[lmIdx * 3 + 2];
+    });
+    (skirtGeom.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  };
+
+  return {
+    root,
+    headPivot,
+    updateExpressions,
+    setGlassesVisible: (v: boolean) => {
+      glassesGroup.visible = v;
+    },
+    dispose: () => {
+      faceTex.dispose();
+    },
+  };
 }
 
 const AVATAR_URLS: Record<AvatarGender, string> = {
@@ -751,6 +1149,18 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     hs: effectiveHairStyle,
   });
 
+  const hasRealFaceMesh = Boolean(
+    !customGlbUrl &&
+      effectiveAppearance.realFaceImageUrl &&
+      effectiveAppearance.realFaceLandmarks &&
+      effectiveAppearance.realFaceLandmarks.length >= 468
+  );
+
+  const realFaceSignature = hasRealFaceMesh
+    ? effectiveAppearance.realFaceImageUrl!.slice(0, 64) +
+      String(effectiveAppearance.realFaceImageUrl!.length)
+    : "glb";
+
   const applyAppearanceRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -846,6 +1256,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     let baseHeadPositions: Float32Array | null = null;
     let femaleGlassesMesh: THREE.Object3D | null = null;
     let maleGlassesGroup: THREE.Group | null = null;
+    let realRig: RealFaceRigController | null = null;
     let baseHeadRot = new THREE.Euler();
     let baseHeadScale = new THREE.Vector3(1, 1, 1);
     let baseNeckRot = new THREE.Euler();
@@ -853,6 +1264,10 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
 
     const applyAppearanceToLoadedModel = () => {
       if (disposed) return;
+      if (realRig) {
+        realRig.setGlassesVisible(stateRef.current.showGlasses);
+        return;
+      }
       const { appearance: profile, hasBeard: beardFlag, showGlasses: glassesFlag } = stateRef.current;
 
       for (const entry of customizableEntries) {
@@ -912,96 +1327,118 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
     };
 
-    const loader = new GLTFLoader();
-    loader.load(
-      resolvedUrl,
-      (gltf) => {
-        if (disposed) return;
-        const avatar = gltf.scene;
+    const { appearance: initProfile, showGlasses: initGlasses } = stateRef.current;
+    if (
+      !customGlbUrl &&
+      initProfile.realFaceImageUrl &&
+      initProfile.realFaceLandmarks &&
+      initProfile.realFaceLandmarks.length >= 468
+    ) {
+      realRig = buildRealScannedHeadRig(
+        initProfile.realFaceImageUrl,
+        initProfile.realFaceLandmarks,
+        initProfile,
+        initGlasses
+      );
+      scene.add(realRig.root);
+      controls.target.set(0, 1.58, 0);
+      camera.position.set(0, 1.6, 0.72);
+      arRing.position.set(0, 1.24, 0);
+      controls.update();
+      applyAppearanceRef.current = applyAppearanceToLoadedModel;
+      setModelLoading(false);
+    } else {
+      const loader = new GLTFLoader();
+      loader.load(
+        resolvedUrl,
+        (gltf) => {
+          if (disposed) return;
+          const avatar = gltf.scene;
 
-        avatar.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.frustumCulled = false;
-            if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
-              morphMeshes.push(mesh);
-            }
-            if ((obj.name === "AvatarHead" || obj.name === "Wolf3D_Head") && mesh.geometry.attributes.position) {
-              sculptHeadMesh = mesh;
-              baseHeadPositions = new Float32Array(
-                mesh.geometry.attributes.position.array as Float32Array
-              );
-            }
-            if (obj.name === "Wolf3D_Glasses") {
-              femaleGlassesMesh = obj;
-              obj.visible = stateRef.current.showGlasses;
-            }
-            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            for (const m of mats) {
-              const stdMat = m as THREE.MeshStandardMaterial;
-              if (!stdMat || seenMatUuids.has(stdMat.uuid)) continue;
-              const role = ROLE_BY_MAT_NAME[stdMat.name];
-              if (role && stdMat.map) {
-                seenMatUuids.add(stdMat.uuid);
-                customizableEntries.push({
-                  role,
-                  material: stdMat,
-                  originalMap: stdMat.map,
-                  generatedMap: null,
-                  originalNormalScale: stdMat.normalScale
-                    ? stdMat.normalScale.clone()
-                    : new THREE.Vector2(1, 1),
-                  originalRoughness: stdMat.roughness ?? 0.5,
-                });
+          avatar.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.isMesh) {
+              mesh.frustumCulled = false;
+              if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+                morphMeshes.push(mesh);
+              }
+              if ((obj.name === "AvatarHead" || obj.name === "Wolf3D_Head") && mesh.geometry.attributes.position) {
+                sculptHeadMesh = mesh;
+                baseHeadPositions = new Float32Array(
+                  mesh.geometry.attributes.position.array as Float32Array
+                );
+              }
+              if (obj.name === "Wolf3D_Glasses") {
+                femaleGlassesMesh = obj;
+                obj.visible = stateRef.current.showGlasses;
+              }
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const m of mats) {
+                const stdMat = m as THREE.MeshStandardMaterial;
+                if (!stdMat || seenMatUuids.has(stdMat.uuid)) continue;
+                const role = ROLE_BY_MAT_NAME[stdMat.name];
+                if (role && stdMat.map) {
+                  seenMatUuids.add(stdMat.uuid);
+                  customizableEntries.push({
+                    role,
+                    material: stdMat,
+                    originalMap: stdMat.map,
+                    generatedMap: null,
+                    originalNormalScale: stdMat.normalScale
+                      ? stdMat.normalScale.clone()
+                      : new THREE.Vector2(1, 1),
+                    originalRoughness: stdMat.roughness ?? 0.5,
+                  });
+                }
               }
             }
-          }
-          if (obj.name === "Head") {
-            headBone = obj;
-            baseHeadRot = obj.rotation.clone();
-            baseHeadScale = obj.scale.clone();
-          } else if (obj.name === "HeadTop_End") {
-            headTopBone = obj;
-          } else if (obj.name === "Neck") {
-            neckBone = obj;
-            baseNeckRot = obj.rotation.clone();
-          } else if (obj.name === "LeftArm" && gender === "female") {
-            obj.rotation.z += 1.12;
-          } else if (obj.name === "RightArm" && gender === "female") {
-            obj.rotation.z -= 1.12;
-          }
-        });
+            if (obj.name === "Head") {
+              headBone = obj;
+              baseHeadRot = obj.rotation.clone();
+              baseHeadScale = obj.scale.clone();
+            } else if (obj.name === "HeadTop_End") {
+              headTopBone = obj;
+            } else if (obj.name === "Neck") {
+              neckBone = obj;
+              baseNeckRot = obj.rotation.clone();
+            } else if (obj.name === "LeftArm" && gender === "female") {
+              obj.rotation.z += 1.12;
+            } else if (obj.name === "RightArm" && gender === "female") {
+              obj.rotation.z -= 1.12;
+            }
+          });
 
-        applyAppearanceRef.current = applyAppearanceToLoadedModel;
-        applyAppearanceToLoadedModel();
+          applyAppearanceRef.current = applyAppearanceToLoadedModel;
+          applyAppearanceToLoadedModel();
 
-        scene.add(avatar);
-        avatar.updateMatrixWorld(true);
+          scene.add(avatar);
+          avatar.updateMatrixWorld(true);
 
-        if (headBone) {
-          const headPos = new THREE.Vector3();
-          (headBone as THREE.Object3D).getWorldPosition(headPos);
-          let focusY = headPos.y + 0.02;
-          if (headTopBone) {
-            const topPos = new THREE.Vector3();
-            (headTopBone as THREE.Object3D).getWorldPosition(topPos);
-            focusY = (headPos.y + topPos.y) * 0.5 - 0.02;
+          if (headBone) {
+            const headPos = new THREE.Vector3();
+            (headBone as THREE.Object3D).getWorldPosition(headPos);
+            let focusY = headPos.y + 0.02;
+            if (headTopBone) {
+              const topPos = new THREE.Vector3();
+              (headTopBone as THREE.Object3D).getWorldPosition(topPos);
+              focusY = (headPos.y + topPos.y) * 0.5 - 0.02;
+            }
+            controls.target.set(headPos.x, focusY, headPos.z + 0.02);
+            camera.position.set(headPos.x, focusY + 0.015, headPos.z + 0.72);
+            arRing.position.set(headPos.x, focusY - 0.36, headPos.z);
+            controls.update();
           }
-          controls.target.set(headPos.x, focusY, headPos.z + 0.02);
-          camera.position.set(headPos.x, focusY + 0.015, headPos.z + 0.72);
-          arRing.position.set(headPos.x, focusY - 0.36, headPos.z);
-          controls.update();
-        }
-        setModelLoading(false);
-      },
-      undefined,
-      () => {
-        if (!disposed) {
-          setWebglUnavailable(true);
           setModelLoading(false);
+        },
+        undefined,
+        () => {
+          if (!disposed) {
+            setWebglUnavailable(true);
+            setModelLoading(false);
+          }
         }
-      }
-    );
+      );
+    }
 
     const curWeights: Record<string, number> = {};
     ALL_ARKIT_KEYS.forEach((k) => {
@@ -1124,6 +1561,15 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       const idlePitch = hasLiveFace ? 0 : Math.sin(elapsed * 1.1) * 0.014;
       const idleYaw = hasLiveFace ? 0 : Math.sin(elapsed * 0.65) * 0.025;
 
+      if (realRig) {
+        realRig.updateExpressions(curWeights);
+        realRig.headPivot.rotation.set(
+          curHeadTiltX + idlePitch,
+          curHeadTiltY + idleYaw,
+          curHeadTiltZ
+        );
+      }
+
       if (headBone) {
         headBone.rotation.set(
           baseHeadRot.x + curHeadTiltX + idlePitch,
@@ -1143,15 +1589,24 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       arRingMat.color.lerp(new THREE.Color(target.auraColor), 0.08);
 
       const preset = stateRef.current.lightingPreset;
-      if (preset === "studio") {
+      if (realRig) {
+        // Balanced lighting preserves the scanned photo's natural skin tone without glare or harsh shadow
+        hemiLight.intensity = 1.05;
+        keyLight.intensity = 0.72;
+        rimLight.intensity = 0.5;
+        fillLight.intensity = 0.65;
+      } else if (preset === "studio") {
+        hemiLight.intensity = 1.05;
         keyLight.intensity = 1.95;
         rimLight.intensity = 0.9;
         fillLight.intensity = 1.05;
       } else if (preset === "rim") {
+        hemiLight.intensity = 1.05;
         keyLight.intensity = 1.15;
         rimLight.intensity = 2.15;
         fillLight.intensity = 0.48;
       } else {
+        hemiLight.intensity = 1.05;
         keyLight.intensity = 1.65;
         rimLight.intensity = 1.25;
         fillLight.intensity = 0.9;
@@ -1177,6 +1632,8 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     return () => {
       disposed = true;
       applyAppearanceRef.current = null;
+      realRig?.dispose();
+      realRig = null;
       for (const entry of customizableEntries) {
         if (entry.generatedMap) {
           entry.generatedMap.dispose();
@@ -1204,7 +1661,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
       renderer.dispose();
     };
-  }, [resolvedUrl, gender]);
+  }, [resolvedUrl, gender, realFaceSignature]);
 
   // Safety-net stylized Bitmoji Canvas renderer ONLY if browser genuinely lacks WebGL
   useEffect(() => {

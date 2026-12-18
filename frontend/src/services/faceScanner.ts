@@ -12,6 +12,12 @@ export type AvatarHairStyle =
   | "layered-long"
   | "bob";
 
+export interface RealFaceLandmark {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface UserAppearanceProfile {
   skinRgb: RgbColor;
   skinHex: string;
@@ -21,6 +27,7 @@ export interface UserAppearanceProfile {
   eyeHex: string;
   lipRgb: RgbColor;
   lipHex: string;
+  shirtRgb?: RgbColor;
   faceWidthScale: number;
   faceHeightScale?: number;
   cheekboneWidthScale?: number;
@@ -39,6 +46,8 @@ export interface UserAppearanceProfile {
   hasMustache?: boolean;
   beardDensity?: BeardDensity;
   hasBeard: boolean;
+  realFaceImageUrl?: string;
+  realFaceLandmarks?: RealFaceLandmark[];
 }
 
 export interface FaceProfileScanResult {
@@ -158,10 +167,54 @@ function getSourceInfo(source: VisualFrameSource): { width: number; height: numb
   };
 }
 
+let realFaceCropCanvas: HTMLCanvasElement | null = null;
+
+function buildRealFaceCapture(
+  source: VisualFrameSource,
+  srcW: number,
+  srcH: number,
+  box: { x: number; y: number; width: number; height: number },
+  lm: Array<{ x: number; y: number; z?: number }> | null
+): { realFaceImageUrl?: string; realFaceLandmarks?: RealFaceLandmark[] } {
+  if (!lm || lm.length < 468) return {};
+  try {
+    if (!realFaceCropCanvas) {
+      realFaceCropCanvas = document.createElement("canvas");
+    }
+    const size = 512;
+    realFaceCropCanvas.width = size;
+    realFaceCropCanvas.height = size;
+    const rctx = realFaceCropCanvas.getContext("2d");
+    if (!rctx) return {};
+
+    // Square centered crop in source pixels with generous margin for hairline, ears, and jawline
+    const cx = (box.x + box.width * 0.5) * srcW;
+    const cy = (box.y + box.height * 0.48) * srcH;
+    const halfSpan = Math.max(box.width * srcW * 0.72, box.height * srcH * 0.68);
+    const sx = Math.max(0, cx - halfSpan);
+    const sy = Math.max(0, cy - halfSpan);
+    const sSize = Math.min(halfSpan * 2, srcW - sx, srcH - sy);
+    if (sSize < 32) return {};
+
+    rctx.clearRect(0, 0, size, size);
+    rctx.drawImage(source, sx, sy, sSize, sSize, 0, 0, size, size);
+    const realFaceImageUrl = realFaceCropCanvas.toDataURL("image/jpeg", 0.92);
+
+    const realFaceLandmarks: RealFaceLandmark[] = lm.slice(0, 468).map((p) => ({
+      x: (p.x * srcW - sx) / sSize,
+      y: (p.y * srcH - sy) / sSize,
+      z: ((p.z ?? 0) * srcW) / sSize,
+    }));
+
+    return { realFaceImageUrl, realFaceLandmarks };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Extracts skin tone, hair color, eye iris color, facial hair presence,
- * and normalized facial width/jaw proportions directly from a video/image frame
- * using MediaPipe's 468 facial landmarks.
+ * normalized facial width/jaw proportions, and paired real-face 3D mesh texture.
  */
 export function extractUserAppearance(
   source: VisualFrameSource,
@@ -467,6 +520,13 @@ export function extractUserAppearance(
     }
   }
 
+  // 7. Sample shirt/collar tone cleanly below the chin for bust matching
+  const shirtSampleY = Math.min(0.97, chinBottom.y + faceNormH * 0.45);
+  const shirtPixels = samplePatchPixels(data, targetW, targetH, chinBottom.x, shirtSampleY, 4);
+  const shirtRgb = trimmedMedianRgb(shirtPixels, 0.2, 0.7) ?? [34, 62, 46];
+
+  const realCapture = buildRealFaceCapture(source, srcW, srcH, box, lm);
+
   return {
     skinRgb,
     skinHex: rgbToHex(skinRgb),
@@ -476,6 +536,7 @@ export function extractUserAppearance(
     eyeHex: rgbToHex(eyeRgb),
     lipRgb: harmonizedLip,
     lipHex: rgbToHex(harmonizedLip),
+    shirtRgb,
     faceWidthScale,
     faceHeightScale,
     cheekboneWidthScale,
@@ -494,6 +555,7 @@ export function extractUserAppearance(
     hasMustache,
     beardDensity,
     hasBeard,
+    ...realCapture,
   };
 }
 
@@ -535,6 +597,11 @@ export function averageAppearanceProfiles(
   };
   const beardVotes = profiles.filter((p) => p.hasBeard).length;
   const mustacheVotes = profiles.filter((p) => p.hasMustache).length;
+  // Pick the most centered frontal real-face texture capture from the scanned samples
+  const realCaptures = profiles.filter((p) => p.realFaceImageUrl && p.realFaceLandmarks?.length);
+  const chosenReal =
+    realCaptures.length > 0 ? realCaptures[Math.floor(realCaptures.length / 2)] : undefined;
+  const shirtSample = profiles.find((p) => p.shirtRgb)?.shirtRgb;
 
   return {
     skinRgb,
@@ -545,6 +612,7 @@ export function averageAppearanceProfiles(
     eyeHex: rgbToHex(eyeRgb),
     lipRgb,
     lipHex: rgbToHex(lipRgb),
+    shirtRgb: shirtSample,
     faceWidthScale: avgNum((p) => p.faceWidthScale),
     faceHeightScale: avgNum((p) => p.faceHeightScale ?? 1.0),
     cheekboneWidthScale: avgNum((p) => p.cheekboneWidthScale ?? 1.0),
@@ -563,6 +631,8 @@ export function averageAppearanceProfiles(
     hasMustache: mustacheVotes >= Math.ceil(n / 2),
     beardDensity: majorityValue((p) => p.beardDensity ?? (p.hasBeard ? "trimmed" : "none")),
     hasBeard: beardVotes >= Math.ceil(n / 2),
+    realFaceImageUrl: chosenReal?.realFaceImageUrl,
+    realFaceLandmarks: chosenReal?.realFaceLandmarks,
   };
 }
 

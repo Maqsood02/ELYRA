@@ -320,9 +320,20 @@ export const LiveAnalysisPage: React.FC = () => {
               samples.push(hit);
             }
 
-            // Extract real facial colors & structure from 468-pt or 68-pt landmarks
-            const isFrontPose = !mpFace || Math.abs(mpFace.yaw) <= 0.16;
-            if ((isFrontPose && appearanceSamples.length < 2) || appearanceSamples.length === 0) {
+            // Extract real facial colors, structure & open-eyed frontal portrait for 3D Real-Face Avatar
+            const reaction = getLiveReaction();
+            const eyesOpen =
+              !reaction?.blendshapes ||
+              ((reaction.blendshapes.eyeBlinkLeft ?? 0) < 0.4 &&
+                (reaction.blendshapes.eyeBlinkRight ?? 0) < 0.4);
+            const isFrontPose = (!mpFace || Math.abs(mpFace.yaw) <= 0.14) && eyesOpen;
+            const hasRealMeshYet = appearanceSamples.some(
+              (a) => Boolean(a.realFaceImageUrl && a.realFaceLandmarks?.length)
+            );
+            if (
+              (isFrontPose && (!hasRealMeshYet || appearanceSamples.length < 3)) ||
+              appearanceSamples.length === 0
+            ) {
               const extracted = extractUserAppearance(
                 video,
                 mpFace?.landmarks,
@@ -331,7 +342,7 @@ export const LiveAnalysisPage: React.FC = () => {
               );
               if (extracted) {
                 appearanceSamples.push(extracted);
-                if (!previewedAppearance) {
+                if (!previewedAppearance || (!hasRealMeshYet && extracted.realFaceImageUrl)) {
                   previewedAppearance = true;
                   setLiveAppearance(extracted);
                 }
@@ -1128,35 +1139,11 @@ export const LiveAnalysisPage: React.FC = () => {
                     hairStyleOverride={hairStyleOverride}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
-                      <button
-                        key={hs}
-                        type="button"
-                        onClick={() => setHairStyleOverride(hs)}
-                        className={`liquid-capsule px-2.5 py-0.5 capitalize ${
-                          (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
-                            ? "border-[#4D7326] text-[#12261A] font-medium"
-                            : "text-[#506658]"
-                        }`}
-                      >
-                        {hs.replace("-", " ")}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
-                      className={`liquid-capsule px-2.5 py-0.5 ${
-                        (beardOverride ?? resolvedAppearance?.hasBeard)
-                          ? "border-[#4D7326] text-[#12261A]"
-                          : "text-[#506658]"
-                      }`}
-                    >
-                      Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
-                    </button>
+                {resolvedAppearance?.realFaceImageUrl && (resolvedAppearance.realFaceLandmarks?.length ?? 0) >= 468 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="liquid-capsule border-[#4D7326]/40 text-[#12261A] px-2.5 py-0.5 font-medium">
+                      Exact Scanned 3D Face Mesh (468 pts)
+                    </span>
                     <button
                       type="button"
                       onClick={() => setShowGlasses((g) => !g)}
@@ -1167,7 +1154,48 @@ export const LiveAnalysisPage: React.FC = () => {
                       Glasses: {showGlasses ? "On" : "Off"}
                     </button>
                   </div>
-                </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
+                        <button
+                          key={hs}
+                          type="button"
+                          onClick={() => setHairStyleOverride(hs)}
+                          className={`liquid-capsule px-2.5 py-0.5 capitalize ${
+                            (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
+                              ? "border-[#4D7326] text-[#12261A] font-medium"
+                              : "text-[#506658]"
+                          }`}
+                        >
+                          {hs.replace("-", " ")}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
+                        className={`liquid-capsule px-2.5 py-0.5 ${
+                          (beardOverride ?? resolvedAppearance?.hasBeard)
+                            ? "border-[#4D7326] text-[#12261A]"
+                            : "text-[#506658]"
+                        }`}
+                      >
+                        Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowGlasses((g) => !g)}
+                        className={`liquid-capsule px-2.5 py-0.5 ${
+                          showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                        }`}
+                      >
+                        Glasses: {showGlasses ? "On" : "Off"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </GlassCard>
