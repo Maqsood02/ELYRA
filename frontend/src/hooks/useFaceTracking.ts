@@ -99,7 +99,7 @@ export function useFaceTracking({
   const faceApiReadyRef = useRef(false);
   const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const prevCentroidsRef = useRef<Array<{ id: number; cx: number; cy: number }>>([]);
+  const prevCentroidsRef = useRef<Array<{ id: number; cx: number; cy: number; lastSeenMs: number }>>([]);
   const nextIdRef = useRef(1);
   const selectedIdRef = useRef<number | null>(null);
   const latestFacesRef = useRef<TrackedFace[]>([]);
@@ -233,7 +233,8 @@ export function useFaceTracking({
         yaw: number;
       }>
     ): TrackedFace[] => {
-      const prev = prevCentroidsRef.current;
+      const nowMs = performance.now();
+      const prev = prevCentroidsRef.current.filter((p) => nowMs - p.lastSeenMs < 2000);
       const usedPrev = new Set<number>();
       const tracked: TrackedFace[] = [];
 
@@ -241,7 +242,7 @@ export function useFaceTracking({
         const cx = raw.box.x + raw.box.width / 2;
         const cy = raw.box.y + raw.box.height / 2;
         let matchedId: number | null = null;
-        let bestDist = 0.14 * 0.14;
+        let bestDist = 0.22 * 0.22;
 
         for (const p of prev) {
           if (usedPrev.has(p.id)) continue;
@@ -265,11 +266,20 @@ export function useFaceTracking({
         });
       }
 
-      prevCentroidsRef.current = tracked.map((f) => ({
-        id: f.trackId,
-        cx: f.box.x + f.box.width / 2,
-        cy: f.box.y + f.box.height / 2,
-      }));
+      if (tracked.length > 0) {
+        const updated = tracked.map((f) => ({
+          id: f.trackId,
+          cx: f.box.x + f.box.width / 2,
+          cy: f.box.y + f.box.height / 2,
+          lastSeenMs: nowMs,
+        }));
+        for (const p of prev) {
+          if (!updated.some((u) => u.id === p.id)) updated.push(p);
+        }
+        prevCentroidsRef.current = updated;
+      } else {
+        prevCentroidsRef.current = prev;
+      }
       return tracked;
     };
 

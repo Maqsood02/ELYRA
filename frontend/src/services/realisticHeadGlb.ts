@@ -180,7 +180,7 @@ function loadHtmlImage(src: string): Promise<HTMLImageElement> {
  *   sampled from the user's side-profile captures.
  */
 async function createMultiViewHeadTexture(views: CapturedFaceViews): Promise<THREE.Texture> {
-  const size = 1024;
+  const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;

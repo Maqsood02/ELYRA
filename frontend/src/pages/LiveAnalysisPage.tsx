@@ -347,11 +347,15 @@ export const LiveAnalysisPage: React.FC = () => {
     setScanPhase("scanning");
   };
 
-  // Phase 1: Multi-Angle Front + Left + Right Scan -> Generates Realistic ARKit-Rigged 3D Head GLB
+  // Phase 1: Fast Multi-Angle Front + Left + Right Scan -> Generates Realistic ARKit-Rigged 3D Head GLB
   useEffect(() => {
     if (!cameraActive || scanPhase !== "scanning") return;
 
     let cancelled = false;
+    const scanStartedAt = performance.now();
+    let frontCapturedAt: number | null = null;
+    let fallbackScannerLoaded = false;
+
     const samples: Array<{
       gender: AvatarGender;
       probability: number;
@@ -361,30 +365,48 @@ export const LiveAnalysisPage: React.FC = () => {
     const seen = { front: false, left: false, right: false };
 
     const runScanLoop = async () => {
-      try {
-        await ensureFaceScannerLoaded();
-      } catch {
-        // Proceed with MediaPipe appearance scan
-      }
-
       while (!cancelled) {
         const video = videoRef.current;
         if (video && video.readyState >= 2 && video.videoWidth > 0) {
           const mpFace = getActiveFaceSnapshot();
-          const needClassification = samples.length < 3 || appearanceSamples.length < 2;
-          const hit = needClassification
-            ? await classifyGenderOnFaceBox(video, mpFace?.box)
-            : samples[samples.length - 1] || null;
+
+          // Fast path: when MediaPipe FaceLandmarker is active, skip heavy face-api WebGL shader loading
+          let hit: {
+            gender: AvatarGender;
+            probability: number;
+            box: { x: number; y: number; width: number; height: number };
+          } | null = null;
+
+          if (mpFace && mpFace.landmarks.length >= 468) {
+            hit = {
+              gender: "male",
+              probability: 0.9,
+              box: mpFace.box,
+            };
+          } else if (performance.now() - scanStartedAt > 1600) {
+            if (!fallbackScannerLoaded) {
+              fallbackScannerLoaded = true;
+              try {
+                await ensureFaceScannerLoaded();
+              } catch {
+                // Ignore fallback load failure
+              }
+            }
+            const needClassification = samples.length < 2 || appearanceSamples.length < 2;
+            hit = needClassification
+              ? await classifyGenderOnFaceBox(video, mpFace?.box)
+              : samples[samples.length - 1] || null;
+          }
           if (cancelled) break;
 
           if (hit) {
-            if (needClassification) samples.push(hit);
+            if (samples.length < 3) samples.push(hit);
 
             const reaction = getLiveReaction();
             const eyesOpen =
               !reaction?.blendshapes ||
-              ((reaction.blendshapes.eyeBlinkLeft ?? 0) < 0.4 &&
-                (reaction.blendshapes.eyeBlinkRight ?? 0) < 0.4);
+              ((reaction.blendshapes.eyeBlinkLeft ?? 0) < 0.45 &&
+                (reaction.blendshapes.eyeBlinkRight ?? 0) < 0.45);
             const yawVal = mpFace?.yaw ?? 0;
             const isFrontPose = Math.abs(yawVal) <= 0.14 && eyesOpen;
 
@@ -408,20 +430,36 @@ export const LiveAnalysisPage: React.FC = () => {
             }
 
             if (mpFace && mpFace.landmarks.length >= 468) {
-              if (Math.abs(yawVal) <= 0.14) {
+              if (Math.abs(yawVal) <= 0.12) {
                 seen.front = true;
-              } else if (yawVal < -0.14) {
+                if (frontCapturedAt === null) frontCapturedAt = performance.now();
+              } else if (yawVal < -0.075) {
                 seen.left = true;
                 if (!leftPhotoRef.current) leftPhotoRef.current = captureSideSnapshot(video);
-              } else if (yawVal > 0.14) {
+              } else if (yawVal > 0.075) {
                 seen.right = true;
                 if (!rightPhotoRef.current) rightPhotoRef.current = captureSideSnapshot(video);
               }
             } else {
               seen.front = true;
+              if (frontCapturedAt === null) frontCapturedAt = performance.now();
               if (samples.length >= 2) {
                 seen.left = true;
                 seen.right = true;
+              }
+            }
+
+            // Guarantee fast completion within ~3.5s after front capture even without full side turns
+            const timedAutoComplete =
+              frontCapturedAt !== null && performance.now() - frontCapturedAt >= 3500;
+            if (timedAutoComplete) {
+              if (!seen.left) {
+                seen.left = true;
+                if (!leftPhotoRef.current) leftPhotoRef.current = captureSideSnapshot(video);
+              }
+              if (!seen.right) {
+                seen.right = true;
+                if (!rightPhotoRef.current) rightPhotoRef.current = captureSideSnapshot(video);
               }
             }
 
@@ -449,14 +487,16 @@ export const LiveAnalysisPage: React.FC = () => {
             if (!seen.front) {
               setScanStatusText("Look straight at the camera for front capture...");
             } else if (!seen.left) {
-              setScanStatusText("Front captured — turn your head slightly LEFT");
+              setScanStatusText("Front captured — turn slightly LEFT (auto-finishes in 3s)");
             } else if (!seen.right) {
-              setScanStatusText("Left captured — turn your head slightly RIGHT");
+              setScanStatusText("Left captured — turn slightly RIGHT (auto-finishes in 3s)");
             }
 
             const hasFrontMeshData = Boolean(frontPhotoRef.current && frontLandmarksRef.current?.length);
             if (
-              ((seen.front && seen.left && seen.right) || (forceFinishScanRef.current && samples.length >= 1)) &&
+              ((seen.front && seen.left && seen.right) ||
+                timedAutoComplete ||
+                (forceFinishScanRef.current && samples.length >= 1)) &&
               hasFrontMeshData
             ) {
               setScanPhase("building");
@@ -514,7 +554,7 @@ export const LiveAnalysisPage: React.FC = () => {
             setScanStatusText("Searching for face inside camera frame...");
           }
         }
-        await new Promise((r) => setTimeout(r, samples.length >= 3 ? 180 : 320));
+        await new Promise((r) => setTimeout(r, 75));
       }
     };
 
