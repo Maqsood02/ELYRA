@@ -40,10 +40,10 @@ interface ArkitExpressionTarget {
 const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarget> = {
   neutral: {
     blendshapes: {
-      mouthSmileLeft: 0.14,
-      mouthSmileRight: 0.14,
-      eyeSquintLeft: 0.04,
-      eyeSquintRight: 0.04,
+      mouthSmileLeft: 0.16,
+      mouthSmileRight: 0.16,
+      eyeSquintLeft: 0.02,
+      eyeSquintRight: 0.02,
     },
     headTiltX: 0.01,
     headTiltY: 0,
@@ -54,15 +54,15 @@ const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarge
     blendshapes: {
       mouthSmileLeft: 0.96,
       mouthSmileRight: 0.96,
-      cheekSquintLeft: 0.72,
-      cheekSquintRight: 0.72,
-      eyeSquintLeft: 0.48,
-      eyeSquintRight: 0.48,
+      cheekSquintLeft: 0.68,
+      cheekSquintRight: 0.68,
+      eyeSquintLeft: 0.42,
+      eyeSquintRight: 0.42,
       browInnerUp: 0.18,
       browOuterUpLeft: 0.24,
       browOuterUpRight: 0.24,
-      jawOpen: 0.26,
-      mouthOpen: 0.24,
+      jawOpen: 0.36,
+      mouthOpen: 0.34,
     },
     headTiltX: -0.04,
     headTiltY: 0.03,
@@ -71,52 +71,52 @@ const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarge
   },
   sad: {
     blendshapes: {
-      mouthFrownLeft: 0.9,
-      mouthFrownRight: 0.9,
-      browInnerUp: 0.88,
-      browDownLeft: 0.14,
-      browDownRight: 0.14,
-      eyeSquintLeft: 0.26,
-      eyeSquintRight: 0.26,
+      mouthFrownLeft: 0.92,
+      mouthFrownRight: 0.92,
+      browInnerUp: 0.92,
+      browDownLeft: 0.12,
+      browDownRight: 0.12,
+      eyeSquintLeft: 0.22,
+      eyeSquintRight: 0.22,
       eyeLookDownLeft: 0.35,
       eyeLookDownRight: 0.35,
     },
-    headTiltX: 0.09,
+    headTiltX: 0.08,
     headTiltY: -0.03,
     headTiltZ: -0.04,
     auraColor: 0x648c82,
   },
   angry: {
     blendshapes: {
-      browDownLeft: 0.95,
-      browDownRight: 0.95,
-      eyeSquintLeft: 0.54,
-      eyeSquintRight: 0.54,
+      browDownLeft: 0.96,
+      browDownRight: 0.96,
+      eyeSquintLeft: 0.44,
+      eyeSquintRight: 0.44,
       noseSneerLeft: 0.55,
       noseSneerRight: 0.55,
-      mouthPressLeft: 0.72,
-      mouthPressRight: 0.72,
+      mouthPressLeft: 0.55,
+      mouthPressRight: 0.55,
       mouthFrownLeft: 0.72,
       mouthFrownRight: 0.72,
-      jawOpen: 0.12,
-      mouthUpperUpLeft: 0.28,
-      mouthUpperUpRight: 0.28,
+      jawOpen: 0.22,
+      mouthUpperUpLeft: 0.32,
+      mouthUpperUpRight: 0.32,
     },
-    headTiltX: 0.07,
+    headTiltX: 0.06,
     headTiltY: 0,
     headTiltZ: -0.02,
     auraColor: 0xd97762,
   },
   surprise: {
     blendshapes: {
-      browInnerUp: 0.95,
-      browOuterUpLeft: 0.92,
-      browOuterUpRight: 0.92,
+      browInnerUp: 0.96,
+      browOuterUpLeft: 0.94,
+      browOuterUpRight: 0.94,
       eyeWideLeft: 0.96,
       eyeWideRight: 0.96,
-      jawOpen: 0.78,
-      mouthOpen: 0.72,
-      mouthFunnel: 0.65,
+      jawOpen: 0.84,
+      mouthOpen: 0.78,
+      mouthFunnel: 0.74,
     },
     headTiltX: -0.07,
     headTiltY: 0,
@@ -125,17 +125,17 @@ const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarge
   },
   fear: {
     blendshapes: {
-      browInnerUp: 0.94,
+      browInnerUp: 0.95,
       browOuterUpLeft: 0.45,
       browOuterUpRight: 0.45,
-      eyeWideLeft: 0.92,
-      eyeWideRight: 0.92,
-      mouthStretchLeft: 0.72,
-      mouthStretchRight: 0.72,
+      eyeWideLeft: 0.94,
+      eyeWideRight: 0.94,
+      mouthStretchLeft: 0.74,
+      mouthStretchRight: 0.74,
       mouthFrownLeft: 0.36,
       mouthFrownRight: 0.36,
-      jawOpen: 0.48,
-      mouthOpen: 0.42,
+      jawOpen: 0.54,
+      mouthOpen: 0.48,
       noseSneerLeft: 0.16,
       noseSneerRight: 0.16,
     },
@@ -148,15 +148,15 @@ const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarge
     blendshapes: {
       noseSneerLeft: 0.95,
       noseSneerRight: 0.95,
-      mouthUpperUpLeft: 0.74,
-      mouthUpperUpRight: 0.45,
-      browDownLeft: 0.72,
-      browDownRight: 0.72,
-      eyeSquintLeft: 0.58,
-      eyeSquintRight: 0.58,
-      mouthFrownLeft: 0.62,
-      mouthFrownRight: 0.62,
-      jawOpen: 0.14,
+      mouthUpperUpLeft: 0.76,
+      mouthUpperUpRight: 0.42,
+      browDownLeft: 0.74,
+      browDownRight: 0.74,
+      eyeSquintLeft: 0.48,
+      eyeSquintRight: 0.48,
+      mouthFrownLeft: 0.65,
+      mouthFrownRight: 0.65,
+      jawOpen: 0.2,
     },
     headTiltX: -0.02,
     headTiltY: 0.05,
@@ -165,11 +165,11 @@ const ARKIT_EXPRESSION_TARGETS: Record<PredictedExpression, ArkitExpressionTarge
   },
   uncertain: {
     blendshapes: {
-      browInnerUp: 0.24,
-      eyeSquintLeft: 0.14,
-      eyeSquintRight: 0.14,
-      mouthPressLeft: 0.16,
-      mouthPressRight: 0.16,
+      browInnerUp: 0.22,
+      eyeSquintLeft: 0.12,
+      eyeSquintRight: 0.12,
+      mouthPressLeft: 0.14,
+      mouthPressRight: 0.14,
     },
     headTiltX: 0.02,
     headTiltY: 0.04,
@@ -196,15 +196,15 @@ const ALL_ARKIT_KEYS = Array.from(
 );
 
 const DEFAULT_MALE_APPEARANCE: UserAppearanceProfile = {
-  skinRgb: [188, 134, 102],
-  skinHex: "#bc8666",
-  hairRgb: [36, 26, 20],
-  hairHex: "#241a14",
-  eyeRgb: [58, 38, 24],
-  eyeHex: "#3a2618",
-  lipRgb: [162, 96, 84],
-  lipHex: "#a26054",
-  shirtRgb: [52, 98, 146],
+  skinRgb: [204, 148, 114],
+  skinHex: "#cc9472",
+  hairRgb: [46, 32, 24],
+  hairHex: "#2e2018",
+  eyeRgb: [72, 46, 30],
+  eyeHex: "#482e1e",
+  lipRgb: [176, 108, 94],
+  lipHex: "#b06c5e",
+  shirtRgb: [52, 98, 148],
   faceWidthScale: 1.0,
   faceHeightScale: 1.0,
   cheekboneWidthScale: 1.0,
@@ -227,10 +227,10 @@ const DEFAULT_MALE_APPEARANCE: UserAppearanceProfile = {
 
 const DEFAULT_FEMALE_APPEARANCE: UserAppearanceProfile = {
   ...DEFAULT_MALE_APPEARANCE,
-  skinRgb: [204, 152, 122],
-  skinHex: "#cc987a",
-  lipRgb: [178, 92, 92],
-  lipHex: "#b25c5c",
+  skinRgb: [218, 166, 134],
+  skinHex: "#daa686",
+  lipRgb: [188, 98, 96],
+  lipHex: "#bc6260",
   shirtRgb: [72, 118, 96],
   jawWidthScale: 0.92,
   chinWidthScale: 0.88,
@@ -249,86 +249,150 @@ function rgbCss(rgb: RgbColor, mul = 1, alpha = 1): string {
 }
 
 /**
- * Resolves a vibrant studio shirt/hoodie color from the user's scanned shirt,
- * preventing murky blacks or clipped whites from flattening the silhouette.
+ * Lifts backlit indoor webcam skin reads gently so Three.js PBR shading retains
+ * warm Pixar luminosity instead of turning dim/grey while keeping true skin tone.
  */
+function resolveWarmPixarSkinRgb(skinRgb: RgbColor): RgbColor {
+  const luma = 0.299 * skinRgb[0] + 0.587 * skinRgb[1] + 0.114 * skinRgb[2];
+  const lift = luma < 150 ? Math.min(1.42, 158 / Math.max(55, luma)) : 1.04;
+  return [
+    clampChannel(skinRgb[0] * lift + 8),
+    clampChannel(skinRgb[1] * lift + 4),
+    clampChannel(skinRgb[2] * lift),
+  ];
+}
+
 function resolveStylizedShirtColor(shirtRgb?: RgbColor, gender: AvatarGender = "male"): THREE.Color {
-  const fallback: RgbColor = gender === "female" ? [64, 114, 92] : [50, 96, 146];
+  const fallback: RgbColor = gender === "female" ? [64, 114, 92] : [50, 102, 158];
   if (!shirtRgb) {
     return new THREE.Color(fallback[0] / 255, fallback[1] / 255, fallback[2] / 255);
   }
   const luma = 0.299 * shirtRgb[0] + 0.587 * shirtRgb[1] + 0.114 * shirtRgb[2];
-  if (luma < 36 || luma > 228) {
+  if (luma < 40 || luma > 228) {
     return new THREE.Color(fallback[0] / 255, fallback[1] / 255, fallback[2] / 255);
   }
   return new THREE.Color(
-    Math.max(24, shirtRgb[0]) / 255,
-    Math.max(28, shirtRgb[1]) / 255,
-    Math.max(32, shirtRgb[2]) / 255
+    Math.max(28, shirtRgb[0]) / 255,
+    Math.max(32, shirtRgb[1]) / 255,
+    Math.max(38, shirtRgb[2]) / 255
   );
 }
 
 /**
- * Generates a glossy, expressive Pixar-style iris canvas texture with radial fibers,
- * dark limbal ring, crisp black pupil, and dual specular catchlights.
+ * Paints a 1024x512 stylized Pixar skin map aligned with SphereGeometry(..., -Math.PI/2)
+ * where u=0.5, v=0.5 is dead-front center. Includes warm cheek & nose blush plus clean
+ * feathered stubble/trimmed beard (eliminating chunky facial hair primitives).
  */
-function createPixarIrisTexture(eyeRgb: RgbColor): THREE.CanvasTexture {
-  const size = 256;
+function createPixarHeadTexture(
+  skinRgb: RgbColor,
+  hairRgb: RgbColor,
+  lipRgb: RgbColor,
+  showBeard: boolean,
+  beardDensity: BeardDensity,
+  hasMustache: boolean
+): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 512;
   const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-  const c = size * 0.5;
-  const rOuter = size * 0.48;
 
-  // Lift ultra-dark eye scan values slightly so the warm brown/hazel iris clearly pops against the pupil
-  const baseR = Math.max(66, eyeRgb[0] * 1.35);
-  const baseG = Math.max(46, eyeRgb[1] * 1.3);
-  const baseB = Math.max(32, eyeRgb[2] * 1.25);
+  const warmSkin = resolveWarmPixarSkinRgb(skinRgb);
+  ctx.fillStyle = rgbCss(warmSkin);
+  ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = `rgb(${clampChannel(baseR)}, ${clampChannel(baseG)}, ${clampChannel(baseB)})`;
-  ctx.fillRect(0, 0, size, size);
+  // Subtle forehead -> chin warm subsurface gradient
+  const faceGrad = ctx.createLinearGradient(0, H * 0.18, 0, H * 0.92);
+  faceGrad.addColorStop(0, rgbCss(warmSkin, 1.05));
+  faceGrad.addColorStop(0.5, rgbCss(warmSkin));
+  faceGrad.addColorStop(1, rgbCss(warmSkin, 0.91));
+  ctx.fillStyle = faceGrad;
+  ctx.fillRect(0, 0, W, H);
 
-  const irisGrad = ctx.createRadialGradient(c, c, rOuter * 0.18, c, c, rOuter);
-  irisGrad.addColorStop(0, rgbCss([baseR * 1.32, baseG * 1.28, baseB * 1.15]));
-  irisGrad.addColorStop(0.62, rgbCss([baseR, baseG, baseB]));
-  irisGrad.addColorStop(0.88, rgbCss([baseR * 0.42, baseG * 0.42, baseB * 0.45]));
-  irisGrad.addColorStop(1, "rgb(18, 16, 18)");
-  ctx.fillStyle = irisGrad;
-  ctx.beginPath();
-  ctx.arc(c, c, rOuter, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle iris fibers
-  ctx.save();
-  ctx.translate(c, c);
-  for (let i = 0; i < 42; i++) {
-    const ang = (i / 42) * Math.PI * 2;
-    ctx.strokeStyle = i % 2 === 0 ? "rgba(255,235,205,0.16)" : "rgba(18,12,10,0.22)";
-    ctx.lineWidth = 2.2;
+  // Soft rosy Pixar cheek apples at (x ~ ±0.052 -> u = 0.5 ± 0.088, cy = 0.56 * H)
+  for (const side of [-1, 1]) {
+    const cx = W * (0.5 + side * 0.09);
+    const cy = H * 0.565;
+    const blush = ctx.createRadialGradient(cx, cy, 4, cx, cy, W * 0.068);
+    blush.addColorStop(0, "rgba(232, 108, 96, 0.28)");
+    blush.addColorStop(0.55, "rgba(232, 108, 96, 0.12)");
+    blush.addColorStop(1, "rgba(232, 108, 96, 0)");
+    ctx.fillStyle = blush;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(ang) * rOuter * 0.38, Math.sin(ang) * rOuter * 0.38);
-    ctx.lineTo(Math.cos(ang) * rOuter * 0.86, Math.sin(ang) * rOuter * 0.86);
-    ctx.stroke();
+    ctx.arc(cx, cy, W * 0.068, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.restore();
 
-  // Crisp pupil
-  ctx.fillStyle = "#0e0f13";
+  // Warm nose tip & bridge glow (center u = 0.5, cy = 0.54 * H)
+  const noseBlush = ctx.createRadialGradient(W * 0.5, H * 0.535, 3, W * 0.5, H * 0.535, W * 0.045);
+  noseBlush.addColorStop(0, "rgba(230, 114, 98, 0.22)");
+  noseBlush.addColorStop(1, "rgba(230, 114, 98, 0)");
+  ctx.fillStyle = noseBlush;
   ctx.beginPath();
-  ctx.arc(c, c, rOuter * 0.42, 0, Math.PI * 2);
+  ctx.arc(W * 0.5, H * 0.535, W * 0.045, 0, Math.PI * 2);
   ctx.fill();
 
-  // Studio Pixar catchlights
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  // Soft eyebrow & socket ambient warmth (no harsh dark circles)
+  for (const side of [-1, 1]) {
+    const ex = W * (0.5 + side * 0.062);
+    const ey = H * 0.455;
+    const sock = ctx.createRadialGradient(ex, ey, 6, ex, ey, W * 0.046);
+    sock.addColorStop(0, rgbCss(warmSkin, 0.89, 0.36));
+    sock.addColorStop(1, rgbCss(warmSkin, 0.89, 0));
+    ctx.fillStyle = sock;
+    ctx.beginPath();
+    ctx.arc(ex, ey, W * 0.046, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle lip halo so animated 3D lips blend seamlessly
+  const lipHalo = ctx.createRadialGradient(W * 0.5, H * 0.635, 4, W * 0.5, H * 0.635, W * 0.042);
+  lipHalo.addColorStop(0, rgbCss(lipRgb, 0.95, 0.22));
+  lipHalo.addColorStop(1, rgbCss(lipRgb, 0.95, 0));
+  ctx.fillStyle = lipHalo;
   ctx.beginPath();
-  ctx.arc(c + rOuter * 0.24, c - rOuter * 0.24, rOuter * 0.145, 0, Math.PI * 2);
+  ctx.arc(W * 0.5, H * 0.635, W * 0.042, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.beginPath();
-  ctx.arc(c - rOuter * 0.2, c + rOuter * 0.22, rOuter * 0.065, 0, Math.PI * 2);
-  ctx.fill();
+  // Feathered Snapchat/Pixar Facial Hair painted directly into skin texture (clean fade, zero blobs!)
+  if (showBeard || hasMustache) {
+    const strength = beardDensity === "full" ? 0.58 : beardDensity === "trimmed" ? 0.44 : 0.26;
+    ctx.save();
+    if (showBeard) {
+      ctx.filter = "blur(10px)";
+      ctx.fillStyle = rgbCss(hairRgb, 0.85, strength);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.33, H * 0.55);
+      ctx.quadraticCurveTo(W * 0.4, H * 0.67, W * 0.5, H * 0.685);
+      ctx.quadraticCurveTo(W * 0.6, H * 0.67, W * 0.67, H * 0.55);
+      ctx.lineTo(W * 0.69, H * 0.78);
+      ctx.quadraticCurveTo(W * 0.5, H * 0.9, W * 0.31, H * 0.78);
+      ctx.closePath();
+      ctx.fill();
+
+      // Punch clean skin around mouth & upper cheeks inside beard
+      ctx.filter = "blur(7px)";
+      ctx.fillStyle = rgbCss(warmSkin, 1.0, 0.95);
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, H * 0.64, W * 0.055, H * 0.045, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (showBeard || hasMustache) {
+      ctx.filter = "blur(4px)";
+      ctx.fillStyle = rgbCss(hairRgb, 0.82, Math.min(0.65, strength + 0.14));
+      ctx.beginPath();
+      ctx.moveTo(W * 0.445, H * 0.598);
+      ctx.quadraticCurveTo(W * 0.478, H * 0.578, W * 0.5, H * 0.585);
+      ctx.quadraticCurveTo(W * 0.522, H * 0.578, W * 0.555, H * 0.598);
+      ctx.quadraticCurveTo(W * 0.52, H * 0.596, W * 0.5, H * 0.602);
+      ctx.quadraticCurveTo(W * 0.48, H * 0.596, W * 0.445, H * 0.598);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -337,102 +401,165 @@ function createPixarIrisTexture(eyeRgb: RgbColor): THREE.CanvasTexture {
 }
 
 /**
- * Sculpts a smooth high-resolution 3D Pixar-style stylized head geometry with
- * gentle eye sockets, rounded cheek apples, contoured jaw/chin, and subtle skin warmth vertex colors.
+ * Generates an entire bright Pixar eyeball texture mapped cleanly onto SphereGeometry(..., -Math.PI/2)
+ * so u=0.5, v=0.5 faces dead-front (+Z) with ZERO buried iris planes or z-fighting.
+ */
+function createPixarEyeTexture(eyeRgb: RgbColor): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+
+  // Clean off-white sclera
+  ctx.fillStyle = "#faf8f4";
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * 0.5;
+  const cy = H * 0.5;
+  // Horizontal equirectangular stretch factor (~2x) keeps iris circular on the sphere!
+  const irisRy = H * 0.185;
+  const irisRx = irisRy * 2.0;
+
+  const baseR = Math.max(78, eyeRgb[0] * 1.4);
+  const baseG = Math.max(54, eyeRgb[1] * 1.32);
+  const baseB = Math.max(36, eyeRgb[2] * 1.25);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(2.0, 1.0); // compensate for 2:1 equirectangular aspect
+
+  // Outer limbal dark ring
+  ctx.fillStyle = "#161314";
+  ctx.beginPath();
+  ctx.arc(0, 0, irisRy, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm radial iris
+  const irisGrad = ctx.createRadialGradient(0, 0, irisRy * 0.15, 0, 0, irisRy * 0.92);
+  irisGrad.addColorStop(0, rgbCss([baseR * 1.42, baseG * 1.35, baseB * 1.2]));
+  irisGrad.addColorStop(0.58, rgbCss([baseR, baseG, baseB]));
+  irisGrad.addColorStop(1, rgbCss([baseR * 0.45, baseG * 0.45, baseB * 0.48]));
+  ctx.fillStyle = irisGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, irisRy * 0.92, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle iris radial sheen spokes
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? "rgba(255,240,210,0.18)" : "rgba(20,12,8,0.2)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * irisRy * 0.42, Math.sin(a) * irisRy * 0.42);
+    ctx.lineTo(Math.cos(a) * irisRy * 0.88, Math.sin(a) * irisRy * 0.88);
+    ctx.stroke();
+  }
+
+  // Deep jet-black pupil
+  ctx.fillStyle = "#0b0c10";
+  ctx.beginPath();
+  ctx.arc(0, 0, irisRy * 0.44, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Signature Pixar specular catchlights
+  ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
+  ctx.beginPath();
+  ctx.arc(irisRy * 0.25, -irisRy * 0.24, irisRy * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.beginPath();
+  ctx.arc(-irisRy * 0.19, irisRy * 0.22, irisRy * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  void irisRx;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Sculpts one seamless high-resolution Pixar head + unified rounded nose + recessed
+ * eye sockets + cheek apples + natural jaw/chin (no glued-on separate nose ball).
  */
 function createPixarHeadGeometry(profile: UserAppearanceProfile, gender: AvatarGender): THREE.BufferGeometry {
-  const geom = new THREE.SphereGeometry(0.098, 72, 56);
+  const geom = new THREE.SphereGeometry(0.098, 84, 64, -Math.PI / 2, Math.PI * 2, 0, Math.PI);
   const pos = geom.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
 
-  const widthMul = 0.84 + 0.16 * profile.faceWidthScale;
-  const heightMul = 1.11 * (0.9 + 0.1 * (profile.faceHeightScale ?? 1));
-  const jawMul = (0.76 + 0.24 * profile.jawWidthScale) * (gender === "female" ? 0.9 : 1.0);
-  const chinMul = (0.74 + 0.26 * (profile.chinWidthScale ?? 1)) * (gender === "female" ? 0.88 : 1.0);
+  const widthMul = 0.86 + 0.14 * profile.faceWidthScale;
+  const heightMul = 1.12 * (0.91 + 0.09 * (profile.faceHeightScale ?? 1));
+  const jawMul = (0.78 + 0.22 * profile.jawWidthScale) * (gender === "female" ? 0.9 : 1.0);
+  const chinMul = (0.76 + 0.24 * (profile.chinWidthScale ?? 1)) * (gender === "female" ? 0.88 : 1.0);
+  const noseW = 0.88 + 0.12 * profile.noseWidthScale;
 
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Overall charming Pixar oval scale
     x *= widthMul;
     y *= heightMul;
     z *= 0.96;
 
-    // Gentle cheek & jaw shaping on lower half
     if (y < 0.015) {
       const lowT = Math.min(1, (-y + 0.015) / 0.115);
-      const jawShrink = THREE.MathUtils.lerp(1.0, 0.84 * jawMul, Math.pow(lowT, 1.3));
-      x *= jawShrink;
+      x *= THREE.MathUtils.lerp(1.0, 0.85 * jawMul, Math.pow(lowT, 1.28));
       if (y < -0.045) {
         const chinT = Math.min(1, (-y - 0.045) / 0.068);
-        x *= THREE.MathUtils.lerp(1.0, 0.72 * chinMul, chinT);
+        x *= THREE.MathUtils.lerp(1.0, 0.74 * chinMul, chinT);
         if (z > 0.02) {
           z += 0.006 * (1 - Math.abs(x) / 0.05) * chinT;
         }
       }
     } else {
-      // Friendly rounded cranium dome
       const topT = Math.min(1, y / 0.11);
-      x *= 1 + 0.04 * Math.sin(topT * Math.PI);
+      x *= 1 + 0.035 * Math.sin(topT * Math.PI);
     }
 
-    // Concave eye sockets on front face (+Z) so big glossy 3D eyes nest cleanly
-    let shadeR = 1.0;
-    let shadeG = 1.0;
-    let shadeB = 1.0;
-
     if (z > 0.03) {
-      const eyeSocketDistL = Math.hypot((x + 0.035) / 0.026, (y - 0.015) / 0.021);
-      const eyeSocketDistR = Math.hypot((x - 0.035) / 0.026, (y - 0.015) / 0.021);
-      const socketMask =
-        Math.exp(-eyeSocketDistL * eyeSocketDistL * 1.45) +
-        Math.exp(-eyeSocketDistR * eyeSocketDistR * 1.45);
-      z -= 0.013 * Math.min(1.1, socketMask);
-      shadeR -= 0.06 * Math.min(1, socketMask);
-      shadeG -= 0.07 * Math.min(1, socketMask);
-      shadeB -= 0.06 * Math.min(1, socketMask);
+      // Soft eye socket depressions
+      const sL = Math.hypot((x + 0.0355) / 0.024, (y - 0.016) / 0.018);
+      const sR = Math.hypot((x - 0.0355) / 0.024, (y - 0.016) / 0.018);
+      const socketMask = Math.exp(-sL * sL * 1.65) + Math.exp(-sR * sR * 1.65);
+      z -= 0.0125 * Math.min(1.05, socketMask);
 
-      // Soft brow ridge above sockets
-      const browDist = Math.exp(-Math.pow((y - 0.044) / 0.015, 2) - Math.pow(x / 0.058, 2));
-      z += 0.0045 * browDist;
+      // Gentle brow ridge above eyes
+      const brow = Math.exp(-Math.pow((y - 0.043) / 0.013, 2) - Math.pow(x / 0.058, 2));
+      z += 0.004 * brow;
 
-      // Pixar rosy cheek apples
-      const cheekL = Math.exp(-Math.pow((x + 0.052) / 0.026, 2) - Math.pow((y + 0.016) / 0.022, 2));
-      const cheekR = Math.exp(-Math.pow((x - 0.052) / 0.026, 2) - Math.pow((y + 0.016) / 0.022, 2));
-      const cheekMask = cheekL + cheekR;
-      z += 0.0075 * cheekMask;
-      shadeR = Math.min(1.06, shadeR + 0.055 * cheekMask);
-      shadeG -= 0.032 * cheekMask;
-      shadeB -= 0.035 * cheekMask;
+      // Sculpted seamless Pixar nose bridge & rounded tip directly on head mesh
+      const bridge = Math.exp(-Math.pow(x / (0.0095 * noseW), 2) - Math.pow((y - 0.004) / 0.018, 2));
+      const tip = Math.exp(-Math.pow(x / (0.013 * noseW), 2) - Math.pow((y + 0.011) / 0.0105, 2));
+      const alaL = Math.exp(-Math.pow((x + 0.011 * noseW) / 0.006, 2) - Math.pow((y + 0.013) / 0.006, 2));
+      const alaR = Math.exp(-Math.pow((x - 0.011 * noseW) / 0.006, 2) - Math.pow((y + 0.013) / 0.006, 2));
+      z += 0.009 * bridge + 0.0185 * tip + 0.007 * (alaL + alaR);
+      y -= 0.002 * tip;
 
-      // Subtle flat mouth bed recess so lips sit seamlessly against face
-      const mouthBed = Math.exp(-Math.pow(x / 0.038, 2) - Math.pow((y + 0.045) / 0.022, 2));
+      // Friendly Pixar cheek apples
+      const cheekL = Math.exp(-Math.pow((x + 0.053) / 0.025, 2) - Math.pow((y + 0.015) / 0.02, 2));
+      const cheekR = Math.exp(-Math.pow((x - 0.053) / 0.025, 2) - Math.pow((y + 0.015) / 0.02, 2));
+      z += 0.0065 * (cheekL + cheekR);
+
+      // Soft flat mouth bed so animated lips & teeth nest cleanly flush
+      const mouthBed = Math.exp(-Math.pow(x / 0.036, 2) - Math.pow((y + 0.044) / 0.02, 2));
       z -= 0.005 * mouthBed;
     }
 
-    // Soft under-chin ambient warmth
-    if (y < -0.075) {
-      const chinDark = Math.min(1, (-y - 0.075) / 0.035);
-      shadeR -= 0.08 * chinDark;
-      shadeG -= 0.09 * chinDark;
-      shadeB -= 0.09 * chinDark;
-    }
-
     pos.setXYZ(i, x, y, z);
-    colors[i * 3] = Math.max(0.75, Math.min(1.08, shadeR));
-    colors[i * 3 + 1] = Math.max(0.72, Math.min(1.04, shadeG));
-    colors[i * 3 + 2] = Math.max(0.72, Math.min(1.04, shadeB));
   }
 
-  geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geom.computeVertexNormals();
   return geom;
 }
 
 /**
- * Builds sculpted multi-lock stylized Pixar 3D hair anchored tightly outside the cranium.
+ * Builds voluminous stylized Pixar 3D hair anchored STRICTLY above the forehead
+ * hairline (`y >= 0.058`) so it never drops onto temples or eyes like a mask.
  */
 function buildPixarHairGroup(
   style: AvatarHairStyle,
@@ -443,43 +570,45 @@ function buildPixarHairGroup(
 ): THREE.Group {
   const hairGroup = new THREE.Group();
 
-  // Base full cranial hair cap covering back, crown, and upper temples cleanly
-  const capGeom = new THREE.SphereGeometry(0.1015, 44, 30, 0, Math.PI * 2, 0, Math.PI * 0.6);
+  // Upper/back cranial cap clamped strictly clear of the forehead & eye area
+  const capGeom = new THREE.SphereGeometry(0.101, 48, 34, -Math.PI / 2, Math.PI * 2, 0, Math.PI * 0.56);
   const capPos = capGeom.attributes.position;
   for (let i = 0; i < capPos.count; i++) {
     let x = capPos.getX(i) * widthMul * 1.035;
-    let y = capPos.getY(i) * 1.13;
-    let z = capPos.getZ(i) * 1.02;
-    // Dip back-of-head hair down cleanly to nape while leaving forehead open
-    if (z < -0.01) {
-      y -= Math.min(0.032, (-z / 0.1) * 0.028);
+    let y = capPos.getY(i) * 1.12;
+    let z = capPos.getZ(i) * 1.01;
+
+    if (z >= 0) {
+      // Front half: lift edge smoothly upward across forehead hairline (center at +0.064, temples at +0.046)
+      const templeT = Math.min(1, Math.abs(x) / 0.09);
+      const minFrontY = THREE.MathUtils.lerp(0.064, 0.042, templeT * templeT);
+      if (y < minFrontY) {
+        y = minFrontY;
+      }
+      z += 0.003;
+    } else {
+      // Back of head: pull gracefully down to nape of neck
+      const backDepth = Math.min(1, -z / 0.095);
+      y -= backDepth * 0.055;
     }
     capPos.setXYZ(i, x, y, z);
   }
   capGeom.computeVertexNormals();
-  const capMesh = new THREE.Mesh(capGeom, hairMat);
-  capMesh.position.set(0, 0.008, -0.008);
-  capMesh.rotation.x = -0.34;
-  hairGroup.add(capMesh);
+  hairGroup.add(new THREE.Mesh(capGeom, hairMat));
 
-  // Side temple sweeps covering ears cleanly above ear tops
+  // Tapered thin sideburns strictly in front of ear tops (never covering cheeks/eyes)
   for (const side of [-1, 1]) {
-    const sideBurn = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.042, 8, 14), hairDarkMat);
-    sideBurn.position.set(side * 0.091 * widthMul, 0.024, 0.01);
-    sideBurn.rotation.z = side * 0.14;
-    sideBurn.rotation.x = -0.15;
+    const sideBurn = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.036, 8, 14), hairDarkMat);
+    sideBurn.position.set(side * 0.093 * widthMul, 0.028, 0.008);
+    sideBurn.rotation.z = side * 0.08;
+    sideBurn.rotation.x = -0.1;
     hairGroup.add(sideBurn);
   }
 
-  const addWaveLock = (
-    pts: THREE.Vector3[],
-    radius: number,
-    mat: THREE.Material
-  ) => {
+  const addWaveLock = (pts: THREE.Vector3[], radius: number, mat: THREE.Material) => {
     const curve = new THREE.CatmullRomCurve3(pts);
-    const tube = new THREE.TubeGeometry(curve, 18, radius, 12, false);
+    const tube = new THREE.TubeGeometry(curve, 20, radius, 12, false);
     const tp = tube.attributes.position;
-    // Softly taper tube tips so locks blend seamlessly like Pixar hair strands
     const tUv = tube.attributes.uv;
     const center = new THREE.Vector3();
     for (let i = 0; i < tp.count; i++) {
@@ -490,7 +619,7 @@ function buildPixarHairGroup(
       const vx = tp.getX(i);
       const vy = tp.getY(i);
       const vz = tp.getZ(i);
-      const k = 0.25 + 0.78 * Math.pow(env, 0.55);
+      const k = 0.28 + 0.78 * Math.pow(env, 0.55);
       tp.setXYZ(
         i,
         center.x + (vx - center.x) * k,
@@ -504,17 +633,17 @@ function buildPixarHairGroup(
 
   if (style === "curly-top") {
     const curlCoords: Array<[number, number, number, number]> = [
-      [0, 0.118, 0.032, 0.028],
-      [-0.042, 0.11, 0.036, 0.025],
-      [0.042, 0.11, 0.036, 0.025],
-      [-0.024, 0.095, 0.068, 0.024],
-      [0.024, 0.095, 0.068, 0.024],
-      [-0.068, 0.088, 0.022, 0.023],
-      [0.068, 0.088, 0.022, 0.023],
-      [0, 0.09, 0.072, 0.023],
-      [-0.052, 0.098, -0.025, 0.027],
-      [0.052, 0.098, -0.025, 0.027],
-      [0, 0.116, -0.025, 0.029],
+      [0, 0.118, 0.032, 0.027],
+      [-0.042, 0.11, 0.036, 0.024],
+      [0.042, 0.11, 0.036, 0.024],
+      [-0.024, 0.095, 0.066, 0.023],
+      [0.024, 0.095, 0.066, 0.023],
+      [-0.066, 0.088, 0.024, 0.022],
+      [0.066, 0.088, 0.024, 0.022],
+      [0, 0.092, 0.072, 0.023],
+      [-0.052, 0.098, -0.025, 0.026],
+      [0.052, 0.098, -0.025, 0.026],
+      [0, 0.116, -0.025, 0.028],
     ];
     curlCoords.forEach(([x, y, z, r], idx) => {
       const m = new THREE.Mesh(
@@ -528,44 +657,34 @@ function buildPixarHairGroup(
   } else if (style === "side-part") {
     addWaveLock(
       [
-        new THREE.Vector3(-0.07 * widthMul, 0.06, 0.05),
-        new THREE.Vector3(-0.02 * widthMul, 0.108, 0.066),
-        new THREE.Vector3(0.052 * widthMul, 0.102, 0.052),
-        new THREE.Vector3(0.092 * widthMul, 0.055, 0.015),
-      ],
-      0.027,
-      hairMat
-    );
-    addWaveLock(
-      [
-        new THREE.Vector3(-0.055 * widthMul, 0.085, 0.048),
-        new THREE.Vector3(0.005 * widthMul, 0.118, 0.042),
-        new THREE.Vector3(0.075 * widthMul, 0.085, 0.015),
+        new THREE.Vector3(-0.07 * widthMul, 0.064, 0.048),
+        new THREE.Vector3(-0.02 * widthMul, 0.108, 0.068),
+        new THREE.Vector3(0.05 * widthMul, 0.104, 0.054),
+        new THREE.Vector3(0.09 * widthMul, 0.06, 0.015),
       ],
       0.026,
-      hairDarkMat
+      hairMat
     );
     addWaveLock(
       [
-        new THREE.Vector3(-0.086 * widthMul, 0.04, 0.036),
-        new THREE.Vector3(-0.088 * widthMul, 0.082, 0.015),
-        new THREE.Vector3(-0.045 * widthMul, 0.106, -0.015),
+        new THREE.Vector3(-0.055 * widthMul, 0.088, 0.046),
+        new THREE.Vector3(0.005 * widthMul, 0.118, 0.044),
+        new THREE.Vector3(0.074 * widthMul, 0.086, 0.016),
       ],
-      0.022,
-      hairMat
+      0.025,
+      hairDarkMat
     );
   } else if (style === "layered-long" || style === "bob" || gender === "female") {
     const lengthDrop = style === "bob" ? -0.105 : -0.205;
-    // Soft parted front curtain bangs
     for (const side of [-1, 1]) {
       addWaveLock(
         [
-          new THREE.Vector3(side * 0.006, 0.11, 0.056),
-          new THREE.Vector3(side * 0.068 * widthMul, 0.082, 0.062),
-          new THREE.Vector3(side * 0.102 * widthMul, 0.018, 0.034),
-          new THREE.Vector3(side * 0.108 * widthMul, lengthDrop * 0.65, 0.018),
+          new THREE.Vector3(side * 0.006, 0.108, 0.056),
+          new THREE.Vector3(side * 0.068 * widthMul, 0.082, 0.06),
+          new THREE.Vector3(side * 0.102 * widthMul, 0.018, 0.032),
+          new THREE.Vector3(side * 0.108 * widthMul, lengthDrop * 0.65, 0.016),
         ],
-        0.027,
+        0.026,
         hairMat
       );
       addWaveLock(
@@ -574,56 +693,64 @@ function buildPixarHairGroup(
           new THREE.Vector3(side * 0.104 * widthMul, 0.048, -0.015),
           new THREE.Vector3(side * 0.112 * widthMul, lengthDrop, -0.02),
         ],
-        0.031,
+        0.03,
         hairDarkMat
       );
     }
-    // Full flowing back hair curtain behind neck/shoulders
     const backHair = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.108 * widthMul, style === "bob" ? 0.114 * widthMul : 0.132 * widthMul, style === "bob" ? 0.18 : 0.27, 28, 1, false, Math.PI * 0.55, Math.PI * 0.9),
+      new THREE.CylinderGeometry(
+        0.106 * widthMul,
+        style === "bob" ? 0.112 * widthMul : 0.13 * widthMul,
+        style === "bob" ? 0.18 : 0.27,
+        28,
+        1,
+        false,
+        Math.PI * 0.55,
+        Math.PI * 0.9
+      ),
       hairDarkMat
     );
     backHair.position.set(0, style === "bob" ? -0.03 : -0.075, -0.028);
     hairGroup.add(backHair);
   } else {
-    // Default signature Pixar/Bitmoji "short-textured" swept quiff matching Proposed System & Methodology slides
+    // Classic swept-up Pixar boy hair matching the Proposed System & Methodology slides
     const locks: Array<[THREE.Vector3[], number, THREE.Material]> = [
       [
         [
-          new THREE.Vector3(-0.078 * widthMul, 0.054, 0.05),
-          new THREE.Vector3(-0.038 * widthMul, 0.106, 0.072),
+          new THREE.Vector3(-0.076 * widthMul, 0.062, 0.046),
+          new THREE.Vector3(-0.036 * widthMul, 0.108, 0.072),
           new THREE.Vector3(0.026 * widthMul, 0.114, 0.064),
-          new THREE.Vector3(0.08 * widthMul, 0.078, 0.03),
+          new THREE.Vector3(0.078 * widthMul, 0.08, 0.028),
+        ],
+        0.025,
+        hairMat,
+      ],
+      [
+        [
+          new THREE.Vector3(-0.058 * widthMul, 0.082, 0.052),
+          new THREE.Vector3(-0.006 * widthMul, 0.12, 0.056),
+          new THREE.Vector3(0.056 * widthMul, 0.104, 0.032),
         ],
         0.026,
         hairMat,
       ],
       [
         [
-          new THREE.Vector3(-0.062 * widthMul, 0.078, 0.054),
-          new THREE.Vector3(-0.008 * widthMul, 0.118, 0.058),
-          new THREE.Vector3(0.058 * widthMul, 0.102, 0.032),
+          new THREE.Vector3(-0.018 * widthMul, 0.086, 0.074),
+          new THREE.Vector3(0.032 * widthMul, 0.104, 0.07),
+          new THREE.Vector3(0.078 * widthMul, 0.064, 0.042),
         ],
-        0.027,
-        hairMat,
-      ],
-      [
-        [
-          new THREE.Vector3(-0.02 * widthMul, 0.086, 0.074),
-          new THREE.Vector3(0.032 * widthMul, 0.104, 0.072),
-          new THREE.Vector3(0.082 * widthMul, 0.058, 0.044),
-        ],
-        0.022,
+        0.021,
         hairDarkMat,
       ],
       [
         [
-          new THREE.Vector3(-0.088 * widthMul, 0.046, 0.036),
-          new THREE.Vector3(-0.072 * widthMul, 0.098, 0.015),
+          new THREE.Vector3(-0.086 * widthMul, 0.054, 0.032),
+          new THREE.Vector3(-0.07 * widthMul, 0.1, 0.015),
           new THREE.Vector3(-0.01 * widthMul, 0.122, 0.005),
-          new THREE.Vector3(0.068 * widthMul, 0.095, -0.012),
+          new THREE.Vector3(0.066 * widthMul, 0.095, -0.012),
         ],
-        0.026,
+        0.025,
         hairDarkMat,
       ],
     ];
@@ -635,13 +762,10 @@ function buildPixarHairGroup(
   return hairGroup;
 }
 
-/**
- * Builds sleek modern glasses fitted cleanly over the Pixar eye sockets & nose bridge.
- */
 function buildGlassesGroup(eyeSpacingScale: number): THREE.Group {
   const group = new THREE.Group();
-  const eyeX = 0.036 * Math.max(0.92, Math.min(1.08, eyeSpacingScale));
-  const eyeY = 0.017;
+  const eyeX = 0.0355 * Math.max(0.92, Math.min(1.08, eyeSpacingScale));
+  const eyeY = 0.016;
   const eyeZ = 0.106;
 
   const frameMat = new THREE.MeshStandardMaterial({
@@ -652,29 +776,29 @@ function buildGlassesGroup(eyeSpacingScale: number): THREE.Group {
   const lensMat = new THREE.MeshPhysicalMaterial({
     color: 0xdff2ea,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.16,
     roughness: 0.05,
     clearcoat: 1.0,
   });
 
   for (const side of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0024, 12, 32), frameMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0022, 12, 32), frameMat);
     rim.scale.set(1.12, 0.94, 1);
     rim.position.set(side * eyeX, eyeY, eyeZ);
     group.add(rim);
 
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023, 28), lensMat);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.022, 28), lensMat);
     lens.scale.set(1.1, 0.92, 1);
     lens.position.set(side * eyeX, eyeY, eyeZ - 0.001);
     group.add(lens);
 
-    const templeArm = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0016, 0.095, 8), frameMat);
+    const templeArm = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0015, 0.095, 8), frameMat);
     templeArm.rotation.x = Math.PI / 2;
-    templeArm.position.set(side * (eyeX + 0.028), eyeY + 0.003, eyeZ - 0.048);
+    templeArm.position.set(side * (eyeX + 0.027), eyeY + 0.003, eyeZ - 0.048);
     group.add(templeArm);
   }
 
-  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, eyeX * 0.62, 8), frameMat);
+  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, eyeX * 0.6, 8), frameMat);
   bridge.rotation.z = Math.PI / 2;
   bridge.position.set(0, eyeY + 0.004, eyeZ);
   group.add(bridge);
@@ -698,9 +822,9 @@ interface PixarRigController {
 }
 
 /**
- * Constructs a high-appeal, responsive Pixar / Snapchat-style 3D character avatar
- * tailored to the user's scanned appearance (skin, hair, eye color, facial proportions,
- * optional facial hair, shirt color, glasses) and driven at 60fps across all 7 emotions.
+ * Constructs a luminous, expressive Pixar / Snapchat-style 3D character rig matching
+ * the Proposed System and Proposed Methodology slides while adapting skin, hair, eye
+ * color, proportions, optional feathered beard, glasses, and hoodie to the user's scan.
  */
 function buildPixarAvatarRig(
   initProfile: UserAppearanceProfile,
@@ -712,59 +836,64 @@ function buildPixarAvatarRig(
 ): PixarRigController {
   const root = new THREE.Group();
 
-  // Materials
+  const warmSkin = resolveWarmPixarSkinRgb(initProfile.skinRgb);
+  let headTex = createPixarHeadTexture(
+    initProfile.skinRgb,
+    initProfile.hairRgb,
+    initProfile.lipRgb,
+    initHasBeard,
+    initBeardDensity,
+    Boolean(initProfile.hasMustache)
+  );
   const skinMat = new THREE.MeshPhysicalMaterial({
-    color: rgbCss(initProfile.skinRgb),
-    vertexColors: true,
-    roughness: 0.48,
+    map: headTex,
+    roughness: 0.52,
     metalness: 0.0,
-    sheen: 0.3,
-    sheenRoughness: 0.68,
-    sheenColor: new THREE.Color(0xffdfd2),
+    emissive: new THREE.Color(rgbCss(warmSkin, 0.2)),
+    emissiveIntensity: 0.22,
+    sheen: 0.24,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xffdfd0),
   });
   const limbSkinMat = new THREE.MeshPhysicalMaterial({
-    color: rgbCss(initProfile.skinRgb, 0.96),
-    roughness: 0.5,
+    color: rgbCss(warmSkin, 0.96),
+    roughness: 0.54,
     metalness: 0.0,
-    sheen: 0.25,
-    sheenRoughness: 0.7,
-    sheenColor: new THREE.Color(0xffdfd2),
+    emissive: new THREE.Color(rgbCss(warmSkin, 0.18)),
+    emissiveIntensity: 0.2,
   });
-  const noseMat = new THREE.MeshPhysicalMaterial({
-    color: rgbCss([
-      Math.min(255, initProfile.skinRgb[0] * 1.03 + 8),
-      initProfile.skinRgb[1] * 0.95,
-      initProfile.skinRgb[2] * 0.92,
-    ]),
-    roughness: 0.44,
+  const lidSkinMat = new THREE.MeshPhysicalMaterial({
+    color: rgbCss(warmSkin, 0.94),
+    roughness: 0.54,
     metalness: 0.0,
-    sheen: 0.28,
-    sheenColor: new THREE.Color(0xffd0c4),
+    emissive: new THREE.Color(rgbCss(warmSkin, 0.22)),
+    emissiveIntensity: 0.24,
   });
+  const blendedLipColor: RgbColor = [
+    Math.round(warmSkin[0] * 0.42 + initProfile.lipRgb[0] * 0.58),
+    Math.round(warmSkin[1] * 0.42 + initProfile.lipRgb[1] * 0.58),
+    Math.round(warmSkin[2] * 0.42 + initProfile.lipRgb[2] * 0.58),
+  ];
   const lipMat = new THREE.MeshStandardMaterial({
-    color: rgbCss(initProfile.lipRgb),
-    roughness: 0.38,
-    metalness: 0.02,
+    color: rgbCss(blendedLipColor),
+    roughness: 0.42,
+    metalness: 0.0,
+    emissive: new THREE.Color(rgbCss(blendedLipColor, 0.18)),
+    emissiveIntensity: 0.18,
   });
   const hairMat = new THREE.MeshPhysicalMaterial({
     color: rgbCss(initProfile.hairRgb),
-    roughness: 0.42,
+    roughness: 0.44,
     metalness: 0.04,
-    clearcoat: 0.14,
+    clearcoat: 0.15,
     clearcoatRoughness: 0.55,
   });
   const hairDarkMat = new THREE.MeshPhysicalMaterial({
     color: rgbCss(initProfile.hairRgb, 0.8),
-    roughness: 0.46,
+    roughness: 0.48,
     metalness: 0.04,
   });
-  const beardMat = new THREE.MeshStandardMaterial({
-    color: rgbCss(initProfile.hairRgb, 0.88),
-    roughness: 0.78,
-    metalness: 0.0,
-    transparent: initBeardDensity === "stubble",
-    opacity: initBeardDensity === "stubble" ? 0.55 : 0.95,
-  });
+
   const shirtColor = resolveStylizedShirtColor(initProfile.shirtRgb, initGender);
   const shirtMat = new THREE.MeshStandardMaterial({
     color: shirtColor,
@@ -772,30 +901,32 @@ function buildPixarAvatarRig(
     metalness: 0.02,
   });
   const collarMat = new THREE.MeshStandardMaterial({
-    color: shirtColor.clone().multiplyScalar(1.22),
+    color: shirtColor.clone().multiplyScalar(1.24),
     roughness: 0.76,
     metalness: 0.02,
   });
 
-  // Bust (Neck + Hoodie/Crewneck Shoulders matching Proposed System/Methodology slides)
+  // Strong Natural Neck + Hoodie Collar Bust matching Proposed System & Methodology
   const bustGroup = new THREE.Group();
   root.add(bustGroup);
 
-  const neckGeom = new THREE.CylinderGeometry(0.036, 0.042, 0.11, 28);
-  const neckMesh = new THREE.Mesh(neckGeom, limbSkinMat);
-  neckMesh.position.set(0, 1.47, -0.008);
+  const neckMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.052, 0.115, 28),
+    limbSkinMat
+  );
+  neckMesh.position.set(0, 1.468, -0.008);
   bustGroup.add(neckMesh);
 
   const torsoMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.072, 0.185, 0.22, 40),
+    new THREE.CylinderGeometry(0.08, 0.195, 0.22, 40),
     shirtMat
   );
-  torsoMesh.scale.set(1.22, 1, 0.64);
+  torsoMesh.scale.set(1.24, 1, 0.65);
   torsoMesh.position.set(0, 1.32, -0.01);
   bustGroup.add(torsoMesh);
 
   const collarMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(0.056, 0.016, 14, 36),
+    new THREE.TorusGeometry(0.062, 0.017, 14, 36),
     collarMat
   );
   collarMesh.rotation.x = Math.PI / 2 - 0.16;
@@ -803,14 +934,13 @@ function buildPixarAvatarRig(
   collarMesh.position.set(0, 1.425, -0.004);
   bustGroup.add(collarMesh);
 
-  // Subtle hoodie drawstrings for that crisp Snapchat / Bitmoji appeal
-  const stringMat = new THREE.MeshStandardMaterial({ color: 0xeef3f7, roughness: 0.6 });
+  const stringMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
   for (const side of [-1, 1]) {
     const stringMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0032, 0.0032, 0.08, 8),
+      new THREE.CylinderGeometry(0.0034, 0.0034, 0.082, 8),
       stringMat
     );
-    stringMesh.position.set(side * 0.026, 1.365, 0.062);
+    stringMesh.position.set(side * 0.028, 1.365, 0.066);
     stringMesh.rotation.z = side * -0.08;
     stringMesh.rotation.x = -0.18;
     bustGroup.add(stringMesh);
@@ -821,20 +951,20 @@ function buildPixarAvatarRig(
   headPivot.position.set(0, 1.6, 0);
   root.add(headPivot);
 
-  let widthMul = 0.84 + 0.16 * initProfile.faceWidthScale;
-  let headMesh = new THREE.Mesh(createPixarHeadGeometry(initProfile, initGender), skinMat);
+  let widthMul = 0.86 + 0.14 * initProfile.faceWidthScale;
+  const headMesh = new THREE.Mesh(createPixarHeadGeometry(initProfile, initGender), skinMat);
   headPivot.add(headMesh);
 
   // Sculpted Ears
   const earMeshes: THREE.Group[] = [];
   const earInnerMat = new THREE.MeshStandardMaterial({
-    color: rgbCss(initProfile.skinRgb, 0.72),
+    color: rgbCss(warmSkin, 0.76),
     roughness: 0.68,
   });
   for (const side of [-1, 1]) {
     const earHolder = new THREE.Group();
     const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.021, 18, 14), limbSkinMat);
-    earOuter.scale.set(0.48, 1.18, 0.72);
+    earOuter.scale.set(0.46, 1.16, 0.7);
     const earInner = new THREE.Mesh(new THREE.SphereGeometry(0.012, 14, 10), earInnerMat);
     earInner.scale.set(0.35, 1.0, 0.55);
     earInner.position.set(side * 0.002, 0, 0.003);
@@ -845,32 +975,26 @@ function buildPixarAvatarRig(
     earMeshes.push(earHolder);
   }
 
-  // Glossy Expressive Pixar Eyes + Cornea Glaze + 3D Upper & Lower Eyelids
-  const scleraMat = new THREE.MeshStandardMaterial({
-    color: 0xfbf9f5,
-    roughness: 0.16,
+  // Bright Pixar Eyes (single unified textured sphere -> ZERO buried iris!)
+  let eyeTex = createPixarEyeTexture(initProfile.eyeRgb);
+  const eyeballMat = new THREE.MeshPhysicalMaterial({
+    map: eyeTex,
+    roughness: 0.1,
     metalness: 0.0,
-  });
-  let irisTex = createPixarIrisTexture(initProfile.eyeRgb);
-  const irisMat = new THREE.MeshBasicMaterial({ map: irisTex });
-  const corneaMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.14,
-    roughness: 0.04,
     clearcoat: 1.0,
     clearcoatRoughness: 0.03,
+    emissive: new THREE.Color(0x22201d),
+    emissiveIntensity: 0.16,
   });
   const lashMat = new THREE.MeshStandardMaterial({
-    color: 0x171416,
+    color: 0x181416,
     roughness: 0.45,
   });
 
   interface EyeRig {
     holder: THREE.Group;
-    eyeballPivot: THREE.Group;
+    eyeball: THREE.Mesh;
     upperLid: THREE.Group;
-    lowerLid: THREE.Group;
     side: -1 | 1;
   }
 
@@ -878,60 +1002,38 @@ function buildPixarAvatarRig(
   for (const side of [-1, 1] as const) {
     const holder = new THREE.Group();
     const eyeX = side * 0.0355 * Math.max(0.92, Math.min(1.08, initProfile.eyeSpacingScale ?? 1));
-    const eyeY = 0.0155;
-    const eyeZ = 0.074;
+    const eyeY = 0.016;
+    const eyeZ = 0.075;
     holder.position.set(eyeX, eyeY, eyeZ);
 
-    const eyeballPivot = new THREE.Group();
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 22), scleraMat);
-    const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.0228, 24, 18), corneaMat);
-    // Flat-curved iris disk facing +Z with clean UVs
-    const irisDisk = new THREE.Mesh(new THREE.CircleGeometry(0.0138, 32), irisMat);
-    irisDisk.position.set(0, 0, 0.0218);
-    // Subtle slight dome curve over sclera
-    const irisPos = irisDisk.geometry.attributes.position;
-    for (let k = 0; k < irisPos.count; k++) {
-      const ix = irisPos.getX(k);
-      const iy = irisPos.getY(k);
-      const d2 = ix * ix + iy * iy;
-      irisPos.setZ(k, -d2 * 18);
-    }
-    irisDisk.geometry.computeVertexNormals();
-    eyeballPivot.add(sclera, irisDisk, cornea);
-    holder.add(eyeballPivot);
+    const eyeball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0215, 36, 28, -Math.PI / 2, Math.PI * 2, 0, Math.PI),
+      eyeballMat
+    );
+    holder.add(eyeball);
 
-    // Upper eyelid half-dome + thick dark lash line hugging the exact lid rim
+    // Clean smooth upper eyelid only (no protruding bottom-eyelid eye-bags!)
     const upperLid = new THREE.Group();
-    const lidTheta = Math.PI * 0.44;
+    const lidTheta = Math.PI * 0.42;
     const upperShell = new THREE.Mesh(
-      new THREE.SphereGeometry(0.0242, 28, 16, 0, Math.PI * 2, 0, lidTheta),
-      limbSkinMat
+      new THREE.SphereGeometry(0.0226, 28, 16, 0, Math.PI * 2, 0, lidTheta),
+      lidSkinMat
     );
     const upperLash = new THREE.Mesh(
-      new THREE.TorusGeometry(0.0241 * Math.sin(lidTheta), 0.0019, 8, 28, Math.PI * 1.02),
+      new THREE.TorusGeometry(0.0225 * Math.sin(lidTheta), 0.0017, 8, 28, Math.PI * 0.96),
       lashMat
     );
     upperLash.rotation.x = Math.PI / 2;
-    upperLash.position.y = 0.0242 * Math.cos(lidTheta);
+    upperLash.position.y = 0.0226 * Math.cos(lidTheta);
     upperLid.add(upperShell, upperLash);
-    upperLid.rotation.x = -0.44;
+    upperLid.rotation.x = -0.5;
     holder.add(upperLid);
 
-    // Lower eyelid half-dome
-    const lowerLid = new THREE.Group();
-    const lowerShell = new THREE.Mesh(
-      new THREE.SphereGeometry(0.0239, 28, 14, 0, Math.PI * 2, Math.PI * 0.54, Math.PI * 0.46),
-      limbSkinMat
-    );
-    lowerLid.add(lowerShell);
-    lowerLid.rotation.x = 0.42;
-    holder.add(lowerLid);
-
     headPivot.add(holder);
-    eyeRigs.push({ holder, eyeballPivot, upperLid, lowerLid, side });
+    eyeRigs.push({ holder, eyeball, upperLid, side });
   }
 
-  // Articulated 3D Eyebrows built on dynamic in-place updated curve points
+  // Expressive Articulated 3D Eyebrows
   interface BrowRig {
     mesh: THREE.Mesh;
     side: -1 | 1;
@@ -940,14 +1042,13 @@ function buildPixarAvatarRig(
 
   const browRigs: BrowRig[] = [];
   for (const side of [-1, 1] as const) {
-    const browGeom = new THREE.BoxGeometry(0.036, 0.0068, 0.0072, 12, 2, 2);
+    const browGeom = new THREE.BoxGeometry(0.036, 0.0066, 0.0068, 12, 2, 2);
     const baseBrowPos = new Float32Array(browGeom.attributes.position.array as Float32Array);
-    // Round ends subtly for friendly Pixar brow silhouette
     for (let i = 0; i < browGeom.attributes.position.count; i++) {
       const bx = baseBrowPos[i * 3];
       const by = baseBrowPos[i * 3 + 1];
       const t = Math.abs(bx) / 0.018;
-      const taper = Math.sqrt(Math.max(0.18, 1 - t * t * 0.85));
+      const taper = Math.sqrt(Math.max(0.22, 1 - t * t * 0.82));
       baseBrowPos[i * 3 + 1] = by * taper;
       baseBrowPos[i * 3 + 2] *= taper;
     }
@@ -955,10 +1056,7 @@ function buildPixarAvatarRig(
     browGeom.computeVertexNormals();
 
     const browMesh = new THREE.Mesh(browGeom, hairDarkMat);
-    const baseX = side * 0.036;
-    const baseY = 0.045;
-    const baseZ = 0.099;
-    browMesh.position.set(baseX, baseY, baseZ);
+    browMesh.position.set(side * 0.0355, 0.044, 0.097);
     headPivot.add(browMesh);
 
     const update = (innerLift: number, midLift: number, outerLift: number, furrow: number) => {
@@ -969,13 +1067,12 @@ function buildPixarAvatarRig(
         const by = baseBrowPos[i * 3 + 1];
         const bz = baseBrowPos[i * 3 + 2];
 
-        // u = 0 at inner eye bridge edge, u = 1 at outer temple edge
         const signedU = side < 0 ? 0.5 - bx / 0.036 : 0.5 + bx / 0.036;
         const u = Math.max(0, Math.min(1, signedU));
 
-        const arch = Math.sin(u * Math.PI) * (0.0038 + midLift * 0.0075);
-        const tiltY = THREE.MathUtils.lerp(innerLift * 0.012, outerLift * 0.011, u);
-        const curveZ = -Math.pow(u, 1.5) * 0.007;
+        const arch = Math.sin(u * Math.PI) * (0.0036 + midLift * 0.0075);
+        const tiltY = THREE.MathUtils.lerp(innerLift * 0.011, outerLift * 0.0105, u);
+        const curveZ = -Math.pow(u, 1.5) * 0.0075;
 
         arr[i * 3] = bx - side * furrow * (1 - u) * 0.0045;
         arr[i * 3 + 1] = by + arch + tiltY;
@@ -989,113 +1086,48 @@ function buildPixarAvatarRig(
     browRigs.push({ mesh: browMesh, side, update });
   }
 
-  // Sculpted Pixar 3D Nose
-  const noseGroup = new THREE.Group();
-  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 22, 16), noseMat);
-  noseTip.scale.set(1.12 * initProfile.noseWidthScale, 0.9, 1.05);
-  noseTip.position.set(0, -0.009, 0.104);
-  const noseBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0092, 0.028, 16), noseMat);
-  noseBridge.position.set(0, 0.005, 0.095);
-  noseBridge.rotation.x = 0.28;
-  noseGroup.add(noseTip, noseBridge);
-  headPivot.add(noseGroup);
-
-  // Expressive Mouth Assembly (Interior Cavity + White Teeth + Pink Tongue + Animated Upper & Lower 3D Lips)
+  // Expressive Mouth Assembly (flush against mouth bed with bright teeth & smooth lips)
   const mouthGroup = new THREE.Group();
-  mouthGroup.position.set(0, -0.044, 0.088);
+  mouthGroup.position.set(0, -0.045, 0.086);
   headPivot.add(mouthGroup);
 
   const cavityMat = new THREE.MeshBasicMaterial({ color: 0x3b0d14 });
-  const mouthCavity = new THREE.Mesh(new THREE.CircleGeometry(0.023, 28), cavityMat);
-  mouthCavity.position.set(0, -0.003, -0.004);
+  const mouthCavity = new THREE.Mesh(new THREE.CircleGeometry(0.022, 28), cavityMat);
+  mouthCavity.position.set(0, -0.002, -0.0035);
   mouthCavity.visible = false;
   mouthGroup.add(mouthCavity);
 
-  const teethMat = new THREE.MeshStandardMaterial({ color: 0xf9f6ef, roughness: 0.22 });
-  const upperTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.0075, 0.006), teethMat);
-  upperTeeth.position.set(0, 0.0025, -0.002);
+  const teethMat = new THREE.MeshBasicMaterial({ color: 0xfbf9f4 });
+  const upperTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.027, 0.0072, 0.004), teethMat);
+  upperTeeth.position.set(0, 0.0024, -0.0018);
   upperTeeth.visible = false;
   mouthGroup.add(upperTeeth);
 
-  const lowerTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.006, 0.005), teethMat);
-  lowerTeeth.position.set(0, -0.008, -0.0025);
+  const lowerTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.0056, 0.004), teethMat);
+  lowerTeeth.position.set(0, -0.0075, -0.0022);
   lowerTeeth.visible = false;
   mouthGroup.add(lowerTeeth);
 
-  const tongueMat = new THREE.MeshStandardMaterial({ color: 0xd96672, roughness: 0.48 });
-  const tongueMesh = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 16, 12), tongueMat);
-  tongueMesh.scale.set(1.05, 0.48, 0.85);
-  tongueMesh.position.set(0, -0.01, -0.0015);
+  const tongueMat = new THREE.MeshBasicMaterial({ color: 0xd96672 });
+  const tongueMesh = new THREE.Mesh(new THREE.SphereGeometry(0.011, 16, 12), tongueMat);
+  tongueMesh.scale.set(1.05, 0.45, 0.7);
+  tongueMesh.position.set(0, -0.0095, -0.0016);
   tongueMesh.visible = false;
   mouthGroup.add(tongueMesh);
 
-  // Deformable 3D Upper & Lower Lips
-  const upperLipGeom = new THREE.CylinderGeometry(0.0038, 0.0038, 0.044, 24, 18);
+  const upperLipGeom = new THREE.CylinderGeometry(0.0028, 0.0028, 0.042, 24, 18);
   upperLipGeom.rotateZ(Math.PI / 2);
   const upperLipBase = new Float32Array(upperLipGeom.attributes.position.array as Float32Array);
-  const upperLipMesh = new THREE.Mesh(upperLipGeom, lipMat);
-  mouthGroup.add(upperLipMesh);
+  mouthGroup.add(new THREE.Mesh(upperLipGeom, lipMat));
 
-  const lowerLipGeom = new THREE.CylinderGeometry(0.0044, 0.0044, 0.042, 24, 18);
+  const lowerLipGeom = new THREE.CylinderGeometry(0.0032, 0.0032, 0.04, 24, 18);
   lowerLipGeom.rotateZ(Math.PI / 2);
   const lowerLipBase = new Float32Array(lowerLipGeom.attributes.position.array as Float32Array);
-  const lowerLipMesh = new THREE.Mesh(lowerLipGeom, lipMat);
-  mouthGroup.add(lowerLipMesh);
+  mouthGroup.add(new THREE.Mesh(lowerLipGeom, lipMat));
 
-  // Hair Container + Beard Container + Glasses Container
+  // Hair + Glasses
   let hairGroup = buildPixarHairGroup(initHairStyle, hairMat, hairDarkMat, widthMul, initGender);
   headPivot.add(hairGroup);
-
-  const facialHairGroup = new THREE.Group();
-  headPivot.add(facialHairGroup);
-
-  const rebuildFacialHair = (
-    showBeard: boolean,
-    density: BeardDensity,
-    hasMustache: boolean,
-    profile: UserAppearanceProfile
-  ) => {
-    while (facialHairGroup.children.length > 0) {
-      const child = facialHairGroup.children[0] as THREE.Mesh;
-      facialHairGroup.remove(child);
-      child.geometry?.dispose();
-    }
-    if (!showBeard && !hasMustache) return;
-
-    const curWidthMul = 0.84 + 0.16 * profile.faceWidthScale;
-    const curJawMul = 0.76 + 0.24 * profile.jawWidthScale;
-
-    beardMat.transparent = density === "stubble";
-    beardMat.opacity = density === "stubble" ? 0.54 : 0.94;
-    beardMat.needsUpdate = true;
-
-    if (showBeard || hasMustache) {
-      // Sculpted sleek mustache above upper lip
-      const stacheCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.024, -0.032, 0.088),
-        new THREE.Vector3(-0.009, -0.026, 0.097),
-        new THREE.Vector3(0.009, -0.026, 0.097),
-        new THREE.Vector3(0.024, -0.032, 0.088),
-      ]);
-      const stacheMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(stacheCurve, 16, density === "stubble" ? 0.0036 : 0.005, 10, false),
-        beardMat
-      );
-      facialHairGroup.add(stacheMesh);
-    }
-
-    if (showBeard) {
-      // Contoured jawline & chin beard hugging below the lower lip even during wide Surprise/Fear jaw drop
-      const chinGuard = new THREE.Mesh(
-        new THREE.SphereGeometry(0.088, 36, 24, 0, Math.PI * 2, Math.PI * 0.67, Math.PI * 0.28),
-        beardMat
-      );
-      chinGuard.scale.set(curWidthMul * 0.96 * curJawMul, 1.08, 0.98);
-      chinGuard.position.set(0, -0.006, 0.004);
-      facialHairGroup.add(chinGuard);
-    }
-  };
-  rebuildFacialHair(initHasBeard, initBeardDensity, Boolean(initProfile.hasMustache), initProfile);
 
   let glassesGroup = buildGlassesGroup(initProfile.eyeSpacingScale ?? 1);
   glassesGroup.visible = initShowGlasses;
@@ -1109,33 +1141,49 @@ function buildPixarAvatarRig(
     beardDensity: BeardDensity,
     showGlasses: boolean
   ) => {
-    skinMat.color.set(rgbCss(profile.skinRgb));
-    limbSkinMat.color.set(rgbCss(profile.skinRgb, 0.96));
-    earInnerMat.color.set(rgbCss(profile.skinRgb, 0.72));
-    noseMat.color.set(
-      rgbCss([
-        Math.min(255, profile.skinRgb[0] * 1.03 + 8),
-        profile.skinRgb[1] * 0.95,
-        profile.skinRgb[2] * 0.92,
-      ])
+    const nextWarm = resolveWarmPixarSkinRgb(profile.skinRgb);
+    const newHeadTex = createPixarHeadTexture(
+      profile.skinRgb,
+      profile.hairRgb,
+      profile.lipRgb,
+      hasBeard,
+      beardDensity,
+      Boolean(profile.hasMustache)
     );
-    lipMat.color.set(rgbCss(profile.lipRgb));
+    skinMat.map = newHeadTex;
+    skinMat.emissive.set(rgbCss(nextWarm, 0.2));
+    skinMat.needsUpdate = true;
+    headTex.dispose();
+    headTex = newHeadTex;
+
+    limbSkinMat.color.set(rgbCss(nextWarm, 0.96));
+    limbSkinMat.emissive.set(rgbCss(nextWarm, 0.18));
+    lidSkinMat.color.set(rgbCss(nextWarm, 0.94));
+    lidSkinMat.emissive.set(rgbCss(nextWarm, 0.22));
+    earInnerMat.color.set(rgbCss(nextWarm, 0.76));
+
+    const nextLip: RgbColor = [
+      Math.round(nextWarm[0] * 0.42 + profile.lipRgb[0] * 0.58),
+      Math.round(nextWarm[1] * 0.42 + profile.lipRgb[1] * 0.58),
+      Math.round(nextWarm[2] * 0.42 + profile.lipRgb[2] * 0.58),
+    ];
+    lipMat.color.set(rgbCss(nextLip));
+    lipMat.emissive.set(rgbCss(nextLip, 0.18));
+
     hairMat.color.set(rgbCss(profile.hairRgb));
     hairDarkMat.color.set(rgbCss(profile.hairRgb, 0.8));
-    beardMat.color.set(rgbCss(profile.hairRgb, 0.88));
 
     const nextShirt = resolveStylizedShirtColor(profile.shirtRgb, gender);
     shirtMat.color.copy(nextShirt);
-    collarMat.color.copy(nextShirt).multiplyScalar(1.22);
+    collarMat.color.copy(nextShirt).multiplyScalar(1.24);
 
-    const newIris = createPixarIrisTexture(profile.eyeRgb);
-    irisMat.map = newIris;
-    irisMat.needsUpdate = true;
-    irisTex.dispose();
-    irisTex = newIris;
+    const newEye = createPixarEyeTexture(profile.eyeRgb);
+    eyeballMat.map = newEye;
+    eyeballMat.needsUpdate = true;
+    eyeTex.dispose();
+    eyeTex = newEye;
 
-    // Resculpt head proportions cleanly
-    const nextWidthMul = 0.84 + 0.16 * profile.faceWidthScale;
+    const nextWidthMul = 0.86 + 0.14 * profile.faceWidthScale;
     widthMul = nextWidthMul;
     const oldHeadGeom = headMesh.geometry;
     headMesh.geometry = createPixarHeadGeometry(profile, gender);
@@ -1150,17 +1198,13 @@ function buildPixarAvatarRig(
       er.holder.position.x =
         er.side * 0.0355 * Math.max(0.92, Math.min(1.08, profile.eyeSpacingScale ?? 1));
     });
-    noseTip.scale.set(1.12 * profile.noseWidthScale, 0.9, 1.05);
 
-    // Rebuild hair cleanly
     headPivot.remove(hairGroup);
     hairGroup.traverse((o) => {
       (o as THREE.Mesh).geometry?.dispose();
     });
     hairGroup = buildPixarHairGroup(hairStyle, hairMat, hairDarkMat, nextWidthMul, gender);
     headPivot.add(hairGroup);
-
-    rebuildFacialHair(hasBeard, beardDensity, Boolean(profile.hasMustache), profile);
 
     headPivot.remove(glassesGroup);
     glassesGroup.traverse((o) => {
@@ -1189,7 +1233,6 @@ function buildPixarAvatarRig(
     const browOuterUpL = w.browOuterUpLeft || 0;
     const browOuterUpR = w.browOuterUpRight || 0;
 
-    const sneer = ((w.noseSneerLeft || 0) + (w.noseSneerRight || 0)) * 0.5;
     const smileL = w.mouthSmileLeft || 0;
     const smileR = w.mouthSmileRight || 0;
     const smile = (smileL + smileR) * 0.5;
@@ -1202,7 +1245,6 @@ function buildPixarAvatarRig(
     const upperUpR = w.mouthUpperUpRight || 0;
     const upperUp = (upperUpL + upperUpR) * 0.5;
 
-    // 1. Eyelids + Gaze
     for (const er of eyeRigs) {
       const isL = er.side < 0;
       const blink = isL ? blinkL : blinkR;
@@ -1211,37 +1253,27 @@ function buildPixarAvatarRig(
       const browDn = isL ? browDownL : browDownR;
       const lookDn = isL ? lookDownL : lookDownR;
 
-      // Upper lid resting bright open (-0.44), closes smoothly down toward +0.58
-      const upperPitch = -0.44 - wide * 0.26 + squint * 0.16 + browDn * 0.18 + blink * 1.0;
-      er.upperLid.rotation.x = upperPitch;
-      er.upperLid.rotation.z = er.side * (browDn * 0.26 - browInnerUp * 0.16);
-
-      // Lower lid lifts warmly on smile squint & blink, drops open wide on surprise/fear
-      er.lowerLid.rotation.x = 0.42 - squint * 0.44 + wide * 0.14 - blink * 0.42;
-      er.eyeballPivot.rotation.x = lookDn * 0.18;
+      // Bright wide open at rest (-0.50), cleanly closes on blink (+1.05), glares sharply on Angry
+      er.upperLid.rotation.x = -0.5 - wide * 0.28 + squint * 0.24 + browDn * 0.22 + blink * 1.08;
+      er.upperLid.rotation.z = er.side * (browDn * 0.28 - browInnerUp * 0.16);
+      er.eyeball.rotation.x = lookDn * 0.18;
     }
 
-    // 2. Expressive 3D Brows
     browRigs[0].update(
-      browInnerUp - browDownL * 0.92,
-      browOuterUpL * 0.45 + browInnerUp * 0.28 - browDownL * 0.45,
-      browOuterUpL - browDownL * 0.18 - browInnerUp * 0.25,
+      browInnerUp - browDownL * 0.94,
+      browOuterUpL * 0.45 + browInnerUp * 0.28 - browDownL * 0.48,
+      browOuterUpL - browDownL * 0.18 - browInnerUp * 0.26,
       browDownL
     );
     browRigs[1].update(
-      browInnerUp - browDownR * 0.92,
-      browOuterUpR * 0.45 + browInnerUp * 0.28 - browDownR * 0.45,
-      browOuterUpR - browDownR * 0.18 - browInnerUp * 0.25,
+      browInnerUp - browDownR * 0.94,
+      browOuterUpR * 0.45 + browInnerUp * 0.28 - browDownR * 0.48,
+      browOuterUpR - browDownR * 0.18 - browInnerUp * 0.26,
       browDownR
     );
 
-    // 3. Nose scrunch (Disgust / Angry)
-    noseGroup.position.y = sneer * 0.0042;
-    noseTip.scale.y = 0.9 - sneer * 0.12;
-
-    // 4. Sculpted 3D Mouth + Teeth + Tongue
-    const mWScale = (1 + smile * 0.26 + stretch * 0.24 - funnel * 0.32) * initProfile.mouthWidthScale;
-    const openAmount = Math.max(0, jawOpen * 0.019 + smile * 0.003);
+    const mWScale = (1 + smile * 0.28 + stretch * 0.25 - funnel * 0.34) * initProfile.mouthWidthScale;
+    const openAmount = Math.max(0, jawOpen * 0.019 + smile * 0.004);
 
     const upAttr = upperLipGeom.attributes.position;
     const loAttr = lowerLipGeom.attributes.position;
@@ -1253,38 +1285,37 @@ function buildPixarAvatarRig(
       const by = upperLipBase[i * 3 + 1];
       const bz = upperLipBase[i * 3 + 2];
 
-      const uNorm = Math.max(-1, Math.min(1, bx / 0.022));
+      const uNorm = Math.max(-1, Math.min(1, bx / 0.021));
       const absU = Math.abs(uNorm);
       const centerBell = 1 - absU * absU;
       const taper = Math.max(0.25, 1 - Math.pow(absU, 2.2) * 0.72);
-      const cornerFactor = Math.pow(absU, 1.5);
+      const cornerFactor = Math.pow(absU, 1.45);
 
       const xCurved = bx * mWScale;
-      const wrapZ = -absU * absU * 0.0085;
-      const cornerY = smile * 0.0085 * cornerFactor - frown * 0.008 * cornerFactor;
+      const wrapZ = -absU * absU * 0.0075;
+      const cornerY = smile * 0.009 * cornerFactor - frown * 0.0075 * cornerFactor;
 
-      // Cupid bow + sneer lift
-      const cupidY = Math.cos(uNorm * Math.PI * 1.4) * 0.0014 * centerBell;
-      const sneerSideLift = uNorm < 0 ? upperUpL * 0.005 : upperUpR * 0.005;
+      const cupidY = Math.cos(uNorm * Math.PI * 1.4) * 0.0012 * centerBell;
+      const sneerSideLift = uNorm < 0 ? upperUpL * 0.0048 : upperUpR * 0.0048;
       const upperOffset =
         cupidY +
         cornerY +
-        openAmount * 0.24 * centerBell +
+        openAmount * 0.26 * centerBell +
         sneerSideLift * (1 - absU * 0.4) -
-        press * 0.0015;
+        press * 0.0014;
 
       upArr[i * 3] = xCurved;
-      upArr[i * 3 + 1] = by * taper + upperOffset + 0.0022;
+      upArr[i * 3 + 1] = by * taper + upperOffset + 0.0018;
       upArr[i * 3 + 2] = bz * taper + wrapZ + funnel * 0.003 * centerBell;
 
-      // Lower lip
       const lx = lowerLipBase[i * 3] * (mWScale * 0.96);
       const ly = lowerLipBase[i * 3 + 1];
       const lz = lowerLipBase[i * 3 + 2];
-      const lowerDrop = -openAmount * (0.92 * centerBell + 0.25) - frown * 0.003 * centerBell + smile * 0.002 * cornerFactor;
+      const lowerDrop =
+        -openAmount * (0.94 * centerBell + 0.26) - frown * 0.0028 * centerBell + smile * 0.002 * cornerFactor;
 
       loArr[i * 3] = lx;
-      loArr[i * 3 + 1] = ly * taper + cornerY * 0.72 + lowerDrop - 0.0022;
+      loArr[i * 3 + 1] = ly * taper + cornerY * 0.72 + lowerDrop - 0.0018;
       loArr[i * 3 + 2] = lz * taper + wrapZ + funnel * 0.003 * centerBell;
     }
 
@@ -1293,42 +1324,40 @@ function buildPixarAvatarRig(
     upperLipGeom.computeVertexNormals();
     lowerLipGeom.computeVertexNormals();
 
-    const showInterior = jawOpen > 0.09 || smile > 0.32 || stretch > 0.25 || upperUp > 0.25;
+    const showInterior = jawOpen > 0.08 || smile > 0.28 || stretch > 0.22 || upperUp > 0.22;
     mouthCavity.visible = showInterior;
     if (showInterior) {
       mouthCavity.scale.set(
-        Math.max(0.45, mWScale * 0.86),
-        Math.max(0.18, 0.22 + jawOpen * 0.65 + smile * 0.14),
+        Math.max(0.45, mWScale * 0.88),
+        Math.max(0.18, 0.22 + jawOpen * 0.68 + smile * 0.16),
         1
       );
       mouthCavity.position.y = -openAmount * 0.36;
     }
-    upperTeeth.visible = jawOpen > 0.1 || smile > 0.28 || upperUp > 0.25;
-    upperTeeth.scale.x = Math.max(0.65, mWScale * 0.95);
-    upperTeeth.position.y = 0.0028 - openAmount * 0.08;
+    upperTeeth.visible = jawOpen > 0.09 || smile > 0.25 || upperUp > 0.22;
+    upperTeeth.scale.x = Math.max(0.68, mWScale * 0.96);
+    upperTeeth.position.y = 0.0026 - openAmount * 0.08;
 
-    lowerTeeth.visible = jawOpen > 0.34 || stretch > 0.45;
+    lowerTeeth.visible = jawOpen > 0.32 || stretch > 0.42;
     lowerTeeth.position.y = -openAmount * 0.76 + 0.003;
 
-    tongueMesh.visible = jawOpen > 0.28 || funnel > 0.32;
+    tongueMesh.visible = jawOpen > 0.28 || funnel > 0.3;
     tongueMesh.position.y = -openAmount * 0.56 - 0.002;
   };
 
   const dispose = () => {
-    irisTex.dispose();
+    headTex.dispose();
+    eyeTex.dispose();
     skinMat.dispose();
     limbSkinMat.dispose();
-    noseMat.dispose();
+    lidSkinMat.dispose();
     lipMat.dispose();
     hairMat.dispose();
     hairDarkMat.dispose();
-    beardMat.dispose();
     shirtMat.dispose();
     collarMat.dispose();
     stringMat.dispose();
-    scleraMat.dispose();
-    irisMat.dispose();
-    corneaMat.dispose();
+    eyeballMat.dispose();
     lashMat.dispose();
     earInnerMat.dispose();
     cavityMat.dispose();
@@ -1485,7 +1514,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
@@ -1502,19 +1531,19 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
     controls.maxAzimuthAngle = Math.PI / 3;
     controls.update();
 
-    const hemiLight = new THREE.HemisphereLight(0xfafdf9, 0x354d3d, 1.15);
-    const keyLight = new THREE.DirectionalLight(0xfff5ec, 1.55);
-    keyLight.position.set(1.2, 2.2, 2.0);
-    const rimLight = new THREE.DirectionalLight(0xa3c07a, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x736258, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xfff5ec, 1.35);
+    keyLight.position.set(1.2, 2.2, 2.1);
+    const rimLight = new THREE.DirectionalLight(0xa3c07a, 0.85);
     rimLight.position.set(-1.6, 1.9, -1.4);
-    const fillLight = new THREE.DirectionalLight(0xe4efe7, 0.95);
-    fillLight.position.set(-1.2, 1.3, 1.6);
+    const fillLight = new THREE.DirectionalLight(0xf6efe9, 1.1);
+    fillLight.position.set(-1.2, 1.3, 1.8);
     scene.add(hemiLight, keyLight, rimLight, fillLight);
 
     const arRingMat = new THREE.MeshBasicMaterial({
       color: 0x829a55,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.34,
     });
     const arRingGeom = new THREE.TorusGeometry(0.24, 0.0032, 16, 96);
     const arRing = new THREE.Mesh(arRingGeom, arRingMat);
@@ -1697,20 +1726,20 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
 
       const preset = stateRef.current.lightingPreset;
       if (preset === "studio") {
-        hemiLight.intensity = 1.25;
-        keyLight.intensity = 1.7;
-        rimLight.intensity = 0.85;
-        fillLight.intensity = 1.05;
-      } else if (preset === "rim") {
-        hemiLight.intensity = 1.1;
-        keyLight.intensity = 1.25;
-        rimLight.intensity = 1.85;
-        fillLight.intensity = 0.65;
-      } else {
-        hemiLight.intensity = 1.18;
+        hemiLight.intensity = 1.4;
         keyLight.intensity = 1.5;
-        rimLight.intensity = 0.95;
-        fillLight.intensity = 0.95;
+        rimLight.intensity = 0.8;
+        fillLight.intensity = 1.15;
+      } else if (preset === "rim") {
+        hemiLight.intensity = 1.25;
+        keyLight.intensity = 1.15;
+        rimLight.intensity = 1.7;
+        fillLight.intensity = 0.75;
+      } else {
+        hemiLight.intensity = 1.35;
+        keyLight.intensity = 1.35;
+        rimLight.intensity = 0.85;
+        fillLight.intensity = 1.1;
       }
 
       controls.update();
@@ -1778,15 +1807,6 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       lastTime = now;
       const elapsed = now * 0.001;
 
-      const parent = canvas.parentElement;
-      const w = Math.max(260, parent?.clientWidth || 320);
-      const h = Math.max(260, parent?.clientHeight || 320);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-
       const { appearance: ap, hasBeard: beardFlag, showGlasses: gl, gender: gd } = stateRef.current;
       const { expression: expr, liveReactionGetter: getLive, hairStyle: hs, beardDensity: bd } = stateRef.current;
       const target = ARKIT_EXPRESSION_TARGETS[expr] || ARKIT_EXPRESSION_TARGETS.neutral;
@@ -1815,7 +1835,10 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
 
       ctx2d.save();
-      ctx2d.scale(dpr, dpr);
+      ctx2d.scale(dprCompat(canvas), dprCompat(canvas));
+      const dpr = dprCompat(canvas);
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
       ctx2d.clearRect(0, 0, w, h);
 
       const cx = w * 0.5;
@@ -1849,8 +1872,8 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       ctx2d.closePath();
       ctx2d.fill();
 
-      const neckW = headRx * (gd === "female" ? 0.34 : 0.38);
-      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.88);
+      const neckW = headRx * (gd === "female" ? 0.36 : 0.42);
+      ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.92);
       ctx2d.fillRect(-neckW, headRy * 0.65, neckW * 2, headRy * 0.42);
 
       ctx2d.translate(yawOffset * 0.55, pitchOffset * 0.55);
@@ -1866,7 +1889,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
 
       for (const side of [-1, 1]) {
-        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.9);
+        ctx2d.fillStyle = rgbCss(ap.skinRgb, 0.92);
         ctx2d.beginPath();
         ctx2d.ellipse(side * cheekX, headRy * 0.04, 9, 16, side * -0.14, 0, Math.PI * 2);
         ctx2d.fill();
@@ -1883,12 +1906,12 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       const headGrad = ctx2d.createRadialGradient(-headRx * 0.24, -headRy * 0.28, headRx * 0.12, 0, headRy * 0.05, headRy * 1.15);
       headGrad.addColorStop(0, rgbCss(ap.skinRgb, 1.12));
       headGrad.addColorStop(0.6, rgbCss(ap.skinRgb));
-      headGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.75));
+      headGrad.addColorStop(1, rgbCss(ap.skinRgb, 0.8));
       ctx2d.fillStyle = headGrad;
       ctx2d.fill();
 
       if (beardFlag && bd !== "none") {
-        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.92, bd === "stubble" ? 0.35 : 0.85);
+        ctx2d.fillStyle = rgbCss(ap.hairRgb, 0.92, bd === "stubble" ? 0.3 : 0.6);
         ctx2d.beginPath();
         ctx2d.moveTo(-cheekX * 0.96, 0);
         ctx2d.bezierCurveTo(-cheekX * 0.96, headRy * 0.42, -jawX * 0.95, headRy * 0.68, -jawX * 0.54, headRy * 0.88);
@@ -1903,7 +1926,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       const eyeY = -headRy * 0.04;
       const eyeHalfW = headRx * 0.2;
       const blink = (weights.eyeBlinkLeft + weights.eyeBlinkRight) * 0.5;
-      const eyeOpenH = Math.max(2, headRy * 0.1 * (ap.eyeSizeScale ?? 1) * (1 - blink * 0.88));
+      const eyeOpenH = Math.max(2, headRy * 0.11 * (ap.eyeSizeScale ?? 1) * (1 - blink * 0.88));
       for (const side of [-1, 1]) {
         const ex = side * eyeX;
         ctx2d.save();
@@ -1913,7 +1936,7 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
         ctx2d.fill();
         ctx2d.clip();
         if (eyeOpenH > 3) {
-          const ir = Math.min(eyeHalfW * 0.54, headRy * 0.09);
+          const ir = Math.min(eyeHalfW * 0.54, headRy * 0.095);
           ctx2d.fillStyle = rgbCss(ap.eyeRgb);
           ctx2d.beginPath();
           ctx2d.arc(ex, eyeY, ir, 0, Math.PI * 2);
@@ -1978,6 +2001,18 @@ export const Avatar3D: React.FC<Avatar3DProps> = ({
       }
 
       ctx2d.restore();
+    };
+
+    const dprCompat = (c: HTMLCanvasElement) => {
+      const parent = c.parentElement;
+      const w = Math.max(260, parent?.clientWidth || 320);
+      const h = Math.max(260, parent?.clientHeight || 320);
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) {
+        c.width = Math.round(w * d);
+        c.height = Math.round(h * d);
+      }
+      return d;
     };
 
     rafId = requestAnimationFrame(drawLoop);
