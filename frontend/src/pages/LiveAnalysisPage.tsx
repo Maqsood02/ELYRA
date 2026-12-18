@@ -113,6 +113,18 @@ export const LiveAnalysisPage: React.FC = () => {
   const [realisticGlbUrl, setRealisticGlbUrl] = useState<string | null>(null);
   const [morphReport, setMorphReport] = useState<MorphTargetVerificationReport | null>(null);
   const [avatarStatusMsg, setAvatarStatusMsg] = useState<string | null>(null);
+  const pendingBuildRef = useRef<{
+    frontImageUrl: string;
+    leftImageUrl: string | null;
+    rightImageUrl: string | null;
+    landmarks: RealFaceLandmark[];
+    appearance: UserAppearanceProfile;
+    gender: AvatarGender;
+    confidence: number;
+    framesScanned: number;
+    anglesCaptured: Array<"front" | "left" | "right">;
+    box: { x: number; y: number; width: number; height: number };
+  } | null>(null);
 
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [modelActionBusy, setModelActionBusy] = useState(false);
@@ -499,56 +511,30 @@ export const LiveAnalysisPage: React.FC = () => {
                 (forceFinishScanRef.current && samples.length >= 1)) &&
               hasFrontMeshData
             ) {
-              setScanPhase("building");
-              setScanStatusText("Synthesizing 3-view textured 3D head & ARKit GLB...");
-
               const finalAppearance = averageAppearanceProfiles(appearanceSamples);
               if (finalAppearance) {
+                const capturedAngles: Array<"front" | "left" | "right"> = [];
+                if (seen.front) capturedAngles.push("front");
+                if (seen.left) capturedAngles.push("left");
+                if (seen.right) capturedAngles.push("right");
+
                 setLiveAppearance(finalAppearance);
-                try {
-                  const built = await generateRealisticRiggedHeadGlb({
-                    frontImageUrl: frontPhotoRef.current!,
-                    leftImageUrl: leftPhotoRef.current,
-                    rightImageUrl: rightPhotoRef.current,
-                    landmarks: frontLandmarksRef.current!,
-                    appearance: finalAppearance,
-                  });
-                  if (!cancelled) {
-                    revokeGeneratedGlb();
-                    generatedBlobUrlRef.current = built.glbUrl;
-                    setRealisticGlbUrl(built.glbUrl);
-                    setMorphReport(built.morphReport);
-                  }
-                } catch (err) {
-                  if (!cancelled) {
-                    setCameraError(
-                      err instanceof Error ? err.message : "Failed to generate rigged 3D head GLB."
-                    );
-                    setScanPhase("idle");
-                    return;
-                  }
-                }
-              }
-
-              const capturedAngles: Array<"front" | "left" | "right"> = [];
-              if (seen.front) capturedAngles.push("front");
-              if (seen.left) capturedAngles.push("left");
-              if (seen.right) capturedAngles.push("right");
-
-              if (!cancelled) {
-                setScanSummary({
+                pendingBuildRef.current = {
+                  frontImageUrl: frontPhotoRef.current!,
+                  leftImageUrl: leftPhotoRef.current,
+                  rightImageUrl: rightPhotoRef.current,
+                  landmarks: frontLandmarksRef.current!,
+                  appearance: finalAppearance,
                   gender: curGender,
                   confidence: Math.round(curConf * 1000) / 1000,
                   framesScanned: samples.length,
                   anglesCaptured: capturedAngles,
                   box: mpFace?.box || hit.box,
-                  appearance: finalAppearance,
-                });
-                setScanProgress(100);
-                setScanStatusText("3D Head Rigged & Ready");
-                setScanPhase("ready");
+                };
+                setScanStatusText("Synthesizing 3-view textured 3D head & ARKit GLB...");
+                setScanPhase("building");
+                break;
               }
-              break;
             }
           } else {
             setScanStatusText("Searching for face inside camera frame...");
@@ -563,6 +549,59 @@ export const LiveAnalysisPage: React.FC = () => {
       cancelled = true;
     };
   }, [cameraActive, scanPhase, getActiveFaceSnapshot, getLiveReaction, revokeGeneratedGlb]);
+
+  // Dedicated Phase 1B: Build & Export Rigged GLB without cancellation by scanPhase transition
+  useEffect(() => {
+    if (!cameraActive || scanPhase !== "building" || !pendingBuildRef.current) return;
+
+    let cancelled = false;
+    const payload = pendingBuildRef.current;
+
+    const buildModel = async () => {
+      try {
+        const built = await generateRealisticRiggedHeadGlb({
+          frontImageUrl: payload.frontImageUrl,
+          leftImageUrl: payload.leftImageUrl,
+          rightImageUrl: payload.rightImageUrl,
+          landmarks: payload.landmarks,
+          appearance: payload.appearance,
+        });
+        if (cancelled) {
+          URL.revokeObjectURL(built.glbUrl);
+          return;
+        }
+        revokeGeneratedGlb();
+        generatedBlobUrlRef.current = built.glbUrl;
+        setRealisticGlbUrl(built.glbUrl);
+        setMorphReport(built.morphReport);
+        setScanSummary({
+          gender: payload.gender,
+          confidence: payload.confidence,
+          framesScanned: payload.framesScanned,
+          anglesCaptured: payload.anglesCaptured,
+          box: payload.box,
+          appearance: payload.appearance,
+        });
+        setScanProgress(100);
+        setScanStatusText("3D Head Rigged & Ready");
+        setScanPhase("ready");
+      } catch (err) {
+        if (!cancelled) {
+          setCameraError(
+            err instanceof Error ? err.message : "Failed to generate rigged 3D head GLB."
+          );
+          setScanPhase("idle");
+        }
+      } finally {
+        pendingBuildRef.current = null;
+      }
+    };
+
+    void buildModel();
+    return () => {
+      cancelled = true;
+    };
+  }, [cameraActive, scanPhase, revokeGeneratedGlb]);
 
   // Phase 2: Real-time Expression Recognition (Python TensorFlow CNN + MediaPipe 52 Blendshape Fusion)
   useEffect(() => {
@@ -1098,7 +1137,15 @@ export const LiveAnalysisPage: React.FC = () => {
                     : "3D Avatar Hidden Until Face Scan"}
               </p>
               <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
-                Press <strong className="text-[#12261A]">Start Camera</strong> to capture front, left, and right views and synthesize a rigged GLB avatar preserving your facial structure.
+                {scanPhase === "building" ? (
+                  "Synthesizing your 3-view textured 3D head mesh and baking ARKit morph targets..."
+                ) : scanPhase === "scanning" ? (
+                  "Hold still for front capture, then turn gently left and right."
+                ) : (
+                  <>
+                    Press <strong className="text-[#12261A]">Start Camera</strong> to capture front, left, and right views and synthesize a rigged GLB avatar preserving your facial structure.
+                  </>
+                )}
               </p>
             </div>
           ) : (
