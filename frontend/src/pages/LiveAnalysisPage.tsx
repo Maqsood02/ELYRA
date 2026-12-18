@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   Camera,
@@ -30,6 +31,7 @@ import {
 } from "../services/faceScanner";
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
+import { loadExportedAvaturnAvatar } from "../services/avaturnStorage";
 import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
 import {
   EmotionBadge,
@@ -47,6 +49,7 @@ import {
 } from "../types/elyra";
 
 export const LiveAnalysisPage: React.FC = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1132,6 +1135,7 @@ export const LiveAnalysisPage: React.FC = () => {
                     probabilities={prediction?.probabilities}
                     confidence={prediction?.confidence}
                     uncertain={prediction?.uncertain}
+                    customGlbUrl={loadExportedAvaturnAvatar()?.url}
                     appearance={resolvedAppearance}
                     liveReactionGetter={getLiveReaction}
                     showGlasses={showGlasses}
@@ -1176,6 +1180,13 @@ export const LiveAnalysisPage: React.FC = () => {
                       }`}
                     >
                       Glasses: {showGlasses ? "On" : "Off"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/app/avatar?tab=avaturn")}
+                      className="liquid-capsule border-[#4D7326]/50 px-2.5 py-0.5 text-[#4D7326] font-semibold"
+                    >
+                      Avaturn Selfie 3D
                     </button>
                   </div>
                 </div>

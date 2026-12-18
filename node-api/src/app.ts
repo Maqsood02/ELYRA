@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config/env.js";
 import { generalRateLimiter, verifyCsrfProtection } from "./middleware/security.js";
 import { authRouter } from "./routes/authRoutes.js";
+import { avaturnRouter } from "./routes/avaturnRoutes.js";
 import { inferenceRouter } from "./routes/inferenceRoutes.js";
 import { proxyRouter } from "./routes/proxyRoutes.js";
 
@@ -36,6 +37,7 @@ export function createApp() {
   app.use(generalRateLimiter);
   app.use(cookieParser());
   app.use("/api/model/upload", express.raw({ type: "application/octet-stream", limit: "35mb" }));
+  app.use("/api/avaturn", express.json({ limit: "15mb" }));
   app.use(express.json({ limit: "3mb" }));
   app.use(verifyCsrfProtection);
 
@@ -48,6 +50,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/avaturn", avaturnRouter);
   app.use("/api/inference", inferenceRouter);
   app.use("/api", proxyRouter);
 

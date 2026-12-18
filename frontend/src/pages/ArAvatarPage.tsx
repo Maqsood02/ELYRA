@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from "react";
-import { Box, Eye, RotateCcw, Sparkles, User } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Box, Camera, Eye, RotateCcw, Sparkles, User } from "lucide-react";
+import type { ExportAvatarResult } from "@avaturn/sdk";
 import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
 import { Avatar2D } from "../components/Avatar2D";
+import { AvaturnStudio } from "../components/AvaturnStudio";
 import { GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 import { CNN_EMOTIONS, type EmotionClass } from "../types/elyra";
+import {
+  loadExportedAvaturnAvatar,
+  saveExportedAvaturnAvatar,
+} from "../services/avaturnStorage";
 import {
   rgbToHex,
   type AvatarHairStyle,
@@ -37,7 +44,12 @@ const EXPRESSION_MORPH_NOTES: Record<EmotionClass, string> = {
 };
 
 export const ArAvatarPage: React.FC = () => {
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d">("3d");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") === "avaturn" ? "avaturn" : "3d";
+  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">(initialTab);
+  const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
+    loadExportedAvaturnAvatar()
+  );
   const [selectedPose, setSelectedPose] = useState<EmotionClass>("happy");
   const [gender, setGender] = useState<AvatarGender>("male");
   const [skinTone, setSkinTone] = useState<"warm-brown" | "fair" | "olive" | "deep-bronze">("warm-brown");
@@ -99,7 +111,25 @@ export const ArAvatarPage: React.FC = () => {
           <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10">
             <button
               type="button"
-              onClick={() => setAvatarMode("2d")}
+              onClick={() => {
+                setAvatarMode("avaturn");
+                setSearchParams({ tab: "avaturn" }, { replace: true });
+              }}
+              className={`px-3 py-1 text-xs rounded-full transition-all inline-flex items-center gap-1.5 ${
+                avatarMode === "avaturn"
+                  ? "bg-[#4D7326] text-white font-bold shadow"
+                  : "text-[#506658] hover:text-[#12261A]"
+              }`}
+            >
+              <Camera className="h-3 w-3" />
+              Avaturn Selfie 3D
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarMode("2d");
+                setSearchParams({}, { replace: true });
+              }}
               className={`px-3 py-1 text-xs rounded-full transition-all ${
                 avatarMode === "2d" ? "bg-[#4D7326] text-white font-bold shadow" : "text-[#506658] hover:text-[#12261A]"
               }`}
@@ -108,7 +138,10 @@ export const ArAvatarPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setAvatarMode("3d")}
+              onClick={() => {
+                setAvatarMode("3d");
+                setSearchParams({}, { replace: true });
+              }}
               className={`px-3 py-1 text-xs rounded-full transition-all ${
                 avatarMode === "3d" ? "bg-[#4D7326] text-white font-bold shadow" : "text-[#506658] hover:text-[#12261A]"
               }`}
@@ -144,6 +177,16 @@ export const ArAvatarPage: React.FC = () => {
         </div>
       </GlassCard>
 
+      {avatarMode === "avaturn" ? (
+        <AvaturnStudio
+          expression={selectedPose}
+          initialExportedAvatar={exportedAvaturn}
+          onAvatarExported={(res) => {
+            saveExportedAvaturnAvatar(res);
+            setExportedAvaturn(res);
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Main Avatar Stage */}
         <GlassCard className="lg:col-span-8 p-4">
@@ -170,21 +213,35 @@ export const ArAvatarPage: React.FC = () => {
             ) : (
               <>
                 <Avatar3D
-                  key={`${gender}-${resetKey}`}
+                  key={`${gender}-${resetKey}-${exportedAvaturn?.avatarId || "pixar"}`}
                   gender={gender}
                   expression={selectedPose}
                   lightingPreset={lightingPreset}
+                  customGlbUrl={exportedAvaturn?.url}
                   appearance={studioAppearance}
                   showGlasses={showGlasses}
                   showBeardOverride={showBeard && gender === "male"}
                 />
                 <div className="pointer-events-none absolute top-4 left-4 liquid-capsule px-3.5 py-1.5 text-xs flex items-center gap-2">
                   <Eye className="h-3.5 w-3.5 text-[#4D7326]" />
-                  <span className="capitalize">{gender} Rig:</span>
+                  <span className="capitalize">
+                    {exportedAvaturn ? "Avaturn 3D GLB:" : `${gender} Rig:`}
+                  </span>
                   <strong className="capitalize text-[#12261A]">{selectedPose}</strong>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarMode("avaturn");
+                    setSearchParams({ tab: "avaturn" }, { replace: true });
+                  }}
+                  className="absolute top-4 right-4 liquid-capsule border-[#4D7326]/50 px-3.5 py-1.5 text-xs font-semibold text-[#12261A] flex items-center gap-1.5"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[#4D7326]" />
+                  <span>{exportedAvaturn ? "Edit / Export Avaturn 3D" : "Scan Realistic Avaturn Selfie"}</span>
+                </button>
                 <div className="pointer-events-none absolute bottom-4 right-4 liquid-capsule px-3 py-1 text-[11px] text-[#506658]">
-                  Drag to Rotate · Scroll to Zoom
+                  Drag to Rotate 360° · Scroll to Zoom
                 </div>
               </>
             )}
@@ -343,15 +400,18 @@ export const ArAvatarPage: React.FC = () => {
             <GlassCard className="space-y-3 text-xs text-[#506658]">
               <div className="flex items-center gap-2 text-[#12261A] font-semibold text-sm">
                 <Box className="h-4 w-4 text-[#4D7326]" />
-                <span>Snapchat-Style 3D Rig</span>
+                <span>{exportedAvaturn ? "Avaturn Realistic 3D GLB" : "Stylized 3D Rig"}</span>
               </div>
               <p className="leading-relaxed">
-                Rendered with Three.js WebGL using parametric face structure, skin tone, and 52 ARKit blendshape morphs.
+                {exportedAvaturn
+                  ? `Showing exported Avaturn model (${exportedAvaturn.avatarId.slice(0, 10)}) in interactive Three.js 360° preview.`
+                  : "Switch to Avaturn Selfie 3D above to capture your face and reconstruct an authentic GLB/glTF 3D avatar."}
               </p>
             </GlassCard>
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };

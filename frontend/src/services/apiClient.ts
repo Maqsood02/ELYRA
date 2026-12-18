@@ -296,5 +296,48 @@ export const api = {
       };
     },
   },
+
+  avaturn: {
+    status: () =>
+      request<{
+        apiConfigured: boolean;
+        subdomainConfigured: boolean;
+        fallbackSdkUrl: string;
+      }>("/api/avaturn/status"),
+    createSession: (payload: {
+      userId?: string;
+      avatarId?: string;
+      sessionType?: "create" | "create_or_edit_existing" | "edit_existing";
+    }) =>
+      request<{
+        mode: "api" | "subdomain" | "demo";
+        apiConfigured: boolean;
+        sessionUrl: string;
+        sessionId?: string | null;
+        userId?: string | null;
+      }>("/api/avaturn/session", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }, true, 20000),
+    uploadSelfie: (payload: {
+      consentGranted: true;
+      bodyType: "male" | "female";
+      telephoto?: boolean;
+      userId?: string;
+      imageFrontal: string;
+      imageSide1?: string;
+      imageSide2?: string;
+    }) =>
+      request<{
+        avatarId: string;
+        userId: string;
+        sessionId: string | null;
+        sessionUrl: string;
+      }>("/api/avaturn/avatars/selfie", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }, true, 30000),
+    proxyGlbUrl: (url: string) => `${API_BASE}/api/avaturn/proxy-glb?url=${encodeURIComponent(url)}`,
+  },
 };
 

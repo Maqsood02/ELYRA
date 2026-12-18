@@ -1,6 +1,8 @@
 import request from "supertest";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createApp } from "./app.js";
+import { config } from "./config/env.js";
+import { setAvaturnFetchForTest } from "./routes/avaturnRoutes.js";
 import { setOtpMailSenderForTest } from "./services/otpService.js";
 import { resetMemoryStoresForTest } from "./services/supabaseDb.js";
 import { aiClient, javaClient } from "./services/upstreamClients.js";
@@ -11,6 +13,8 @@ describe("ELYRA Node.js Integration Gateway", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     setOtpMailSenderForTest(null);
+    setAvaturnFetchForTest(null);
+    config.avaturnApiKey = "";
     resetMemoryStoresForTest();
   });
 
@@ -190,6 +194,70 @@ describe("ELYRA Node.js Integration Gateway", () => {
       });
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.authenticated).toBe(true);
+  });
+
+  it("validates Avaturn selfie consent, SSRF GLB proxy allowlist, and API reconstruction flow", async () => {
+    const statusRes = await request(app).get("/api/avaturn/status");
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.apiConfigured).toBe(false);
+
+    const csrfRes = await request(app).get("/api/auth/csrf");
+    const csrfToken = csrfRes.body.csrfToken;
+    const cookies = csrfRes.headers["set-cookie"];
+
+    // Missing explicit consent must be rejected
+    const noConsent = await request(app)
+      .post("/api/avaturn/avatars/selfie")
+      .set("Cookie", cookies)
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({
+        consentGranted: false,
+        bodyType: "male",
+        imageFrontal: "data:image/jpeg;base64," + "A".repeat(96),
+      });
+    expect(noConsent.status).toBe(400);
+    expect(noConsent.body.error).toBe("CONSENT_OR_INPUT_REQUIRED");
+
+    // SSRF guard rejects non-Avaturn GLB proxy URLs
+    const badProxy = await request(app).get("/api/avaturn/proxy-glb?url=http://169.254.169.254/latest");
+    expect(badProxy.status).toBe(400);
+    expect(badProxy.body.error).toBe("INVALID_AVATURN_GLB_URL");
+
+    // Configured AVATURN_API_KEY orchestrates /users/new -> /avatars/new -> upload -> /sessions/new
+    config.avaturnApiKey = "test-avaturn-secret";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "av-user-1" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ avatar_id: "av-model-9", upload_url: "https://uploads.avaturn.me/u1" }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ url: "https://api.avaturn.me/iframe?s=abc", id: "sess-1" }),
+          { status: 200 }
+        )
+      );
+    setAvaturnFetchForTest(fetchMock as unknown as typeof fetch);
+
+    const okSelfie = await request(app)
+      .post("/api/avaturn/avatars/selfie")
+      .set("Cookie", cookies)
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({
+        consentGranted: true,
+        bodyType: "male",
+        imageFrontal: "data:image/jpeg;base64," + Buffer.from("fake-jpeg-bytes-1234567890".repeat(4)).toString("base64"),
+      });
+
+    expect(okSelfie.status).toBe(201);
+    expect(okSelfie.body.avatarId).toBe("av-model-9");
+    expect(okSelfie.body.userId).toBe("av-user-1");
+    expect(okSelfie.body.sessionUrl).toBe("https://api.avaturn.me/iframe?s=abc");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
 
