@@ -3,6 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createApp } from "./app.js";
 import { config } from "./config/env.js";
 import { setAvaturnFetchForTest } from "./routes/avaturnRoutes.js";
+import { setMetapersonFetchForTest } from "./routes/metapersonRoutes.js";
 import { setOtpMailSenderForTest } from "./services/otpService.js";
 import { resetMemoryStoresForTest } from "./services/supabaseDb.js";
 import { aiClient, javaClient } from "./services/upstreamClients.js";
@@ -14,7 +15,10 @@ describe("ELYRA Node.js Integration Gateway", () => {
     vi.restoreAllMocks();
     setOtpMailSenderForTest(null);
     setAvaturnFetchForTest(null);
+    setMetapersonFetchForTest(null);
     config.avaturnApiKey = "";
+    config.avatarSdkClientId = "";
+    config.avatarSdkClientSecret = "";
     resetMemoryStoresForTest();
   });
 
@@ -258,6 +262,42 @@ describe("ELYRA Node.js Integration Gateway", () => {
     expect(okSelfie.body.userId).toBe("av-user-1");
     expect(okSelfie.body.sessionUrl).toBe("https://api.avaturn.me/iframe?s=abc");
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("validates MetaPerson consent, SSRF GLB proxy allowlist, and OAuth/GLB pipeline", async () => {
+    const statusRes = await request(app).get("/api/metaperson/status");
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.localPipelineReady).toBe(true);
+    expect(statusRes.body.apiConfigured).toBe(false);
+
+    const csrfRes = await request(app).get("/api/auth/csrf");
+    const csrfToken = csrfRes.body.csrfToken;
+    const cookies = csrfRes.headers["set-cookie"];
+
+    const badProxy = await request(app).get("/api/metaperson/proxy-glb?url=http://localhost:8080/x.glb");
+    expect(badProxy.status).toBe(400);
+
+    config.avatarSdkClientId = "mp-client";
+    config.avatarSdkClientSecret = "mp-secret";
+    const mpFetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "mp-oauth-tok" }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "mp-avatar-77", status: "Queued" }), { status: 201 })
+      );
+    setMetapersonFetchForTest(mpFetchMock as unknown as typeof fetch);
+
+    const created = await request(app)
+      .post("/api/metaperson/avatars")
+      .set("Cookie", cookies)
+      .set("X-XSRF-TOKEN", csrfToken)
+      .send({
+        consentGranted: true,
+        photoFrontal: "data:image/jpeg;base64," + "B".repeat(96),
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.avatarCode).toBe("mp-avatar-77");
+    expect(mpFetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

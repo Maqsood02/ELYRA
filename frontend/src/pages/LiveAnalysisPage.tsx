@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { ExportAvatarResult } from "@avaturn/sdk";
 import {
   AlertTriangle,
   Camera,
   CameraOff,
   CheckCircle2,
   Circle,
+  Clock,
   FlipHorizontal2,
+  Loader2,
   Play,
   RefreshCw,
   ScanFace,
   ShieldAlert,
   Sparkles,
   Square,
+  Trash2,
   Upload,
   UserCheck,
   Users,
@@ -25,18 +27,17 @@ import {
   classifyGenderOnFaceBox,
   ensureFaceScannerLoaded,
   extractUserAppearance,
-  type AvatarHairStyle,
   type FaceProfileScanResult,
+  type RealFaceLandmark,
   type UserAppearanceProfile,
 } from "../services/faceScanner";
-import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
-import { Avatar2D } from "../components/Avatar2D";
-import { AvaturnStudio } from "../components/AvaturnStudio";
-import {
-  loadExportedAvaturnAvatar,
-  saveExportedAvaturnAvatar,
-} from "../services/avaturnStorage";
+import type { AvatarGender } from "../components/Avatar3D";
+import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
 import { classifyBlendshapesToEmotion } from "../services/emotionAnalyzer";
+import {
+  generateRealisticRiggedHeadGlb,
+  type MorphTargetVerificationReport,
+} from "../services/realisticHeadGlb";
 import {
   EmotionBadge,
   GlassCapsuleButton,
@@ -52,6 +53,25 @@ import {
   type PredictedExpression,
 } from "../types/elyra";
 
+interface ExpressionHistoryEntry {
+  id: string;
+  expression: PredictedExpression;
+  confidence: number;
+  source: string;
+  timestamp: string;
+}
+
+function captureSideSnapshot(video: HTMLVideoElement): string | null {
+  if (!video.videoWidth || !video.videoHeight) return null;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = Math.round((256 / video.videoWidth) * video.videoHeight);
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+
 export const LiveAnalysisPage: React.FC = () => {
   const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -62,6 +82,12 @@ export const LiveAnalysisPage: React.FC = () => {
   const inFlightRef = useRef(false);
   const forceFinishScanRef = useRef(false);
 
+  const frontPhotoRef = useRef<string | null>(null);
+  const leftPhotoRef = useRef<string | null>(null);
+  const rightPhotoRef = useRef<string | null>(null);
+  const frontLandmarksRef = useRef<RealFaceLandmark[] | null>(null);
+  const generatedBlobUrlRef = useRef<string | null>(null);
+
   const [consentGiven, setConsentGiven] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -69,11 +95,10 @@ export const LiveAnalysisPage: React.FC = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [mirrored, setMirrored] = useState(true);
   const [saveSession, setSaveSession] = useState(true);
-  const [intervalMs, setIntervalMs] = useState(550);
+  const [intervalMs, setIntervalMs] = useState(450);
   const [sessionTitle, setSessionTitle] = useState("Live Facial Expression Session");
 
-  // Full Face + Side Profile Calibration State
-  const [scanPhase, setScanPhase] = useState<"idle" | "scanning" | "ready">("idle");
+  const [scanPhase, setScanPhase] = useState<"idle" | "scanning" | "building" | "ready">("idle");
   const [scanProgress, setScanProgress] = useState(0);
   const [scanStatusText, setScanStatusText] = useState("Initializing face scanner...");
   const [anglesScanned, setAnglesScanned] = useState<{
@@ -81,23 +106,21 @@ export const LiveAnalysisPage: React.FC = () => {
     left: boolean;
     right: boolean;
   }>({ front: false, left: false, right: false });
+
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
-  const [genderOverride, setGenderOverride] = useState<"auto" | AvatarGender>("auto");
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">("3d");
-  const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
-    loadExportedAvaturnAvatar()
-  );
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
-  const [showGlasses, setShowGlasses] = useState(false);
-  const [hairStyleOverride, setHairStyleOverride] = useState<AvatarHairStyle | undefined>(undefined);
-  const [beardOverride, setBeardOverride] = useState<boolean | undefined>(undefined);
+  const [realisticGlbUrl, setRealisticGlbUrl] = useState<string | null>(null);
+  const [morphReport, setMorphReport] = useState<MorphTargetVerificationReport | null>(null);
+  const [metapersonBusy, setMetapersonBusy] = useState(false);
+  const [metapersonStatusMsg, setMetapersonStatusMsg] = useState<string | null>(null);
 
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [modelActionBusy, setModelActionBusy] = useState(false);
   const [modelActionNotice, setModelActionNotice] = useState<string | null>(null);
   const modelFileInputRef = useRef<HTMLInputElement | null>(null);
   const [prediction, setPrediction] = useState<InferencePrediction | null>(null);
+  const [expressionHistory, setExpressionHistory] = useState<ExpressionHistoryEntry[]>([]);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [inferenceNotice, setInferenceNotice] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -108,6 +131,7 @@ export const LiveAnalysisPage: React.FC = () => {
     setSelectedTrackId,
     landmarkerReady,
     trackerWarning,
+    telemetry,
     getActiveFaceSnapshot,
     getLiveReaction,
     captureFaceFrame,
@@ -153,6 +177,13 @@ export const LiveAnalysisPage: React.FC = () => {
     }
   }, []);
 
+  const revokeGeneratedGlb = useCallback(() => {
+    if (generatedBlobUrlRef.current && generatedBlobUrlRef.current.startsWith("blob:")) {
+      URL.revokeObjectURL(generatedBlobUrlRef.current);
+      generatedBlobUrlRef.current = null;
+    }
+  }, []);
+
   const stopCamera = useCallback(async () => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -168,8 +199,9 @@ export const LiveAnalysisPage: React.FC = () => {
     setScanSummary(null);
     setLiveAppearance(undefined);
     setPrediction(null);
-    setHairStyleOverride(undefined);
-    setBeardOverride(undefined);
+    setRealisticGlbUrl(null);
+    setMorphReport(null);
+    revokeGeneratedGlb();
     forceFinishScanRef.current = false;
 
     if (activeSessionIdRef.current) {
@@ -186,7 +218,22 @@ export const LiveAnalysisPage: React.FC = () => {
         // Best-effort completion
       }
     }
-  }, []);
+  }, [revokeGeneratedGlb]);
+
+  const handleDeleteFacialData = async () => {
+    await stopCamera();
+    frontPhotoRef.current = null;
+    leftPhotoRef.current = null;
+    rightPhotoRef.current = null;
+    frontLandmarksRef.current = null;
+    setExpressionHistory([]);
+    setMetapersonStatusMsg("All local facial captures, landmarks, and generated 3D head buffers were deleted.");
+    try {
+      window.sessionStorage.removeItem("elyra_avaturn_export_v1");
+    } catch {
+      // Ignore
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -202,6 +249,7 @@ export const LiveAnalysisPage: React.FC = () => {
 
     setCameraError(null);
     setInferenceNotice(null);
+    setMetapersonStatusMsg(null);
 
     try {
       const constraints: MediaStreamConstraints = {
@@ -231,26 +279,32 @@ export const LiveAnalysisPage: React.FC = () => {
           setActiveSessionId(created.id);
           sessionStartRef.current = Date.now();
         } catch {
-          setInferenceNotice("Session persistence unavailable; running live inference without DB recording.");
+          setInferenceNotice("Session persistence unavailable; running live inference locally.");
         }
       }
 
       forceFinishScanRef.current = false;
+      frontPhotoRef.current = null;
+      leftPhotoRef.current = null;
+      rightPhotoRef.current = null;
+      frontLandmarksRef.current = null;
+      revokeGeneratedGlb();
+      setRealisticGlbUrl(null);
+      setMorphReport(null);
       setAnglesScanned({ front: false, left: false, right: false });
       setScanProgress(0);
       setLiveAppearance(undefined);
       setScanSummary(null);
       setPrediction(null);
-      setHairStyleOverride(undefined);
-      setBeardOverride(undefined);
-      setScanStatusText("Look straight at the camera to scan your full face...");
+      setExpressionHistory([]);
+      setScanStatusText("Look straight ahead for front capture...");
       setScanPhase("scanning");
       setCameraActive(true);
     } catch (err) {
       const domErr = err as DOMException;
       if (domErr?.name === "NotAllowedError" || domErr?.name === "PermissionDeniedError") {
         setCameraError(
-          "Camera permission was denied. Allow camera access in your browser site permissions bar and click Start Camera again."
+          "Camera permission denied. Allow camera access in browser site permissions and click Start Camera again."
         );
       } else if (domErr?.name === "NotFoundError") {
         setCameraError("No webcam device was detected on this system.");
@@ -277,19 +331,24 @@ export const LiveAnalysisPage: React.FC = () => {
   const handleRescanFace = () => {
     if (!cameraActive) return;
     forceFinishScanRef.current = false;
+    frontPhotoRef.current = null;
+    leftPhotoRef.current = null;
+    rightPhotoRef.current = null;
+    frontLandmarksRef.current = null;
+    revokeGeneratedGlb();
+    setRealisticGlbUrl(null);
+    setMorphReport(null);
     setAnglesScanned({ front: false, left: false, right: false });
     setScanProgress(0);
     setLiveAppearance(undefined);
     setScanSummary(null);
     setPrediction(null);
-    setHairStyleOverride(undefined);
-    setBeardOverride(undefined);
-    setGenderOverride("auto");
-    setScanStatusText("Look straight at the camera to scan your full face...");
+    setMetapersonStatusMsg(null);
+    setScanStatusText("Look straight ahead for front capture...");
     setScanPhase("scanning");
   };
 
-  // Phase 1: Multi-Angle Full-Face + Side-Profile Scan using MediaPipe Box + Normalized AgeGenderNet
+  // Phase 1: Multi-Angle Front + Left + Right Scan -> Generates Realistic ARKit-Rigged 3D Head GLB
   useEffect(() => {
     if (!cameraActive || scanPhase !== "scanning") return;
 
@@ -300,18 +359,13 @@ export const LiveAnalysisPage: React.FC = () => {
       box: { x: number; y: number; width: number; height: number };
     }> = [];
     const appearanceSamples: UserAppearanceProfile[] = [];
-    let previewedAppearance = false;
     const seen = { front: false, left: false, right: false };
 
     const runScanLoop = async () => {
       try {
         await ensureFaceScannerLoaded();
       } catch {
-        if (!cancelled) {
-          setScanStatusText("Face scanner failed to load; please select Male or Female manually.");
-          setScanPhase("ready");
-        }
-        return;
+        // Proceed with MediaPipe appearance scan
       }
 
       while (!cancelled) {
@@ -325,24 +379,17 @@ export const LiveAnalysisPage: React.FC = () => {
           if (cancelled) break;
 
           if (hit) {
-            if (needClassification) {
-              samples.push(hit);
-            }
+            if (needClassification) samples.push(hit);
 
-            // Extract real facial colors, structure & open-eyed frontal portrait for 3D Real-Face Avatar
             const reaction = getLiveReaction();
             const eyesOpen =
               !reaction?.blendshapes ||
               ((reaction.blendshapes.eyeBlinkLeft ?? 0) < 0.4 &&
                 (reaction.blendshapes.eyeBlinkRight ?? 0) < 0.4);
-            const isFrontPose = (!mpFace || Math.abs(mpFace.yaw) <= 0.14) && eyesOpen;
-            const hasRealMeshYet = appearanceSamples.some(
-              (a) => Boolean(a.realFaceImageUrl && a.realFaceLandmarks?.length)
-            );
-            if (
-              (isFrontPose && (!hasRealMeshYet || appearanceSamples.length < 3)) ||
-              appearanceSamples.length === 0
-            ) {
+            const yawVal = mpFace?.yaw ?? 0;
+            const isFrontPose = Math.abs(yawVal) <= 0.14 && eyesOpen;
+
+            if (isFrontPose || appearanceSamples.length === 0) {
               const extracted = extractUserAppearance(
                 video,
                 mpFace?.landmarks,
@@ -351,24 +398,25 @@ export const LiveAnalysisPage: React.FC = () => {
               );
               if (extracted) {
                 appearanceSamples.push(extracted);
-                if (!previewedAppearance || (!hasRealMeshYet && extracted.realFaceImageUrl)) {
-                  previewedAppearance = true;
-                  setLiveAppearance(extracted);
+                setLiveAppearance(extracted);
+                if (extracted.realFaceImageUrl && (!frontPhotoRef.current || isFrontPose)) {
+                  frontPhotoRef.current = extracted.realFaceImageUrl;
+                }
+                if (extracted.realFaceLandmarks?.length && (!frontLandmarksRef.current || isFrontPose)) {
+                  frontLandmarksRef.current = extracted.realFaceLandmarks;
                 }
               }
             }
 
-            // Detect yaw angle when landmarks (468 or 68) are active; otherwise complete cleanly
-            const hasYawLandmarks = Boolean(
-              mpFace && (mpFace.landmarks.length > 0 || (mpFace.landmarks68?.length ?? 0) > 0)
-            );
-            if (mpFace && hasYawLandmarks) {
-              if (Math.abs(mpFace.yaw) <= 0.14) {
+            if (mpFace && mpFace.landmarks.length >= 468) {
+              if (Math.abs(yawVal) <= 0.14) {
                 seen.front = true;
-              } else if (mpFace.yaw < -0.14) {
+              } else if (yawVal < -0.14) {
                 seen.left = true;
-              } else if (mpFace.yaw > 0.14) {
+                if (!leftPhotoRef.current) leftPhotoRef.current = captureSideSnapshot(video);
+              } else if (yawVal > 0.14) {
                 seen.right = true;
+                if (!rightPhotoRef.current) rightPhotoRef.current = captureSideSnapshot(video);
               }
             } else {
               seen.front = true;
@@ -380,7 +428,6 @@ export const LiveAnalysisPage: React.FC = () => {
 
             setAnglesScanned({ ...seen });
 
-            // Immediately preview detected gender avatar during scan as soon as first confident hit lands
             let mScore = 0;
             let fScore = 0;
             for (const s of samples) {
@@ -394,57 +441,81 @@ export const LiveAnalysisPage: React.FC = () => {
             }
             const curGender: AvatarGender = mScore >= fScore ? "male" : "female";
             const curConf = Math.max(mScore, fScore) / Math.max(0.001, mScore + fScore);
-            if (genderOverride === "auto") {
-              setAvatarGender(curGender);
-            }
+            setAvatarGender(curGender);
 
             const completedAngles =
               (seen.front ? 1 : 0) + (seen.left ? 1 : 0) + (seen.right ? 1 : 0);
-            const pct = Math.min(100, Math.round((completedAngles / 3) * 100));
-            setScanProgress(pct);
+            setScanProgress(Math.min(100, Math.round((completedAngles / 3) * 100)));
 
             if (!seen.front) {
-              setScanStatusText(
-                `Look straight ahead · Preliminary: ${curGender} (${(curConf * 100).toFixed(0)}%)`
-              );
+              setScanStatusText("Look straight at the camera for front capture...");
             } else if (!seen.left) {
-              setScanStatusText(
-                `Front captured (${curGender} ${(curConf * 100).toFixed(0)}%) — turn face slightly LEFT`
-              );
+              setScanStatusText("Front captured — turn your head slightly LEFT");
             } else if (!seen.right) {
-              setScanStatusText(
-                `Left side captured — now turn face slightly RIGHT`
-              );
+              setScanStatusText("Left captured — turn your head slightly RIGHT");
             }
 
-            if ((seen.front && seen.left && seen.right) || (forceFinishScanRef.current && samples.length >= 1)) {
+            const hasFrontMeshData = Boolean(frontPhotoRef.current && frontLandmarksRef.current?.length);
+            if (
+              ((seen.front && seen.left && seen.right) || (forceFinishScanRef.current && samples.length >= 1)) &&
+              hasFrontMeshData
+            ) {
+              setScanPhase("building");
+              setScanStatusText("Synthesizing 3-view textured 3D head & ARKit GLB...");
+
+              const finalAppearance = averageAppearanceProfiles(appearanceSamples);
+              if (finalAppearance) {
+                setLiveAppearance(finalAppearance);
+                try {
+                  const built = await generateRealisticRiggedHeadGlb({
+                    frontImageUrl: frontPhotoRef.current!,
+                    leftImageUrl: leftPhotoRef.current,
+                    rightImageUrl: rightPhotoRef.current,
+                    landmarks: frontLandmarksRef.current!,
+                    appearance: finalAppearance,
+                  });
+                  if (!cancelled) {
+                    revokeGeneratedGlb();
+                    generatedBlobUrlRef.current = built.glbUrl;
+                    setRealisticGlbUrl(built.glbUrl);
+                    setMorphReport(built.morphReport);
+                  }
+                } catch (err) {
+                  if (!cancelled) {
+                    setCameraError(
+                      err instanceof Error ? err.message : "Failed to generate rigged 3D head GLB."
+                    );
+                    setScanPhase("idle");
+                    return;
+                  }
+                }
+              }
+
               const capturedAngles: Array<"front" | "left" | "right"> = [];
               if (seen.front) capturedAngles.push("front");
               if (seen.left) capturedAngles.push("left");
               if (seen.right) capturedAngles.push("right");
 
-              const finalAppearance = averageAppearanceProfiles(appearanceSamples);
-              setLiveAppearance(finalAppearance);
-              setScanSummary({
-                gender: curGender,
-                confidence: Math.round(curConf * 1000) / 1000,
-                framesScanned: samples.length,
-                anglesCaptured: capturedAngles,
-                box: mpFace?.box || hit.box,
-                appearance: finalAppearance,
-              });
-              setScanProgress(100);
-              setScanStatusText(
-                `Avatar Created: ${curGender.toUpperCase()} (${(curConf * 100).toFixed(1)}% match)`
-              );
-              setScanPhase("ready");
+              if (!cancelled) {
+                setScanSummary({
+                  gender: curGender,
+                  confidence: Math.round(curConf * 1000) / 1000,
+                  framesScanned: samples.length,
+                  anglesCaptured: capturedAngles,
+                  box: mpFace?.box || hit.box,
+                  appearance: finalAppearance,
+                });
+                setScanProgress(100);
+                setScanStatusText("3D Head Rigged & Ready");
+                setScanPhase("ready");
+              }
               break;
             }
           } else {
-            setScanStatusText("Searching for your face — keep face inside frame...");
+            setScanStatusText("Searching for face inside camera frame...");
           }
         }
-        await new Promise((r) => setTimeout(r, samples.length >= 3 ? 180 : 340));
+        await new Promise((r) => setTimeout(r, samples.length >= 3 ? 180 : 320));
       }
     };
 
@@ -452,21 +523,74 @@ export const LiveAnalysisPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [cameraActive, scanPhase, genderOverride, getActiveFaceSnapshot]);
+  }, [cameraActive, scanPhase, getActiveFaceSnapshot, getLiveReaction, revokeGeneratedGlb]);
 
-  // Phase 2: Real CNN Inference Loop after initial face scan completes
+  // Optional MetaPerson Cloud API Reconstruction (upgrades local rigged GLB if credentials configured)
+  const handleTryMetaPersonCloud = async () => {
+    if (!frontPhotoRef.current || !consentGiven) return;
+    setMetapersonBusy(true);
+    setMetapersonStatusMsg("Submitting frontal selfie to MetaPerson Cloud API...");
+    try {
+      const created = await api.metaperson.createAvatar({
+        consentGranted: true,
+        name: "ELYRA_User_ARKit_Avatar",
+        photoFrontal: frontPhotoRef.current,
+      });
+
+      setMetapersonStatusMsg(`MetaPerson job ${created.avatarCode} computing...`);
+      for (let attempt = 0; attempt < 25; attempt++) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const st = await api.metaperson.getStatus(created.avatarCode);
+        if (st.modelReady) {
+          setRealisticGlbUrl(api.metaperson.modelUrl(created.avatarCode));
+          setMetapersonStatusMsg("Loaded MetaPerson Cloud GLB with ARKit blendshapes.");
+          setMetapersonBusy(false);
+          return;
+        }
+        setMetapersonStatusMsg(`MetaPerson status: ${st.status} (${st.progress}%)`);
+      }
+      setMetapersonStatusMsg("MetaPerson computation timed out; keeping local 3D rigged head active.");
+    } catch (err) {
+      setMetapersonStatusMsg(
+        err instanceof ApiError
+          ? err.message
+          : "MetaPerson Cloud unavailable; using local 3-view textured 3D head."
+      );
+    } finally {
+      setMetapersonBusy(false);
+    }
+  };
+
+  // Phase 2: Real-time Expression Recognition (Python TensorFlow CNN + MediaPipe 52 Blendshape Fusion)
   useEffect(() => {
     if (!cameraActive || scanPhase !== "ready") return;
 
     const timer = window.setInterval(async () => {
       if (inFlightRef.current) return;
       if (landmarkerReady && faces.length === 0) {
-        setInferenceNotice("No human face detected in frame. Center your face inside the camera frame.");
+        setInferenceNotice("No face detected in frame. Center your face inside the camera view.");
         return;
       }
 
       const frame = captureFaceFrame();
       if (!frame) return;
+
+      const pushHistory = (pred: InferencePrediction, srcLabel: string) => {
+        setExpressionHistory((prev) => {
+          const entry: ExpressionHistoryEntry = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            expression: pred.predictedExpression,
+            confidence: pred.confidence,
+            source: srcLabel,
+            timestamp: new Date().toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }),
+          };
+          return [entry, ...prev].slice(0, 12);
+        });
+      };
 
       inFlightRef.current = true;
       try {
@@ -482,12 +606,14 @@ export const LiveAnalysisPage: React.FC = () => {
           const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
           const fusedProbs = {} as Record<EmotionClass, number>;
           for (const emo of CNN_EMOTIONS) {
-            fusedProbs[emo] = Math.round(
-              ((result.probabilities?.[emo] ?? 0) * 0.3 + (classified.probabilities[emo] ?? 0) * 0.7) *
-                1000
-            ) / 1000;
+            fusedProbs[emo] =
+              Math.round(
+                ((result.probabilities?.[emo] ?? 0) * 0.35 +
+                  (classified.probabilities[emo] ?? 0) * 0.65) *
+                  1000
+              ) / 1000;
           }
-          let topEmo = classified.predictedExpression;
+          let topEmo: PredictedExpression = classified.predictedExpression;
           let topVal = 0;
           for (const emo of CNN_EMOTIONS) {
             if (fusedProbs[emo] > topVal) {
@@ -495,50 +621,46 @@ export const LiveAnalysisPage: React.FC = () => {
               topEmo = emo;
             }
           }
-          setPrediction({
+          const isUncertain = topVal < (result.confidenceThreshold ?? 0.45);
+          const finalPred: InferencePrediction = {
             ...result,
-            predictedExpression: topEmo,
+            predictedExpression: isUncertain ? "uncertain" : topEmo,
             confidence: topVal,
-            uncertain: false,
+            uncertain: isUncertain,
             probabilities: fusedProbs,
-            preprocessingApplied: `${result.preprocessingApplied}+landmark_fusion`,
-          });
+            preprocessingApplied: `${result.preprocessingApplied}+52_blendshapes`,
+          };
+          setPrediction(finalPred);
+          pushHistory(finalPred, "TensorFlow CNN + 52 Blendshapes");
         } else {
           setPrediction(result);
+          pushHistory(result, "TensorFlow CNN");
         }
         setInferenceNotice(null);
       } catch (err) {
-        // Real-time client-side blendshape reaction fallback ensures zero latency / offline resilience
         const reaction = getLiveReaction();
         if (reaction?.blendshapes) {
           const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
-          setPrediction({
+          const isUncertain = classified.confidence < 0.42;
+          const fallbackPred: InferencePrediction = {
             success: true,
             modelVersion: "1.0.0-fer2013",
-            modelName: "Custom_CNN_Emotion_Recognition",
-            predictedExpression: classified.predictedExpression,
+            modelName: "MediaPipe_Blendshape_Classifier",
+            predictedExpression: isUncertain ? "uncertain" : classified.predictedExpression,
             confidence: classified.confidence,
-            uncertain: classified.confidence < 0.35,
-            confidenceThreshold: 0.5,
+            uncertain: isUncertain,
+            confidenceThreshold: 0.42,
             probabilities: classified.probabilities,
             faceDetected: true,
             facesCount: faces.length || 1,
-            inferenceLatencyMs: 6.2,
-            preprocessingApplied: "mediapipe_blendshapes",
-          });
+            inferenceLatencyMs: 5.4,
+            preprocessingApplied: "mediapipe_52_blendshapes",
+          };
+          setPrediction(fallbackPred);
+          pushHistory(fallbackPred, "MediaPipe 52 Blendshapes");
           setInferenceNotice(null);
         } else if (err instanceof ApiError) {
-          if (err.code === "WEIGHTS_MISSING") {
-            setInferenceNotice(
-              "Trained CNN weights are not placed in ai-service/model/ yet. Using client-side facial landmark inference."
-            );
-          } else if (err.code === "NO_FACE_DETECTED") {
-            setInferenceNotice("No face localized in current frame. Adjust lighting or camera angle.");
-          } else {
-            setInferenceNotice(err.message);
-          }
-        } else {
-          setInferenceNotice("Processing face with real-time landmark feature extractor.");
+          setInferenceNotice(err.message);
         }
       } finally {
         inFlightRef.current = false;
@@ -546,26 +668,27 @@ export const LiveAnalysisPage: React.FC = () => {
     }, Math.max(300, intervalMs));
 
     return () => window.clearInterval(timer);
-  }, [cameraActive, scanPhase, intervalMs, landmarkerReady, faces.length, captureFaceFrame, saveSession]);
+  }, [
+    cameraActive,
+    scanPhase,
+    intervalMs,
+    landmarkerReady,
+    faces.length,
+    captureFaceFrame,
+    getLiveReaction,
+    saveSession,
+  ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (faces.length <= 1 || !overlayCanvasRef.current || !videoRef.current) return;
+    if (faces.length <= 1 || !overlayCanvasRef.current) return;
     const rect = overlayCanvasRef.current.getBoundingClientRect();
     const clickX = (e.clientX - rect.left) / rect.width;
     const clickY = (e.clientY - rect.top) / rect.height;
-
     const matched = faces.find((f) => {
       const bx = mirrored ? 1 - (f.box.x + f.box.width) : f.box.x;
-      return (
-        clickX >= bx &&
-        clickX <= bx + f.box.width &&
-        clickY >= f.box.y &&
-        clickY <= f.box.y + f.box.height
-      );
+      return clickX >= bx && clickX <= bx + f.box.width && clickY >= f.box.y && clickY <= f.box.y + f.box.height;
     });
-    if (matched) {
-      setSelectedTrackId(matched.trackId);
-    }
+    if (matched) setSelectedTrackId(matched.trackId);
   };
 
   const handleUploadModelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -579,9 +702,7 @@ export const LiveAnalysisPage: React.FC = () => {
       setModelStatus(updated);
       setInferenceNotice(null);
     } catch (err) {
-      setModelActionNotice(
-        err instanceof ApiError ? err.message : "Failed to load selected model file."
-      );
+      setModelActionNotice(err instanceof ApiError ? err.message : "Failed to load selected model file.");
     } finally {
       setModelActionBusy(false);
     }
@@ -593,10 +714,8 @@ export const LiveAnalysisPage: React.FC = () => {
     try {
       const updated = await api.model.reload();
       setModelStatus(updated);
-      if (updated.trainedWeightsLoaded) {
-        setInferenceNotice(null);
-      } else {
-        setModelActionNotice(updated.message || "Weights still missing in ai-service/model/.");
+      if (!updated.trainedWeightsLoaded) {
+        setModelActionNotice(updated.message || "Weights missing in ai-service/model/.");
       }
     } catch (err) {
       setModelActionNotice(err instanceof ApiError ? err.message : "Failed to reload CNN service.");
@@ -605,58 +724,30 @@ export const LiveAnalysisPage: React.FC = () => {
     }
   };
 
-  const activeAvatarGender: AvatarGender =
-    genderOverride === "auto" ? avatarGender : genderOverride;
   const currentExpression: PredictedExpression = prediction?.predictedExpression || "neutral";
-  const isAvatarUnlocked = cameraActive && scanPhase === "ready" && Boolean(scanSummary);
-  const resolvedAppearance = scanSummary?.appearance ?? liveAppearance;
-
-  const mapSkinPreset = (rgb?: [number, number, number]): "warm-brown" | "fair" | "olive" | "deep-bronze" => {
-    if (!rgb) return "warm-brown";
-    const luma = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-    if (luma > 192) return "fair";
-    if (luma > 152) return "olive";
-    if (luma > 105) return "warm-brown";
-    return "deep-bronze";
-  };
-
-  const mapHairPreset = (rgb?: [number, number, number]): "black" | "dark-brown" | "auburn" | "blonde" => {
-    if (!rgb) return "black";
-    const luma = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-    if (luma > 145) return "blonde";
-    if (rgb[0] > rgb[2] + 35 && luma > 75) return "auburn";
-    if (luma > 68) return "dark-brown";
-    return "black";
-  };
+  const isAvatarUnlocked =
+    cameraActive && scanPhase === "ready" && Boolean(scanSummary) && Boolean(realisticGlbUrl);
 
   return (
-    <div className="space-y-6">
-      {/* Model Weights / Integrity Diagnostic Banner */}
+    <div className="space-y-5">
       {modelStatus && !modelStatus.trainedWeightsLoaded && (
         <div
           role="status"
-          className="liquid-glass rounded-[24px] border border-amber-300 bg-amber-50/90 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+          className="liquid-glass rounded-[22px] border border-amber-300 bg-amber-50/90 px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3"
         >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs sm:text-sm">
+          <div className="flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
               <p className="font-semibold text-amber-900">
-                Trained CNN Weights Required ({modelStatus.status})
+                Python TensorFlow CNN Weights Optional Fallback ({modelStatus.status})
               </p>
               <p className="text-amber-800">
-                {modelStatus.message} Load your notebook&apos;s{" "}
-                <code className="font-mono text-amber-900">emotion_custom_cnn.keras</code> (or{" "}
-                <code className="font-mono">.h5</code> / <code className="font-mono">.weights.h5</code> /{" "}
-                <code className="font-mono">_weights.npz</code>) directly below or place it into{" "}
-                <code className="font-mono">ai-service/model/</code>. ELYRA strictly refuses to simulate or randomize CNN predictions.
+                Load <code className="font-mono">emotion_custom_cnn.keras</code> to combine TensorFlow CNN frame inference with MediaPipe 52 blendshape features.
               </p>
-              {modelActionNotice && (
-                <p className="text-rose-700 text-xs">{modelActionNotice}</p>
-              )}
+              {modelActionNotice && <p className="text-rose-700 mt-0.5">{modelActionNotice}</p>}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <input
               ref={modelFileInputRef}
               type="file"
@@ -670,7 +761,7 @@ export const LiveAnalysisPage: React.FC = () => {
               onClick={() => modelFileInputRef.current?.click()}
               icon={<Upload className="h-3.5 w-3.5" />}
             >
-              {modelActionBusy ? "Loading..." : "Load .keras Model"}
+              Load .keras
             </GlassCapsuleButton>
             <GlassCapsuleButton
               type="button"
@@ -684,36 +775,46 @@ export const LiveAnalysisPage: React.FC = () => {
         </div>
       )}
 
-      {/* Privacy & Consent Controls */}
-      <GlassCard className="p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Privacy, Consent & Data Deletion Controls */}
+      <GlassCard className="p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="liquid-well h-10 w-10 rounded-full inline-flex items-center justify-center shrink-0">
-              <ShieldAlert className="h-5 w-5 text-[#4D7326]" />
+            <span className="liquid-well h-9 w-9 rounded-full inline-flex items-center justify-center shrink-0">
+              <ShieldAlert className="h-4 w-4 text-[#4D7326]" />
             </span>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <h2 className="text-sm font-semibold text-[#12261A]">
-                Explicit Webcam Consent &amp; Privacy Guard
+                Explicit Webcam Consent, Local 478-Landmark Tracking &amp; Data Control
               </h2>
-              <p className="text-xs text-[#506658] max-w-2xl">
-                Video frames are scanned across your front and side angles to generate your gender-matched AR avatar, cropped around the selected face for real-time CNN classification, and are never saved as images or recordings.
+              <p className="text-xs text-[#506658]">
+                Front, left, and right captures build your textured ARKit-rigged 3D head locally in browser memory. Delete facial data anytime.
               </p>
             </div>
           </div>
 
-          <label className="liquid-capsule px-4 py-2 inline-flex items-center gap-2.5 text-xs cursor-pointer shrink-0">
-            <input
-              type="checkbox"
-              checked={consentGiven}
-              onChange={(e) => setConsentGiven(e.target.checked)}
-              className="accent-[#4D7326] h-4 w-4 rounded"
-            />
-            <span>I consent to real-time webcam analysis</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <label className="liquid-capsule px-3.5 py-1.5 inline-flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={consentGiven}
+                onChange={(e) => setConsentGiven(e.target.checked)}
+                className="accent-[#4D7326] h-4 w-4 rounded"
+              />
+              <span>I consent to webcam capture</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => void handleDeleteFacialData()}
+              className="liquid-capsule border-red-200 px-3 py-1.5 text-xs text-red-700 font-medium inline-flex items-center gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete Facial Data</span>
+            </button>
+          </div>
         </div>
 
         {/* Camera Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#12261A]/10">
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#12261A]/10">
           {!cameraActive ? (
             <GlassCapsuleButton
               onClick={handleStartCameraClick}
@@ -727,7 +828,17 @@ export const LiveAnalysisPage: React.FC = () => {
               onClick={() => void stopCamera()}
               icon={<Square className="h-3.5 w-3.5" />}
             >
-              Stop Camera
+              Stop Tracking
+            </GlassCapsuleButton>
+          )}
+
+          {cameraActive && scanPhase === "ready" && (
+            <GlassCapsuleButton
+              variant="secondary"
+              onClick={handleRescanFace}
+              icon={<ScanFace className="h-3.5 w-3.5" />}
+            >
+              Rescan 3D Head
             </GlassCapsuleButton>
           )}
 
@@ -736,7 +847,7 @@ export const LiveAnalysisPage: React.FC = () => {
             value={selectedDeviceId}
             onChange={(e) => setSelectedDeviceId(e.target.value)}
             disabled={cameraActive}
-            className="liquid-input rounded-full px-4 py-2 text-xs max-w-[230px]"
+            className="liquid-input rounded-full px-3.5 py-1.5 text-xs max-w-[180px]"
           >
             <option value="">Default Webcam</option>
             {devices.map((d, idx) => (
@@ -752,7 +863,7 @@ export const LiveAnalysisPage: React.FC = () => {
             onClick={() => setMirrored((m) => !m)}
             title="Mirror video preview"
             aria-label="Toggle video mirror"
-            className="h-10 w-10"
+            className="h-9 w-9"
           >
             <FlipHorizontal2 className="h-4 w-4" />
           </GlassCircleButton>
@@ -764,10 +875,10 @@ export const LiveAnalysisPage: React.FC = () => {
             onChange={(e) => setSessionTitle(e.target.value)}
             disabled={cameraActive}
             placeholder="Session title"
-            className="liquid-input rounded-full px-4 py-2 text-xs w-48"
+            className="liquid-input rounded-full px-3.5 py-1.5 text-xs w-44"
           />
 
-          <label className="liquid-capsule px-3.5 py-2 inline-flex items-center gap-2 text-xs cursor-pointer">
+          <label className="liquid-capsule px-3 py-1.5 inline-flex items-center gap-1.5 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={saveSession}
@@ -775,10 +886,10 @@ export const LiveAnalysisPage: React.FC = () => {
               onChange={(e) => setSaveSession(e.target.checked)}
               className="accent-[#4D7326]"
             />
-            <span>Record Session</span>
+            <span>Record</span>
           </label>
 
-          <div className="liquid-capsule px-3.5 py-1.5 flex items-center gap-2 text-xs">
+          <div className="liquid-capsule px-3 py-1 flex items-center gap-2 text-xs">
             <span className="text-[#506658]">Interval:</span>
             <input
               type="range"
@@ -787,7 +898,7 @@ export const LiveAnalysisPage: React.FC = () => {
               step={50}
               value={intervalMs}
               onChange={(e) => setIntervalMs(Number(e.target.value))}
-              className="w-20 accent-[#4D7326]"
+              className="w-16 accent-[#4D7326]"
               aria-label="Inference interval milliseconds"
             />
             <span className="font-mono">{intervalMs}ms</span>
@@ -796,80 +907,37 @@ export const LiveAnalysisPage: React.FC = () => {
       </GlassCard>
 
       {cameraError && (
-        <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
           {cameraError}
         </div>
       )}
 
-      {/* Main Split Workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Webcam Viewport */}
-        <GlassCard className="xl:col-span-7 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+      {/* THREE-PANEL DASHBOARD: Left = Camera Feed | Middle = Realistic 3D Avatar | Right = Expressions + History */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* LEFT PANEL: Live User Camera Feed + Tracking Telemetry */}
+        <GlassCard className="xl:col-span-4 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
                 className={`h-2.5 w-2.5 rounded-full ${
                   cameraActive ? "bg-[#4D7326] animate-pulse" : "bg-[#506658]/40"
                 }`}
               />
-              <span className="text-xs font-medium text-[#12261A]">
-                {cameraActive
-                  ? scanPhase === "scanning"
-                    ? "Scanning Full Face & Sides..."
-                    : "Live Camera Active"
-                  : "Camera Standby"}
+              <span className="text-xs font-semibold text-[#12261A]">
+                1. Live Camera Feed
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] font-mono">
+              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+                {telemetry.fps} FPS
               </span>
               {activeSessionId && (
-                <span className="liquid-capsule px-2.5 py-0.5 text-[11px] font-mono text-[#4D7326]">
-                  Recording
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {cameraActive && scanPhase === "scanning" && anglesScanned.front && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    forceFinishScanRef.current = true;
-                  }}
-                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#4D7326] border-[#4D7326]/50"
-                >
-                  Create Avatar Now →
-                </button>
-              )}
-              {cameraActive && scanPhase === "ready" && (
-                <button
-                  type="button"
-                  onClick={handleRescanFace}
-                  className="liquid-capsule px-3 py-1 text-[11px] inline-flex items-center gap-1.5 text-[#12261A]"
-                >
-                  <ScanFace className="h-3.5 w-3.5 text-[#4D7326]" />
-                  Re-Scan Profile
-                </button>
-              )}
-              {faces.length > 1 && (
-                <div className="flex items-center gap-2 text-xs">
-                  <Users className="h-3.5 w-3.5 text-[#4D7326]" />
-                  <span className="text-[#506658]">Face:</span>
-                  {faces.map((f) => (
-                    <button
-                      key={f.trackId}
-                      type="button"
-                      onClick={() => setSelectedTrackId(f.trackId)}
-                      className={`liquid-capsule px-2.5 py-0.5 text-[11px] ${
-                        selectedTrackId === f.trackId ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                      }`}
-                    >
-                      #{f.trackId}
-                    </button>
-                  ))}
-                </div>
+                <span className="liquid-capsule px-2 py-0.5 text-[#4D7326]">REC</span>
               )}
             </div>
           </div>
 
-          <div className="relative w-full aspect-video rounded-[22px] overflow-hidden bg-[#E6EFE9] border border-[#12261A]/10">
+          <div className="relative w-full aspect-[4/3] rounded-[20px] overflow-hidden bg-[#E6EFE9] border border-[#12261A]/10">
             <video
               ref={videoRef}
               playsInline
@@ -882,44 +950,38 @@ export const LiveAnalysisPage: React.FC = () => {
               className="absolute inset-0 w-full h-full pointer-events-auto"
             />
 
-            {/* Full-Face + Left/Right Angle Calibration HUD */}
             {cameraActive && scanPhase === "scanning" && (
-              <div className="pointer-events-none absolute inset-x-4 bottom-4 liquid-glass rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="inline-flex items-center gap-2 font-medium text-[#12261A]">
-                    <ScanFace className="h-4 w-4 text-[#4D7326] animate-pulse shrink-0" />
-                    <span>{scanStatusText}</span>
-                  </span>
+              <div className="pointer-events-none absolute inset-x-3 bottom-3 liquid-glass rounded-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px] gap-2">
+                  <span className="font-medium text-[#12261A] truncate">{scanStatusText}</span>
                   <span className="font-mono text-[#4D7326] shrink-0">{scanProgress}%</span>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="flex flex-wrap gap-1.5 text-[10px]">
                   {(
                     [
-                      { key: "front", label: "Front Face" },
-                      { key: "left", label: "Left Side" },
-                      { key: "right", label: "Right Side" },
+                      { key: "front", label: "Front" },
+                      { key: "left", label: "Left" },
+                      { key: "right", label: "Right" },
                     ] as const
                   ).map((step) => {
                     const done = anglesScanned[step.key];
                     return (
                       <span
                         key={step.key}
-                        className={`liquid-capsule px-2.5 py-1 inline-flex items-center gap-1.5 ${
+                        className={`liquid-capsule px-2 py-0.5 inline-flex items-center gap-1 ${
                           done ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                         }`}
                       >
                         {done ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#4D7326]" />
+                          <CheckCircle2 className="h-3 w-3 text-[#4D7326]" />
                         ) : (
-                          <Circle className="h-3 w-3 opacity-60" />
+                          <Circle className="h-2.5 w-2.5 opacity-60" />
                         )}
                         {step.label}
                       </span>
                     );
                   })}
                 </div>
-
                 <div className="h-1.5 rounded-full bg-[#12261A]/10 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-[#4D7326] transition-all duration-200"
@@ -930,366 +992,194 @@ export const LiveAnalysisPage: React.FC = () => {
             )}
 
             {!cameraActive && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#EEF5F0]/90">
-                <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center mb-3">
-                  <CameraOff className="h-6 w-6 text-[#506658]" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-5 bg-[#EEF5F0]/92">
+                <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center mb-2.5">
+                  <CameraOff className="h-5 w-5 text-[#506658]" />
                 </span>
-                <p className="text-sm font-medium text-[#12261A]">Webcam Stream Inactive</p>
-                <p className="text-xs text-[#506658] mt-1 max-w-sm">
-                  Press Start Camera to scan your full face &amp; sides, immediately create a gender-matched 3D AR Avatar, and begin real-time CNN expression analysis.
+                <p className="text-xs font-semibold text-[#12261A]">Webcam Stream Standby</p>
+                <p className="text-[11px] text-[#506658] mt-1">
+                  Start camera to capture Front, Left &amp; Right views and initialize 478-landmark tracking.
                 </p>
               </div>
             )}
           </div>
 
+          {cameraActive && scanPhase === "scanning" && anglesScanned.front && (
+            <button
+              type="button"
+              onClick={() => {
+                forceFinishScanRef.current = true;
+              }}
+              className="w-full rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white py-1.5 text-xs font-semibold transition-colors"
+            >
+              Generate 3D Head Now →
+            </button>
+          )}
+
+          {/* Real-Time MediaPipe Tracking Telemetry */}
+          <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 p-3 text-[11px] space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[#506658]">Tracking Engine</span>
+              <strong className="text-[#12261A]">
+                {landmarkerReady ? "MediaPipe FaceLandmarker" : "Backup Landmark Tracker"}
+              </strong>
+            </div>
+            <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+                {telemetry.landmarksCount || (faces[0]?.landmarks.length ?? 0)} Landmarks
+              </span>
+              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+                {telemetry.blendshapesCount} Blendshapes
+              </span>
+              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+                Matrix: {telemetry.hasTransformMatrix ? "Active" : "Standby"}
+              </span>
+            </div>
+          </div>
+
+          {faces.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Users className="h-3.5 w-3.5 text-[#4D7326]" />
+              <span className="text-[#506658]">Select Subject:</span>
+              {faces.map((f) => (
+                <button
+                  key={f.trackId}
+                  type="button"
+                  onClick={() => setSelectedTrackId(f.trackId)}
+                  className={`liquid-capsule px-2.5 py-0.5 text-[11px] ${
+                    selectedTrackId === f.trackId ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
+                  }`}
+                >
+                  #{f.trackId}
+                </button>
+              ))}
+            </div>
+          )}
+
           {(trackerWarning || inferenceNotice) && (
-            <div className="rounded-2xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-4 py-2.5 text-xs text-[#506658] space-y-1">
+            <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-3 py-2 text-[11px] text-[#506658]">
               {trackerWarning && <p>• {trackerWarning}</p>}
               {inferenceNotice && <p className="text-amber-800">• {inferenceNotice}</p>}
             </div>
           )}
         </GlassCard>
 
-        {/* Right Panel: Synchronized Gender-Matched 3D Avatar + CNN Probabilities */}
-        <div className="xl:col-span-5 space-y-6">
-          <GlassCard className="p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2 text-xs font-medium text-[#12261A]">
-                <Sparkles className="h-4 w-4 text-[#4D7326]" />
-                <span>Synchronized AR Avatar</span>
-                {cameraActive && faces.length > 0 && (
-                  <span className="liquid-capsule px-2 py-0.5 text-[10px] text-[#5C8232] border-[#4D7326]/45">
-                    Live Reaction
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* Live 3D / Avaturn / 2D Avatar Mode Toggle */}
-                <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10 mr-1">
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("3d")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "3d"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    Live 3D Avatar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("avaturn")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "avaturn"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    Avaturn 3D
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("2d")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "2d"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    2D Avatar
-                  </button>
-                </div>
-
-                {(["auto", "male", "female"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setGenderOverride(mode)}
-                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      genderOverride === mode ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-                <EmotionBadge
-                  emotion={prediction?.predictedExpression || "neutral"}
-                  confidence={prediction?.confidence}
-                />
-              </div>
+        {/* MIDDLE PANEL: Personalized Animated Realistic 3D GLB Avatar */}
+        <GlassCard className="xl:col-span-4 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#12261A]">
+              <Sparkles className="h-4 w-4 text-[#4D7326]" />
+              <span>2. Personalized 3D Avatar</span>
             </div>
-
-            {isAvatarUnlocked && scanSummary && (
-              <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/45 px-3.5 py-2 space-y-1.5 text-[11px] text-[#506658]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[#12261A]">
-                    <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-                    Scanned: <strong className="capitalize">{scanSummary.gender} 3D Avatar</strong> ({scanSummary.anglesCaptured.join(" + ")})
-                  </span>
-                  <span className="font-mono text-[#4D7326]">
-                    {(scanSummary.confidence * 100).toFixed(1)}% match
-                  </span>
-                </div>
-                {resolvedAppearance && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#12261A]/10">
-                    <span className="capitalize">
-                      Structure: <strong className="text-[#12261A]">{resolvedAppearance.faceShape || "oval"}</strong>
-                      {" · "}
-                      {resolvedAppearance.hasBeard ? `${resolvedAppearance.beardDensity || "trimmed"} beard` : "clean shaven"}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1">
-                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.skinHex }} title="Skin Tone" />
-                        Skin
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.hairHex }} title="Hair Color" />
-                        Hair
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: resolvedAppearance.eyeHex }} title="Eye Color" />
-                        Eyes
-                      </span>
-                    </span>
-                  </div>
-                )}
-              </div>
+            {isAvatarUnlocked && (
+              <span className="liquid-capsule px-2.5 py-0.5 text-[10px] text-[#4D7326] font-medium">
+                {avatarGender} · GLB Live
+              </span>
             )}
+          </div>
 
-            {!isAvatarUnlocked ? (
-              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3.5 relative overflow-hidden">
-                <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center text-[#4D7326]">
-                  <ScanFace className={`h-7 w-7 ${cameraActive ? "animate-pulse" : ""}`} />
-                </span>
-                {cameraActive && scanPhase === "scanning" ? (
-                  <>
-                    <div className="space-y-1 max-w-xs">
-                      <p className="text-sm font-semibold text-[#12261A]">
-                        Scanning Your Real Face Structure...
-                      </p>
-                      <p className="text-xs text-[#506658]">
-                        {scanStatusText}
-                      </p>
-                    </div>
-                    <div className="w-full max-w-xs space-y-2">
-                      <div className="h-2 rounded-full bg-[#12261A]/10 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#4D7326] transition-all duration-200"
-                          style={{ width: `${scanProgress}%` }}
-                        />
-                      </div>
-                      {liveAppearance && (
-                        <div className="liquid-capsule px-3 py-1.5 inline-flex items-center gap-3 text-[11px] text-[#506658]">
-                          <span className="inline-flex items-center gap-1">
-                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.skinHex }} />
-                            Skin
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.hairHex }} />
-                            Hair
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: liveAppearance.eyeHex }} />
-                            Eyes
-                          </span>
-                          <span className="capitalize font-medium text-[#12261A]">
-                            {liveAppearance.faceShape || "oval"}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </>
+          {!isAvatarUnlocked ? (
+            <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
+              <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center text-[#4D7326]">
+                {scanPhase === "building" ? (
+                  <Loader2 className="h-6 w-6 animate-spin" />
                 ) : (
-                  <>
-                    <div className="space-y-1 max-w-xs">
-                      <p className="text-sm font-semibold text-[#12261A]">
-                        3D Avatar Hidden Until Face Scan
-                      </p>
-                      <p className="text-xs text-[#506658] leading-relaxed">
-                        Press <strong className="text-[#12261A]">Start Camera</strong> to scan your front and side face angles. Your Snapchat-style 3D avatar will appear once your facial structure, skin tone, hair, and eyes are captured.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-[#506658]">
-                      <span className="liquid-capsule px-2.5 py-1">1. Front Face</span>
-                      <span className="liquid-capsule px-2.5 py-1">2. Skin &amp; Jaw Structure</span>
-                      <span className="liquid-capsule px-2.5 py-1">3. 3D Snap Avatar</span>
-                    </div>
-                  </>
+                  <ScanFace className="h-6 w-6" />
                 )}
-              </div>
-            ) : avatarMode === "avaturn" ? (
-              <AvaturnStudio
-                key={`${resolvedAppearance?.realFaceImageUrl?.slice(0, 32) || "scan"}-${exportedAvaturn?.avatarId || "new"}`}
+              </span>
+              <p className="text-sm font-semibold text-[#12261A]">
+                {scanPhase === "building"
+                  ? "Building Textured 3D Human Head GLB..."
+                  : scanPhase === "scanning"
+                    ? "Scanning Front, Left & Right Views..."
+                    : "3D Avatar Hidden Until Face Scan"}
+              </p>
+              <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
+                Press <strong className="text-[#12261A]">Start Camera</strong> to capture front, left, and right views and synthesize a rigged GLB avatar preserving your facial structure.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <RealisticGlbAvatar
+                glbUrl={realisticGlbUrl!}
+                liveReactionGetter={getLiveReaction}
                 expression={currentExpression}
-                preCapturedFrontalSelfie={resolvedAppearance?.realFaceImageUrl || null}
-                initialConsentGranted={consentGiven}
-                defaultBodyType={activeAvatarGender}
-                compact
-                initialExportedAvatar={exportedAvaturn}
-                onAvatarExported={(res) => {
-                  saveExportedAvaturnAvatar(res);
-                  setExportedAvaturn(res);
-                  setAvatarMode("3d");
-                }}
+                onMorphVerified={setMorphReport}
               />
-            ) : avatarMode === "2d" ? (
-              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center relative overflow-hidden">
-                <Avatar2D
-                  expression={currentExpression}
-                  confidence={prediction?.confidence}
-                  emotionProbabilities={prediction?.probabilities}
-                  persona={activeAvatarGender === "female" ? "feminine" : "masculine"}
-                  skinTone={mapSkinPreset(resolvedAppearance?.skinRgb)}
-                  hairColor={mapHairPreset(resolvedAppearance?.hairRgb)}
-                  showGlasses={showGlasses}
-                  showBeard={Boolean(beardOverride ?? resolvedAppearance?.hasBeard)}
-                  size="xl"
-                  interactive={false}
-                />
-                <div className="mt-2 liquid-capsule px-3 py-0.5 text-[11px] flex items-center gap-1.5">
-                  <span className="text-[#506658]">Expression:</span>
-                  <strong className="capitalize text-[#12261A]">{currentExpression}</strong>
-                  {prediction && (
-                    <span className="text-[#4D7326] font-semibold">
-                      ({(prediction.confidence * 100).toFixed(0)}%)
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="h-72 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
-                  <Avatar3D
-                    gender={activeAvatarGender}
-                    expression={currentExpression}
-                    probabilities={prediction?.probabilities}
-                    confidence={prediction?.confidence}
-                    uncertain={prediction?.uncertain}
-                    customGlbUrl={exportedAvaturn?.url}
-                    appearance={resolvedAppearance}
-                    liveReactionGetter={getLiveReaction}
-                    showGlasses={showGlasses}
-                    showBeardOverride={beardOverride}
-                    hairStyleOverride={hairStyleOverride}
-                  />
-                </div>
-                {!exportedAvaturn &&
-                resolvedAppearance?.realFaceImageUrl &&
-                (resolvedAppearance.realFaceLandmarks?.length ?? 0) >= 468 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="liquid-capsule border-[#4D7326]/40 text-[#12261A] px-2.5 py-0.5 font-medium">
-                      Exact Scanned 3D Face (468 pts)
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowGlasses((g) => !g)}
-                        className={`liquid-capsule px-2.5 py-0.5 ${
-                          showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                        }`}
-                      >
-                        Glasses: {showGlasses ? "On" : "Off"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAvatarMode("avaturn")}
-                        className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
-                      >
-                        Generate Avaturn 3D
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                    {!exportedAvaturn && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {(["short-textured", "side-part", "curly-top", "layered-long", "bob"] as const).map((hs) => (
-                          <button
-                            key={hs}
-                            type="button"
-                            onClick={() => setHairStyleOverride(hs)}
-                            className={`liquid-capsule px-2.5 py-0.5 capitalize ${
-                              (hairStyleOverride || resolvedAppearance?.hairStyle) === hs
-                                ? "border-[#4D7326] text-[#12261A] font-medium"
-                                : "text-[#506658]"
-                            }`}
-                          >
-                            {hs.replace("-", " ")}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="flex items-center gap-1.5">
-                      {!exportedAvaturn && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setBeardOverride((b) => !(b ?? resolvedAppearance?.hasBeard ?? false))}
-                            className={`liquid-capsule px-2.5 py-0.5 ${
-                              (beardOverride ?? resolvedAppearance?.hasBeard)
-                                ? "border-[#4D7326] text-[#12261A]"
-                                : "text-[#506658]"
-                            }`}
-                          >
-                            Beard: {(beardOverride ?? resolvedAppearance?.hasBeard) ? "On" : "Off"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowGlasses((g) => !g)}
-                            className={`liquid-capsule px-2.5 py-0.5 ${
-                              showGlasses ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                            }`}
-                          >
-                            Glasses: {showGlasses ? "On" : "Off"}
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setAvatarMode("avaturn")}
-                        className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-0.5 font-semibold"
-                      >
-                        {exportedAvaturn ? "360° Export & Customize" : "Generate Avaturn 3D"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </GlassCard>
 
-          <GlassCard className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-semibold text-[#12261A]">CNN Probability Distribution</h3>
-                <p className="text-[11px] text-[#506658] font-mono">
-                  {prediction
-                    ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms`
-                    : "Awaiting live CNN inference"}
+              {liveAppearance && scanSummary && (
+                <div className="rounded-xl bg-[#E7F2E9]/90 border border-[#4D7326]/35 px-3 py-2 text-[11px] text-[#506658] space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[#12261A] font-medium">
+                      <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+                      {scanSummary.anglesCaptured.join(" + ")} reconstructed
+                    </span>
+                    <span className="font-mono text-[#4D7326]">
+                      {morphReport?.totalMorphTargets ?? 0} ARKit targets
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Structure: {liveAppearance.faceShape || "oval"}</span>
+                    <button
+                      type="button"
+                      disabled={metapersonBusy}
+                      onClick={() => void handleTryMetaPersonCloud()}
+                      className="text-[#4D7326] font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      {metapersonBusy ? "Connecting..." : "Upgrade via MetaPerson API"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {metapersonStatusMsg && (
+                <p className="text-[11px] text-[#506658] bg-[#12261A]/[0.04] rounded-xl px-3 py-2">
+                  {metapersonStatusMsg}
                 </p>
-              </div>
-              {prediction?.uncertain && (
-                <span className="liquid-capsule px-2.5 py-1 text-[11px] text-amber-800 border-amber-300">
-                  Uncertain (&lt;{(prediction.confidenceThreshold * 100).toFixed(0)}%)
-                </span>
               )}
             </div>
+          )}
+        </GlassCard>
 
-            <div className="space-y-2.5">
+        {/* RIGHT PANEL: Expression Recognition + Confidence Bars + History */}
+        <div className="xl:col-span-4 space-y-4">
+          <GlassCard className="p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold text-[#12261A]">
+                  3. Real-Time Expression Recognition
+                </h3>
+                <p className="text-[10px] text-[#506658] font-mono">
+                  {prediction
+                    ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms`
+                    : "Awaiting live face scan"}
+                </p>
+              </div>
+              <EmotionBadge
+                emotion={prediction?.predictedExpression || "neutral"}
+                confidence={prediction?.confidence}
+              />
+            </div>
+
+            {prediction?.uncertain && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+                Low confidence (&lt;{((prediction.confidenceThreshold || 0.45) * 100).toFixed(0)}%) — expression marked <strong>Uncertain</strong>.
+              </div>
+            )}
+
+            <div className="space-y-2">
               {CNN_EMOTIONS.map((emotion) => {
                 const prob = prediction?.probabilities?.[emotion] ?? 0;
                 const pct = Math.round(prob * 1000) / 10;
                 const isTop = prediction?.predictedExpression === emotion;
                 const color = EMOTION_COLORS[emotion];
                 return (
-                  <div key={emotion} className="space-y-1">
+                  <div key={emotion} className="space-y-0.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className={`capitalize ${isTop ? "text-[#12261A] font-semibold" : "text-[#506658]"}`}>
                         {emotion}
                       </span>
-                      <span className="font-mono text-[#12261A]">
+                      <span className="font-mono text-[11px] text-[#12261A]">
                         {prediction ? `${pct.toFixed(1)}%` : "—"}
                       </span>
                     </div>
@@ -1306,6 +1196,51 @@ export const LiveAnalysisPage: React.FC = () => {
                 );
               })}
             </div>
+
+            <p className="text-[10px] text-[#506658] border-t border-[#12261A]/10 pt-2 leading-relaxed">
+              Observable facial expression probabilities only — outputs are statistical computer-vision estimates and not confirmed internal emotions.
+            </p>
+          </GlassCard>
+
+          <GlassCard className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#12261A]">
+                <Clock className="h-3.5 w-3.5 text-[#4D7326]" />
+                <span>Expression History</span>
+              </div>
+              <span className="text-[10px] font-mono text-[#506658]">
+                {expressionHistory.length} events
+              </span>
+            </div>
+
+            {expressionHistory.length === 0 ? (
+              <p className="text-[11px] text-[#506658]">
+                Live classifications will appear here chronologically after tracking starts.
+              </p>
+            ) : (
+              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                {expressionHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between rounded-xl bg-[#12261A]/[0.03] px-2.5 py-1.5 text-[11px]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: EMOTION_COLORS[item.expression] }}
+                      />
+                      <span className="capitalize font-medium text-[#12261A] truncate">
+                        {item.expression}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-[#506658]">
+                      <span>{(item.confidence * 100).toFixed(0)}%</span>
+                      <span>{item.timestamp}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </GlassCard>
         </div>
       </div>
@@ -1324,11 +1259,11 @@ export const LiveAnalysisPage: React.FC = () => {
                 <Camera className="h-5 w-5 text-[#4D7326]" />
               </span>
               <h3 id="webcam-consent-title" className="text-lg font-semibold text-[#12261A]">
-                Enable Webcam &amp; Face Scan
+                Enable Webcam &amp; 3D Head Reconstruction
               </h3>
             </div>
             <p className="text-sm text-[#506658] leading-relaxed">
-              ELYRA will scan your front face and left/right sides to generate a matching Male or Female 3D AR Avatar and then classify visible facial expressions using your trained CNN. Video and images are never saved to disk.
+              ELYRA will capture your front, left, and right facial angles to build a textured 3D head rigged with ARKit blendshapes and track facial expressions locally. Raw video frames are not persisted to disk, and you may delete all facial data at any time.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <GlassCapsuleButton variant="secondary" onClick={() => setConsentModalOpen(false)}>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 import { canUseWebGL, getConfiguredFaceApi, isFaceApiCpuMode } from "../services/faceScanner";
 
@@ -17,6 +18,16 @@ export interface LiveFaceReaction {
   headPitch: number;
   headYaw: number;
   headRoll: number;
+  landmarksCount?: number;
+  blendshapesCount?: number;
+  hasTransformMatrix?: boolean;
+}
+
+export interface TrackingTelemetry {
+  fps: number;
+  landmarksCount: number;
+  blendshapesCount: number;
+  hasTransformMatrix: boolean;
 }
 
 const FACE_OVAL_PATH = [
@@ -67,8 +78,17 @@ export function useFaceTracking({
   const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
   const [landmarkerReady, setLandmarkerReady] = useState(false);
   const [trackerWarning, setTrackerWarning] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<TrackingTelemetry>({
+    fps: 0,
+    landmarksCount: 0,
+    blendshapesCount: 0,
+    hasTransformMatrix: false,
+  });
 
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
+  const fpsCounterRef = useRef({ frames: 0, lastUpdate: performance.now() });
+  const tempMat4Ref = useRef(new THREE.Matrix4());
+  const tempEulerRef = useRef(new THREE.Euler(0, 0, 0, "YXZ"));
   const mpCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mpContextLostRef = useRef(false);
   const reinitAttemptsRef = useRef(0);
@@ -138,6 +158,7 @@ export function useFaceTracking({
           runningMode: "VIDEO",
           numFaces: 4,
           outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: true,
           minFaceDetectionConfidence: 0.45,
           minFacePresenceConfidence: 0.45,
           minTrackingConfidence: 0.45,
@@ -577,7 +598,7 @@ export function useFaceTracking({
         const tracked = assignTrackingIds(rawFaces);
         latestFacesRef.current = tracked;
 
-        // Extract live 52 ARKit blendshapes + head pose for active face without causing React re-renders
+        // Extract live 52 ARKit blendshapes + Facial Transformation Matrix rotation without jitter
         if (tracked.length > 0) {
           const activeIdx = Math.max(
             0,
@@ -592,9 +613,21 @@ export function useFaceTracking({
               bsMap[c.categoryName] = c.score;
             }
           }
+
           let headPitch = 0;
+          let headYaw = Math.max(-0.48, Math.min(0.48, chosenFace.yaw * 0.45));
           let headRoll = 0;
-          if (lms.length >= 264) {
+          let hasTransformMatrix = false;
+
+          const matrixData = result.facialTransformationMatrixes?.[activeIdx]?.data;
+          if (matrixData && matrixData.length >= 16) {
+            hasTransformMatrix = true;
+            const mat4 = tempMat4Ref.current.fromArray(matrixData);
+            const euler = tempEulerRef.current.setFromRotationMatrix(mat4, "YXZ");
+            headPitch = Math.max(-0.42, Math.min(0.42, -euler.x));
+            headYaw = Math.max(-0.52, Math.min(0.52, mirrored ? -euler.y : euler.y));
+            headRoll = Math.max(-0.38, Math.min(0.38, mirrored ? -euler.z : euler.z));
+          } else if (lms.length >= 264) {
             headRoll =
               Math.atan2(lms[263].y - lms[33].y, lms[263].x - lms[33].x) *
               (mirrored ? -0.6 : 0.6);
@@ -602,12 +635,31 @@ export function useFaceTracking({
             const faceSpan = Math.max(0.05, lms[152].y - lms[10].y);
             headPitch = Math.max(-0.28, Math.min(0.28, ((lms[1].y - midFaceY) / faceSpan - 0.04) * 0.75));
           }
+
           latestReactionRef.current = {
             blendshapes: bsMap,
             headPitch,
-            headYaw: Math.max(-0.38, Math.min(0.38, chosenFace.yaw * 0.42)),
+            headYaw,
             headRoll,
+            landmarksCount: lms.length,
+            blendshapesCount: cats?.length ?? 0,
+            hasTransformMatrix,
           };
+
+          fpsCounterRef.current.frames += 1;
+          const nowTs = performance.now();
+          const elapsedFpsMs = nowTs - fpsCounterRef.current.lastUpdate;
+          if (elapsedFpsMs >= 500) {
+            const fps = Math.round((fpsCounterRef.current.frames * 1000) / elapsedFpsMs);
+            fpsCounterRef.current.frames = 0;
+            fpsCounterRef.current.lastUpdate = nowTs;
+            setTelemetry({
+              fps,
+              landmarksCount: lms.length,
+              blendshapesCount: cats?.length ?? 0,
+              hasTransformMatrix,
+            });
+          }
         } else {
           latestReactionRef.current = null;
         }
@@ -693,6 +745,7 @@ export function useFaceTracking({
     setSelectedTrackId,
     landmarkerReady,
     trackerWarning,
+    telemetry,
     getActiveFaceSnapshot,
     getLiveReaction,
     captureFaceFrame,

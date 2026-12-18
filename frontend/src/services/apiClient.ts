@@ -339,5 +339,30 @@ export const api = {
       }, true, 30000),
     proxyGlbUrl: (url: string) => `${API_BASE}/api/avaturn/proxy-glb?url=${encodeURIComponent(url)}`,
   },
+
+  metaperson: {
+    status: () =>
+      request<{
+        apiConfigured: boolean;
+        iframeUrl: string;
+        localPipelineReady: boolean;
+      }>("/api/metaperson/status"),
+    createAvatar: (payload: { consentGranted: true; name?: string; photoFrontal: string }) =>
+      request<{ avatarCode: string; status: string; avatarUrl: string | null }>(
+        "/api/metaperson/avatars",
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+        true,
+        30000
+      ),
+    getStatus: (code: string) =>
+      request<{ avatarCode: string; status: string; progress: number; modelReady: boolean }>(
+        `/api/metaperson/avatars/${encodeURIComponent(code)}/status`
+      ),
+    modelUrl: (code: string) => `${API_BASE}/api/metaperson/avatars/${encodeURIComponent(code)}/model`,
+    proxyGlbUrl: (url: string) => `${API_BASE}/api/metaperson/proxy-glb?url=${encodeURIComponent(url)}`,
+  },
 };
 
