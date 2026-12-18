@@ -112,8 +112,7 @@ export const LiveAnalysisPage: React.FC = () => {
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
   const [realisticGlbUrl, setRealisticGlbUrl] = useState<string | null>(null);
   const [morphReport, setMorphReport] = useState<MorphTargetVerificationReport | null>(null);
-  const [metapersonBusy, setMetapersonBusy] = useState(false);
-  const [metapersonStatusMsg, setMetapersonStatusMsg] = useState<string | null>(null);
+  const [avatarStatusMsg, setAvatarStatusMsg] = useState<string | null>(null);
 
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [modelActionBusy, setModelActionBusy] = useState(false);
@@ -227,7 +226,7 @@ export const LiveAnalysisPage: React.FC = () => {
     rightPhotoRef.current = null;
     frontLandmarksRef.current = null;
     setExpressionHistory([]);
-    setMetapersonStatusMsg("All local facial captures, landmarks, and generated 3D head buffers were deleted.");
+    setAvatarStatusMsg("All local facial captures, landmarks, and generated 3D head buffers were deleted.");
     try {
       window.sessionStorage.removeItem("elyra_avaturn_export_v1");
     } catch {
@@ -249,7 +248,7 @@ export const LiveAnalysisPage: React.FC = () => {
 
     setCameraError(null);
     setInferenceNotice(null);
-    setMetapersonStatusMsg(null);
+    setAvatarStatusMsg(null);
 
     try {
       const constraints: MediaStreamConstraints = {
@@ -343,7 +342,7 @@ export const LiveAnalysisPage: React.FC = () => {
     setLiveAppearance(undefined);
     setScanSummary(null);
     setPrediction(null);
-    setMetapersonStatusMsg(null);
+    setAvatarStatusMsg(null);
     setScanStatusText("Look straight ahead for front capture...");
     setScanPhase("scanning");
   };
@@ -524,42 +523,6 @@ export const LiveAnalysisPage: React.FC = () => {
       cancelled = true;
     };
   }, [cameraActive, scanPhase, getActiveFaceSnapshot, getLiveReaction, revokeGeneratedGlb]);
-
-  // Optional MetaPerson Cloud API Reconstruction (upgrades local rigged GLB if credentials configured)
-  const handleTryMetaPersonCloud = async () => {
-    if (!frontPhotoRef.current || !consentGiven) return;
-    setMetapersonBusy(true);
-    setMetapersonStatusMsg("Submitting frontal selfie to MetaPerson Cloud API...");
-    try {
-      const created = await api.metaperson.createAvatar({
-        consentGranted: true,
-        name: "ELYRA_User_ARKit_Avatar",
-        photoFrontal: frontPhotoRef.current,
-      });
-
-      setMetapersonStatusMsg(`MetaPerson job ${created.avatarCode} computing...`);
-      for (let attempt = 0; attempt < 25; attempt++) {
-        await new Promise((r) => setTimeout(r, 2500));
-        const st = await api.metaperson.getStatus(created.avatarCode);
-        if (st.modelReady) {
-          setRealisticGlbUrl(api.metaperson.modelUrl(created.avatarCode));
-          setMetapersonStatusMsg("Loaded MetaPerson Cloud GLB with ARKit blendshapes.");
-          setMetapersonBusy(false);
-          return;
-        }
-        setMetapersonStatusMsg(`MetaPerson status: ${st.status} (${st.progress}%)`);
-      }
-      setMetapersonStatusMsg("MetaPerson computation timed out; keeping local 3D rigged head active.");
-    } catch (err) {
-      setMetapersonStatusMsg(
-        err instanceof ApiError
-          ? err.message
-          : "MetaPerson Cloud unavailable; using local 3-view textured 3D head."
-      );
-    } finally {
-      setMetapersonBusy(false);
-    }
-  };
 
   // Phase 2: Real-time Expression Recognition (Python TensorFlow CNN + MediaPipe 52 Blendshape Fusion)
   useEffect(() => {
@@ -1120,21 +1083,14 @@ export const LiveAnalysisPage: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Structure: {liveAppearance.faceShape || "oval"}</span>
-                    <button
-                      type="button"
-                      disabled={metapersonBusy}
-                      onClick={() => void handleTryMetaPersonCloud()}
-                      className="text-[#4D7326] font-semibold underline-offset-2 hover:underline disabled:opacity-50"
-                    >
-                      {metapersonBusy ? "Connecting..." : "Upgrade via MetaPerson API"}
-                    </button>
+                    <span className="text-[#4D7326] font-semibold">Local 3D Rigged GLB</span>
                   </div>
                 </div>
               )}
 
-              {metapersonStatusMsg && (
+              {avatarStatusMsg && (
                 <p className="text-[11px] text-[#506658] bg-[#12261A]/[0.04] rounded-xl px-3 py-2">
-                  {metapersonStatusMsg}
+                  {avatarStatusMsg}
                 </p>
               )}
             </div>
