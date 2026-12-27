@@ -36,14 +36,15 @@ const USER_NAV_ITEMS = [
 ];
 
 const ADMIN_NAV_ITEMS = [
-  { to: "/app/admin", label: "Admin Dashboard", icon: Shield },
+  { to: "/app/admin", label: "Admin Dashboard", icon: Shield, exactTab: "" },
+  { to: "/app/admin?tab=users", label: "Users", icon: Activity, exactTab: "users" },
   { to: "/app/insights", label: "Insights & Charts", icon: BarChart3 },
   { to: "/app/history", label: "Analysis History", icon: History },
   { to: "/app/reports", label: "Download Reports", icon: FileText },
   { to: "/app/about", label: "About & Tech", icon: Brain },
 ];
 
-const ALL_NAV_ITEMS = [...USER_NAV_ITEMS, ...ADMIN_NAV_ITEMS];
+const ALL_NAV_ITEMS = [...ADMIN_NAV_ITEMS, ...USER_NAV_ITEMS];
 
 export const DashboardLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -114,52 +115,60 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         <nav className="space-y-1" aria-label="Dashboard navigation">
-          {USER_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
-                  isActive
-                    ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
-                    : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
-                } ${collapsed ? "justify-center px-2" : ""}`
-              }
-              title={collapsed ? label : undefined}
-            >
-              <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
-                <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
-              </span>
-              {!collapsed && <span className="truncate">{label}</span>}
-            </NavLink>
-          ))}
-
-          {isAdmin && (
-            <div className="pt-3 mt-3 border-t border-[#12261A]/10 space-y-1">
+          {!isAdmin ? (
+            USER_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
+                    isActive
+                      ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
+                      : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
+                  } ${collapsed ? "justify-center px-2" : ""}`
+                }
+                title={collapsed ? label : undefined}
+              >
+                <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                  <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
+                </span>
+                {!collapsed && <span className="truncate">{label}</span>}
+              </NavLink>
+            ))
+          ) : (
+            <div className="space-y-1">
               {!collapsed && (
                 <p className="px-3 pb-1 text-[10px] uppercase tracking-[0.14em] font-semibold text-[#4D7326]">
                   Admin Control
                 </p>
               )}
-              {ADMIN_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
-                      isActive
-                        ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
-                        : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
-                    } ${collapsed ? "justify-center px-2" : ""}`
-                  }
-                  title={collapsed ? label : undefined}
-                >
-                  <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
-                    <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
-                  </span>
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </NavLink>
-              ))}
+              {ADMIN_NAV_ITEMS.map(({ to, label, icon: Icon, exactTab }) => {
+                const currentTab = new URLSearchParams(location.search).get("tab") || "";
+                const customActive =
+                  exactTab !== undefined
+                    ? location.pathname === "/app/admin" && currentTab === exactTab
+                    : location.pathname.startsWith(to);
+
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={() =>
+                      `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
+                        customActive
+                          ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
+                          : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
+                      } ${collapsed ? "justify-center px-2" : ""}`
+                    }
+                    title={collapsed ? label : undefined}
+                  >
+                    <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                      <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
+                    </span>
+                    {!collapsed && <span className="truncate">{label}</span>}
+                  </NavLink>
+                );
+              })}
             </div>
           )}
         </nav>
@@ -260,7 +269,11 @@ export const DashboardLayout: React.FC = () => {
                 EmotiSense Workspace
               </p>
               <h1 className="text-sm sm:text-base font-semibold text-[#12261A]">
-                {ALL_NAV_ITEMS.find((n) => location.pathname.startsWith(n.to))?.label || "Dashboard"}
+                {ALL_NAV_ITEMS.find((n) =>
+                  n.to.includes("?")
+                    ? `${location.pathname}${location.search}` === n.to
+                    : location.pathname.startsWith(n.to)
+                )?.label || "Dashboard"}
               </h1>
             </div>
           </div>
@@ -287,7 +300,7 @@ export const DashboardLayout: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/app/settings")}
+              onClick={() => navigate(isAdmin ? "/app/admin?tab=system" : "/app/settings")}
               className="liquid-capsule px-3 py-1.5 flex items-center gap-2.5 text-sm"
             >
               <span className="liquid-well h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-semibold text-[#4D7326]">

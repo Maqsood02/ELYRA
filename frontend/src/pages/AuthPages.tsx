@@ -105,7 +105,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       await login(email.trim(), password);
-      navigate("/app/overview");
+      navigate("/app");
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -263,7 +263,7 @@ export const RegisterPage: React.FC = () => {
     setSubmitting(true);
     try {
       await verifyRegisterOtp(email.trim(), otp.trim());
-      navigate("/app/overview");
+      navigate("/app");
     } catch (err) {
       setError(
         err instanceof ApiError

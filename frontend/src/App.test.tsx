@@ -349,8 +349,18 @@ describe("ELYRA Frontend Application", () => {
     );
 
     expect(
-      await screen.findByText(/Admin Dashboard & Platform Control/i, {}, { timeout: 4000 })
+      await screen.findByText(/Admin Dashboard & Platform Control/i, {}, { timeout: 6000 })
     ).toBeInTheDocument();
+
+    // Admin sidebar has ONLY Admin controls and does NOT include regular user feature links
+    expect(screen.queryByText(/Live Analysis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Image Analysis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/3D Avatar Studio/i)).not.toBeInTheDocument();
+
+    // Users table rows stay hidden until clicking the Users tab
+    expect(screen.queryByText(/afsan@gmail\.com/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Users$/i }));
+
     expect(await screen.findByText(/afsan@gmail\.com/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Make Admin/i })).toBeInTheDocument();
   });

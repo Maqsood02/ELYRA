@@ -103,6 +103,29 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+const UserOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-[#506658]">
+        Verifying session...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role === "ROLE_ADMIN") {
+    return <Navigate to="/app/admin" replace />;
+  }
+  return <>{children}</>;
+};
+
+const RoleIndexRedirect: React.FC = () => {
+  const { user } = useAuth();
+  return <Navigate to={user?.role === "ROLE_ADMIN" ? "/app/admin" : "/app/overview"} replace />;
+};
+
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) {
@@ -138,12 +161,12 @@ export const AppRoutes: React.FC = () => (
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/app/overview" replace />} />
-        <Route path="overview" element={<OverviewPage />} />
-        <Route path="live" element={<LiveAnalysisPage />} />
-        <Route path="upload" element={<ImageUploadPage />} />
-        <Route path="avatar" element={<ArAvatarPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route index element={<RoleIndexRedirect />} />
+        <Route path="overview" element={<UserOnlyRoute><OverviewPage /></UserOnlyRoute>} />
+        <Route path="live" element={<UserOnlyRoute><LiveAnalysisPage /></UserOnlyRoute>} />
+        <Route path="upload" element={<UserOnlyRoute><ImageUploadPage /></UserOnlyRoute>} />
+        <Route path="avatar" element={<UserOnlyRoute><ArAvatarPage /></UserOnlyRoute>} />
+        <Route path="settings" element={<UserOnlyRoute><SettingsPage /></UserOnlyRoute>} />
         <Route
           path="admin"
           element={

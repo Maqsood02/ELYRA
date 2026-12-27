@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -8,6 +8,7 @@ import {
   Cpu,
   FileText,
   History,
+  LayoutDashboard,
   Lock,
   RefreshCw,
   Search,
@@ -27,7 +28,7 @@ import { api, ApiError } from "../services/apiClient";
 import type { AdminDashboardData, AdminUserRecord, ModelStatus } from "../types/elyra";
 import { EmotionBadge, GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 
-type AdminTab = "users" | "activities" | "sessions" | "system";
+type AdminTab = "overview" | "users" | "activities" | "sessions" | "system";
 type UserFilter = "all" | "admins" | "users" | "suspended" | "locked";
 
 function formatDateTime(iso: string | null | undefined): string {
@@ -42,11 +43,34 @@ function formatDateTime(iso: string | null | undefined): string {
 export const AdminDashboardPage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabParam = searchParams.get("tab");
+  const resolvedTab: AdminTab =
+    tabParam === "users" ||
+    tabParam === "activities" ||
+    tabParam === "sessions" ||
+    tabParam === "system"
+      ? tabParam
+      : "overview";
 
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<AdminTab>("users");
+  const [activeTab, setActiveTabState] = useState<AdminTab>(resolvedTab);
+
+  useEffect(() => {
+    setActiveTabState(resolvedTab);
+  }, [resolvedTab]);
+
+  const setActiveTab = (next: AdminTab) => {
+    setActiveTabState(next);
+    if (next === "overview") {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab: next }, { replace: true });
+    }
+  };
   const [userSearch, setUserSearch] = useState("");
   const [userFilter, setUserFilter] = useState<UserFilter>("all");
   const [activitySearch, setActivitySearch] = useState("");
@@ -295,14 +319,15 @@ export const AdminDashboardPage: React.FC = () => {
         </GlassCard>
       </div>
 
-      {/* Section Navigation Tabs */}
+      {/* Section Navigation Tabs — User table / logs appear only when their tab is clicked */}
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { key: "users", label: "Users & Access Control", icon: UserCog },
-            { key: "activities", label: "User Activities & Audit", icon: Activity },
-            { key: "sessions", label: "All User Sessions", icon: History },
-            { key: "system", label: "System & Model Control", icon: Cpu },
+            { key: "overview", label: "Overview", icon: LayoutDashboard },
+            { key: "users", label: "Users", icon: UserCog },
+            { key: "activities", label: "Activities", icon: Activity },
+            { key: "sessions", label: "Sessions", icon: History },
+            { key: "system", label: "System & Model", icon: Cpu },
           ] as const
         ).map(({ key, label, icon: Icon }) => (
           <button
@@ -320,6 +345,98 @@ export const AdminDashboardPage: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {/* DEFAULT VIEW: Clean Control Directory (click Users / Activities / Sessions / System tab to open details) */}
+      {activeTab === "overview" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <GlassCard interactive padding="p-6" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-[#12261A] font-semibold">
+                <UserCog className="h-5 w-5 text-[#4D7326]" />
+                <h3>User Accounts &amp; Permissions</h3>
+              </div>
+              <span className="liquid-capsule px-2.5 py-0.5 text-xs font-mono text-[#4D7326]">
+                {stats?.totalUsers ?? 0}
+              </span>
+            </div>
+            <p className="text-xs text-[#506658] leading-relaxed">
+              Open the Users tab to inspect registered emails, OTP verification, promote/demote roles, suspend/activate accounts, or unlock accounts.
+            </p>
+            <GlassCapsuleButton
+              onClick={() => setActiveTab("users")}
+              icon={<Users className="h-4 w-4" />}
+            >
+              Open Users Tab
+            </GlassCapsuleButton>
+          </GlassCard>
+
+          <GlassCard interactive padding="p-6" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-[#12261A] font-semibold">
+                <Activity className="h-5 w-5 text-[#4D7326]" />
+                <h3>User Activities &amp; Audit Trail</h3>
+              </div>
+              <span className="liquid-capsule px-2.5 py-0.5 text-xs font-mono text-[#4D7326]">
+                {stats?.totalActivities ?? 0}
+              </span>
+            </div>
+            <p className="text-xs text-[#506658] leading-relaxed">
+              Review signups, logins, failed password attempts, started webcam sessions, and administrator audit events chronologically.
+            </p>
+            <GlassCapsuleButton
+              variant="secondary"
+              onClick={() => setActiveTab("activities")}
+              icon={<Activity className="h-4 w-4" />}
+            >
+              Open Activities Tab
+            </GlassCapsuleButton>
+          </GlassCard>
+
+          <GlassCard interactive padding="p-6" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-[#12261A] font-semibold">
+                <History className="h-5 w-5 text-[#4D7326]" />
+                <h3>Cross-User Analysis Sessions</h3>
+              </div>
+              <span className="liquid-capsule px-2.5 py-0.5 text-xs font-mono text-[#4D7326]">
+                {stats?.totalSessions ?? 0}
+              </span>
+            </div>
+            <p className="text-xs text-[#506658] leading-relaxed">
+              Inspect dominant facial expressions, frame counts, and average model confidence across all recorded user sessions.
+            </p>
+            <GlassCapsuleButton
+              variant="secondary"
+              onClick={() => setActiveTab("sessions")}
+              icon={<History className="h-4 w-4" />}
+            >
+              Open Sessions Tab
+            </GlassCapsuleButton>
+          </GlassCard>
+
+          <GlassCard interactive padding="p-6" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-[#12261A] font-semibold">
+                <Cpu className="h-5 w-5 text-[#4D7326]" />
+                <h3>System &amp; CNN Model Control</h3>
+              </div>
+              <span className="liquid-capsule px-2.5 py-0.5 text-xs font-mono text-[#4D7326]">
+                {modelStatus?.status || "READY"}
+              </span>
+            </div>
+            <p className="text-xs text-[#506658] leading-relaxed">
+              Reload the Custom CNN engine, upload verified `.keras` / `.h5` weights, or jump to Insights, History, and PDF Reports.
+            </p>
+            <GlassCapsuleButton
+              variant="secondary"
+              onClick={() => setActiveTab("system")}
+              icon={<Cpu className="h-4 w-4" />}
+            >
+              Open System Control
+            </GlassCapsuleButton>
+          </GlassCard>
+        </div>
+      )}
 
       {/* TAB 1: Users Directory & Access Control */}
       {activeTab === "users" && (
