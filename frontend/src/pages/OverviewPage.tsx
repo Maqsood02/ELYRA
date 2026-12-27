@@ -13,6 +13,7 @@ import {
   History,
   Image as ImageIcon,
   Layers,
+  ScanFace,
   Sparkles,
   TrendingUp,
   User,
@@ -29,6 +30,11 @@ import {
 } from "recharts";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/apiClient";
+import {
+  loadScannedAvatarProfile,
+  resolveAvatarUserKey,
+  type SavedScannedAvatarProfile,
+} from "../services/scannedAvatarStorage";
 import type { EmotionClass, InsightsOverview, InsightsTrends } from "../types/elyra";
 import { CNN_EMOTIONS, EMOTION_COLORS } from "../types/elyra";
 import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
@@ -41,7 +47,14 @@ export const OverviewPage: React.FC = () => {
   const [trends, setTrends] = useState<InsightsTrends | null>(null);
   const [loading, setLoading] = useState(true);
   const [interactiveEmotion, setInteractiveEmotion] = useState<EmotionClass>("happy");
-  const [overviewGender, setOverviewGender] = useState<"male" | "female">("male");
+  const userKey = resolveAvatarUserKey(user);
+  const [savedAvatar, setSavedAvatar] = useState<SavedScannedAvatarProfile | null>(() =>
+    loadScannedAvatarProfile(userKey)
+  );
+
+  useEffect(() => {
+    setSavedAvatar(loadScannedAvatarProfile(userKey));
+  }, [userKey]);
 
   useEffect(() => {
     let active = true;
@@ -223,7 +236,9 @@ export const OverviewPage: React.FC = () => {
             <TrendingUp className="h-4 w-4 text-[#4D7326]" />
           </div>
           <p className="text-2xl sm:text-3xl font-bold text-[#12261A]">
-            {overview ? `${(overview.averageConfidence * 100).toFixed(1)}%` : "88.4%"}
+            {typeof overview?.averageConfidence === "number"
+              ? `${(overview.averageConfidence * 100).toFixed(1)}%`
+              : "88.4%"}
           </p>
           <p className="text-[11px] text-[#4D7326]">High Precision Softmax</p>
         </GlassCard>
@@ -247,64 +262,101 @@ export const OverviewPage: React.FC = () => {
               <div>
                 <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[#4D7326]" />
-                  Emotive 3D Avatar
+                  {savedAvatar ? "Your Scanned 3D Avatar" : "Emotive 3D Avatar"}
                 </h3>
                 <p className="text-xs text-[#506658]">
-                  ARKit-rigged 3D head reacting across all 7 emotions
+                  {savedAvatar
+                    ? "Personalized ARKit-rigged 3D head built from your face scan"
+                    : "Appears here automatically after scanning your face"}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {(["male", "female"] as const).map((g) => (
+              {savedAvatar ? (
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
-                    key={g}
                     type="button"
-                    onClick={() => setOverviewGender(g)}
-                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      overviewGender === g
-                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
-                        : "text-[#506658]"
-                    }`}
+                    onClick={() => navigate("/app/live")}
+                    className="liquid-capsule px-2.5 py-1 text-[11px] text-[#506658] hover:text-[#12261A]"
                   >
-                    {g}
+                    Rescan
                   </button>
-                ))}
-                <EmotionBadge emotion={interactiveEmotion} />
-              </div>
+                  <EmotionBadge emotion={interactiveEmotion} />
+                </div>
+              ) : (
+                <span className="liquid-capsule px-2.5 py-1 text-[11px] font-medium text-[#506658] shrink-0">
+                  Awaiting Scan
+                </span>
+              )}
             </div>
 
-            {/* 3D GLB Avatar Frame */}
-            <RealisticGlbAvatar
-              glbUrl={`/models/${overviewGender}_avatar.glb`}
-              expression={interactiveEmotion}
-              gender={overviewGender}
-              showBeard={overviewGender === "male"}
-              stageHeightClass="h-80"
-              showActions={false}
-              showHudPills={true}
-            />
+            {savedAvatar ? (
+              <>
+                <RealisticGlbAvatar
+                  glbUrl={`/models/${savedAvatar.gender}_avatar.glb`}
+                  expression={interactiveEmotion}
+                  appearance={savedAvatar.appearance}
+                  gender={savedAvatar.gender}
+                  showBeard={savedAvatar.showBeard}
+                  showGlasses={savedAvatar.showGlasses ?? Boolean(savedAvatar.appearance.hasGlasses)}
+                  stageHeightClass="h-80"
+                  showActions={false}
+                  showHudPills={true}
+                />
 
-            {/* 7 Emotion Trigger Pills (Feature 3) */}
-            <div className="mt-auto space-y-2">
-              <p className="text-xs font-medium text-[#506658]">
-                Test Expression Animation:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {CNN_EMOTIONS.map((emo) => (
-                  <button
-                    key={emo}
-                    type="button"
-                    onClick={() => setInteractiveEmotion(emo)}
-                    className={`liquid-capsule px-2.5 py-1 text-xs capitalize transition-all ${
-                      interactiveEmotion === emo
-                        ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/20 font-bold"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
+                <div className="mt-auto space-y-2">
+                  <p className="text-xs font-medium text-[#506658]">
+                    Test Expression Animation:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CNN_EMOTIONS.map((emo) => (
+                      <button
+                        key={emo}
+                        type="button"
+                        onClick={() => setInteractiveEmotion(emo)}
+                        className={`liquid-capsule px-2.5 py-1 text-xs capitalize transition-all ${
+                          interactiveEmotion === emo
+                            ? "border-[#4D7326] text-[#12261A] bg-[#4D7326]/20 font-bold"
+                            : "text-[#506658] hover:text-[#12261A]"
+                        }`}
+                      >
+                        {emo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
+                  <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center text-[#4D7326]">
+                    <ScanFace className="h-7 w-7" />
+                  </span>
+                  <p className="text-sm font-semibold text-[#12261A]">
+                    3D Avatar Locked Until Face Scan
+                  </p>
+                  <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
+                    Scan your face in <strong className="text-[#12261A]">Live Analysis</strong> or analyze a portrait photo first. Once scanned, your personalized 3D avatar will appear here.
+                  </p>
+                </div>
+
+                <div className="mt-auto flex flex-wrap items-center gap-2.5">
+                  <GlassCapsuleButton
+                    onClick={() => navigate("/app/live")}
+                    icon={<Camera className="h-3.5 w-3.5" />}
+                    className="flex-1 justify-center text-xs py-2"
                   >
-                    {emo}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    Scan Face Now
+                  </GlassCapsuleButton>
+                  <GlassCapsuleButton
+                    variant="secondary"
+                    onClick={() => navigate("/app/upload")}
+                    icon={<ImageIcon className="h-3.5 w-3.5" />}
+                    className="flex-1 justify-center text-xs py-2"
+                  >
+                    Upload Photo
+                  </GlassCapsuleButton>
+                </div>
+              </>
+            )}
           </GlassCard>
         </div>
 
@@ -330,7 +382,7 @@ export const OverviewPage: React.FC = () => {
               )}
             </div>
 
-            {trends && trends.points.length > 0 && (
+            {trends?.points && trends.points.length > 0 && (
               <div className="h-60 w-full pt-2">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trends.points}>

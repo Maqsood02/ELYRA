@@ -39,6 +39,11 @@ import {
   type MorphTargetVerificationReport,
 } from "../services/realisticHeadGlb";
 import {
+  clearScannedAvatarProfile,
+  resolveAvatarUserKey,
+  saveScannedAvatarProfile,
+} from "../services/scannedAvatarStorage";
+import {
   EmotionBadge,
   GlassCapsuleButton,
   GlassCard,
@@ -250,6 +255,7 @@ export const LiveAnalysisPage: React.FC = () => {
     } catch {
       // Ignore
     }
+    clearScannedAvatarProfile(resolveAvatarUserKey(user));
   };
 
   useEffect(() => {
@@ -629,6 +635,12 @@ export const LiveAnalysisPage: React.FC = () => {
           anglesCaptured: payload.anglesCaptured,
           box: payload.box,
           appearance: cleanAppearance,
+        });
+        saveScannedAvatarProfile(resolveAvatarUserKey(user), {
+          gender: resolvedGender,
+          appearance: cleanAppearance,
+          source: "live",
+          scannedAt: new Date().toISOString(),
         });
         setScanProgress(100);
         setScanStatusText("3D Head Rigged & Ready");

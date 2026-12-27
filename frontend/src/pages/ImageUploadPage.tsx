@@ -12,10 +12,15 @@ import {
 } from "lucide-react";
 import type { AvatarGender } from "../components/Avatar3D";
 import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
+import { useAuth } from "../contexts/AuthContext";
 import { EmotionBadge, GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 import type { LiveFaceReaction } from "../hooks/useFaceTracking";
 import { analyzeUploadedImage } from "../services/emotionAnalyzer";
 import type { UserAppearanceProfile } from "../services/faceScanner";
+import {
+  resolveAvatarUserKey,
+  saveScannedAvatarProfile,
+} from "../services/scannedAvatarStorage";
 import {
   CNN_EMOTIONS,
   EMOTION_COLORS,
@@ -76,6 +81,7 @@ const SAMPLE_GALLERY: SampleFace[] = [
 ];
 
 export const ImageUploadPage: React.FC = () => {
+  const { user } = useAuth();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [prediction, setPrediction] = useState<InferencePrediction | null>(null);
@@ -168,6 +174,14 @@ export const ImageUploadPage: React.FC = () => {
       setActiveGender(analysis.gender);
       setAppearance(analysis.appearance);
       liveReactionRef.current = analysis.liveReaction ?? null;
+      if (analysis.appearance) {
+        saveScannedAvatarProfile(resolveAvatarUserKey(user), {
+          gender: analysis.gender,
+          appearance: analysis.appearance,
+          source: "upload",
+          scannedAt: new Date().toISOString(),
+        });
+      }
 
       setPrediction({
         success: true,

@@ -184,4 +184,66 @@ describe("ELYRA Frontend Application", () => {
     expect(screen.queryByTestId("avatar-3d-mock")).not.toBeInTheDocument();
     expect(screen.queryByTestId("realistic-glb-mock")).not.toBeInTheDocument();
   });
+
+  it("hides the 3D avatar on OverviewPage for a first-time user until a face scan exists", async () => {
+    window.localStorage.clear();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/auth/session")) {
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            user: {
+              id: "fresh-user-id",
+              name: "Afsan",
+              email: "afsan@gmail.com",
+              role: "ROLE_USER",
+              createdAt: new Date().toISOString(),
+              cameraPreferences: "{}",
+              privacyPreferences: "{}",
+              notificationPreferences: "{}",
+              theme: "liquid-glass-emerald",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/insights/overview")) {
+        return new Response(
+          JSON.stringify({
+            totalSessions: 0,
+            totalFramesAnalyzed: 0,
+            averageConfidence: 0,
+            dominantExpression: "neutral",
+            totalDurationSeconds: 0,
+            latestSession: null,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/insights/trends")) {
+        return new Response(
+          JSON.stringify({ recentSessions: [], points: [] }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ status: "READY" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/app/overview"]}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/3D Avatar Locked Until Face Scan/i, {}, { timeout: 4000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("realistic-glb-mock")).not.toBeInTheDocument();
+  });
 });
