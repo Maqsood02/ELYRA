@@ -5,10 +5,15 @@ import App, { AppRoutes } from "./App";
 import { AuthProvider } from "./contexts/AuthContext";
 import { CNN_EMOTIONS } from "./types/elyra";
 
-// Mock Three.js Avatar3D in jsdom (WebGLRenderingContext unavailable in jsdom)
+// Mock Three.js Avatar3D & RealisticGlbAvatar in jsdom (WebGLRenderingContext unavailable in jsdom)
 vi.mock("./components/Avatar3D", () => ({
   Avatar3D: ({ expression }: { expression: string }) => (
     <div data-testid="avatar-3d-mock">3D Avatar: {expression}</div>
+  ),
+}));
+vi.mock("./components/RealisticGlbAvatar", () => ({
+  RealisticGlbAvatar: ({ expression }: { expression?: string }) => (
+    <div data-testid="realistic-glb-mock">3D GLB Avatar: {expression || "neutral"}</div>
   ),
 }));
 
@@ -126,7 +131,7 @@ describe("ELYRA Frontend Application", () => {
     }
 
     fireEvent.click(screen.getByRole("button", { name: /^happy$/i }));
-    expect(screen.getByTestId("avatar-3d-mock")).toHaveTextContent("3D Avatar: happy");
+    expect(screen.getByTestId("realistic-glb-mock")).toHaveTextContent("3D GLB Avatar: happy");
   });
 
   it("keeps the 3D avatar hidden on LiveAnalysisPage until face scanning completes", async () => {
@@ -177,5 +182,6 @@ describe("ELYRA Frontend Application", () => {
 
     expect(await screen.findByText(/3D Avatar Hidden Until Face Scan/i, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByTestId("avatar-3d-mock")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("realistic-glb-mock")).not.toBeInTheDocument();
   });
 });

@@ -10,8 +10,8 @@ import {
   Upload,
   UserCheck,
 } from "lucide-react";
-import { Avatar2D } from "../components/Avatar2D";
-import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
+import type { AvatarGender } from "../components/Avatar3D";
+import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
 import { EmotionBadge, GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 import type { LiveFaceReaction } from "../hooks/useFaceTracking";
 import { analyzeUploadedImage } from "../services/emotionAnalyzer";
@@ -80,8 +80,9 @@ export const ImageUploadPage: React.FC = () => {
   const [analyzing, setAnalyzing] = useState(false);
   const [prediction, setPrediction] = useState<InferencePrediction | null>(null);
   const [faceBox, setFaceBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
-  const [avatarMode, setAvatarMode] = useState<"3d" | "2d">("3d");
   const [activeGender, setActiveGender] = useState<AvatarGender>("male");
+  const [showBeardOverride, setShowBeardOverride] = useState<boolean | undefined>(undefined);
+  const [showGlassesOverride, setShowGlassesOverride] = useState<boolean | undefined>(undefined);
   const [appearance, setAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
@@ -105,6 +106,8 @@ export const ImageUploadPage: React.FC = () => {
     setAnalyzing(true);
     setErrorNotice(null);
     setFaceBox(null);
+    setShowBeardOverride(undefined);
+    setShowGlassesOverride(undefined);
     liveReactionRef.current = null;
 
     try {
@@ -249,22 +252,22 @@ export const ImageUploadPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full min-w-0">
       {/* Top Banner */}
-      <GlassCard className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
+      <GlassCard padding="p-5 sm:p-6" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
           <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326] font-semibold">
             EmotiSense AI Studio
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#12261A]">
             Image Emotion Recognition
           </h2>
-          <p className="text-sm text-[#506658] max-w-xl">
-            Upload any photo to localize the face, detect genuine facial expressions across all 7 emotions, and mirror the person on your synchronized 3D AR Avatar.
+          <p className="text-sm text-[#506658] max-w-2xl">
+            Upload any photo to localize the face, detect genuine facial expressions across all 7 emotions, and generate a personalized 3D GLB avatar matching the subject.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -288,15 +291,15 @@ export const ImageUploadPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main Analysis Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Image Dropzone & Preview (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
-          <GlassCard className="p-6 space-y-5">
-            <div className="flex items-center justify-between">
+      {/* Main Two-Column Equal-Height Workspace: Left = Photo Input | Right = Personalized 3D Avatar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left Column: Image Dropzone & Preview (6 cols) */}
+        <div className="lg:col-span-6 flex">
+          <GlassCard padding="p-5 sm:p-6" className="w-full flex flex-col justify-between gap-4 h-full">
+            <div className="flex items-center justify-between gap-2 min-h-[32px]">
               <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
                 <ImageIcon className="h-4 w-4 text-[#4D7326]" />
-                Input Image &amp; Face Detection
+                <span>1. Input Image &amp; Face Detection</span>
               </h3>
               {selectedImage && (
                 <button
@@ -306,24 +309,26 @@ export const ImageUploadPage: React.FC = () => {
                     setPrediction(null);
                     setFaceBox(null);
                     setAppearance(undefined);
+                    setShowBeardOverride(undefined);
+                    setShowGlassesOverride(undefined);
                     liveReactionRef.current = null;
                   }}
-                  className="text-xs text-[#506658] hover:text-[#12261A] inline-flex items-center gap-1"
+                  className="liquid-capsule px-2.5 py-1 text-xs text-[#506658] hover:text-[#12261A] inline-flex items-center gap-1 shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Clear
+                  <span>Clear</span>
                 </button>
               )}
             </div>
 
             {selectedImage ? (
-              <div className="relative rounded-2xl overflow-hidden border border-[#12261A]/10 bg-[#12261A]/[0.04] flex items-center justify-center min-h-[340px] p-3">
+              <div className="relative h-80 rounded-[20px] overflow-hidden border border-[#12261A]/10 bg-[#12261A]/[0.04] flex items-center justify-center p-3">
                 {/* Inline-block wrapper ensures bounding box maps directly onto rendered image pixels */}
-                <div className="relative inline-block max-h-[380px]">
+                <div className="relative inline-block max-h-full">
                   <img
                     src={selectedImage}
                     alt="Uploaded Face"
-                    className="max-h-[380px] w-auto max-w-full block rounded-xl"
+                    className="max-h-[290px] w-auto max-w-full block rounded-xl object-contain"
                   />
 
                   {faceBox && (
@@ -336,7 +341,7 @@ export const ImageUploadPage: React.FC = () => {
                         height: `${faceBox.height * 100}%`,
                       }}
                     >
-                      <span className="absolute -top-6 left-0 bg-[#4D7326] text-white text-[10px] font-bold px-2 py-0.5 rounded shadow">
+                      <span className="absolute -top-6 left-0 bg-[#4D7326] text-white text-[10px] font-bold px-2 py-0.5 rounded shadow whitespace-nowrap">
                         Face #1 · {prediction?.predictedExpression || "Scanning"}
                       </span>
                     </div>
@@ -357,7 +362,7 @@ export const ImageUploadPage: React.FC = () => {
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-[#4D7326]/30 hover:border-[#4D7326] rounded-2xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 bg-white/40"
+                className="h-80 border-2 border-dashed border-[#4D7326]/30 hover:border-[#4D7326] rounded-[20px] p-8 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 bg-white/40"
               >
                 <div className="p-4 rounded-full bg-[#4D7326]/15 text-[#4D7326]">
                   <Upload className="h-7 w-7" />
@@ -374,12 +379,12 @@ export const ImageUploadPage: React.FC = () => {
             )}
 
             {/* Quick 1-Click Sample Face Gallery */}
-            <div className="space-y-2.5 pt-2">
+            <div className="mt-auto space-y-2.5 pt-1">
               <p className="text-xs font-medium text-[#506658] flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-[#4D7326]" />
                 Or select an instant test sample:
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {SAMPLE_GALLERY.map((sample) => (
                   <button
                     key={sample.id}
@@ -403,134 +408,78 @@ export const ImageUploadPage: React.FC = () => {
               </div>
             </div>
           </GlassCard>
-
-          {/* Probability Breakdown */}
-          {prediction && (
-            <GlassCard className="p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-[#12261A]">
-                    7-Emotion Probability Distribution
-                  </h3>
-                  <p className="text-xs text-[#506658]">
-                    {prediction.modelName} softmax expression scores
-                  </p>
-                </div>
-                <EmotionBadge
-                  emotion={prediction.predictedExpression}
-                  confidence={prediction.confidence}
-                />
-              </div>
-
-              <div className="space-y-2.5 pt-1">
-                {CNN_EMOTIONS.map((emotion) => {
-                  const prob = prediction.probabilities?.[emotion] || 0;
-                  const isDominant = prediction.predictedExpression === emotion;
-                  const color = EMOTION_COLORS[emotion] || "#4D7326";
-
-                  return (
-                    <div key={emotion} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={`capitalize font-medium ${isDominant ? "text-[#12261A] font-bold" : "text-[#506658]"}`}>
-                          {emotion}
-                        </span>
-                        <span className={`tabular-nums ${isDominant ? "text-[#4D7326] font-bold" : "text-[#506658]"}`}>
-                          {(prob * 100).toFixed(1)}%
-                        </span>
-                      </div>
-                      <div className="h-2 w-full rounded-full bg-[#12261A]/10 overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500 ease-out"
-                          style={{
-                            width: `${Math.max(2, prob * 100)}%`,
-                            backgroundColor: color,
-                            boxShadow: isDominant ? `0 0 8px ${color}` : undefined,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-[#12261A]/10 text-xs text-[#506658]">
-                <span>Inference Latency: <strong>{prediction.inferenceLatencyMs} ms</strong></span>
-                <button
-                  type="button"
-                  onClick={handleDownloadReport}
-                  className="liquid-capsule px-3 py-1.5 text-xs text-[#12261A] hover:border-[#4D7326] inline-flex items-center gap-1.5"
-                >
-                  <Download className="h-3.5 w-3.5 text-[#4D7326]" />
-                  Export Analysis JSON
-                </button>
-              </div>
-            </GlassCard>
-          )}
         </div>
 
-        {/* Right Column: Synchronized 3D AR Avatar (default) + 2D Toggle (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          <GlassCard className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+        {/* Right Column: Personalized Realistic 3D GLB Avatar (6 cols) */}
+        <div className="lg:col-span-6 flex">
+          <GlassCard padding="p-5 sm:p-6" className="w-full flex flex-col justify-between gap-4 h-full">
+            <div className="flex flex-wrap items-start justify-between gap-2 min-h-[32px]">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#4D7326]" />
-                  <span>{avatarMode === "3d" ? "Synchronized 3D Avatar" : "Synchronized 2D Avatar"}</span>
+                  <Sparkles className="h-4 w-4 text-[#4D7326] shrink-0" />
+                  <span>2. Personalized 3D Avatar</span>
                 </h3>
                 <p className="text-xs text-[#506658]">
-                  Mirrors detected photo facial expression &amp; tone
+                  ARKit-rigged 3D GLB mirroring detected facial expression, skin tone &amp; traits
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex rounded-full bg-[#12261A]/[0.06] p-0.5 border border-[#12261A]/10">
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("3d")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "3d"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    3D Rig
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarMode("2d")}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full transition-all ${
-                      avatarMode === "2d"
-                        ? "bg-[#4D7326] text-white font-bold shadow"
-                        : "text-[#506658] hover:text-[#12261A]"
-                    }`}
-                  >
-                    2D Avatar
-                  </button>
-                </div>
-
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {(["male", "female"] as const).map((g) => (
                   <button
                     key={g}
                     type="button"
                     onClick={() => setActiveGender(g)}
                     className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
-                      activeGender === g ? "border-[#4D7326] text-[#12261A] font-semibold" : "text-[#506658]"
+                      activeGender === g
+                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
+                        : "text-[#506658]"
                     }`}
                   >
                     {g}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowBeardOverride((prev) =>
+                      prev === undefined ? !appearance?.hasBeard : prev ? false : undefined
+                    )
+                  }
+                  className={`liquid-capsule px-2.5 py-1 text-[11px] ${
+                    (showBeardOverride ?? appearance?.hasBeard)
+                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
+                      : "text-[#506658]"
+                  }`}
+                >
+                  Beard: {showBeardOverride === undefined ? (appearance?.hasBeard ? "Auto" : "Off") : showBeardOverride ? "On" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowGlassesOverride((prev) =>
+                      prev === undefined ? !appearance?.hasGlasses : prev ? false : undefined
+                    )
+                  }
+                  className={`liquid-capsule px-2.5 py-1 text-[11px] ${
+                    (showGlassesOverride ?? appearance?.hasGlasses)
+                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
+                      : "text-[#506658]"
+                  }`}
+                >
+                  Glasses: {showGlassesOverride === undefined ? (appearance?.hasGlasses ? "Auto" : "Off") : showGlassesOverride ? "On" : "Off"}
+                </button>
               </div>
             </div>
 
             {appearance && prediction && (
               <div className="rounded-2xl bg-[#E7F2E9]/90 border border-[#4D7326]/30 px-3.5 py-2 space-y-1 text-[11px] text-[#506658]">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[#12261A]">
-                    <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-                    Matched: <strong className="capitalize">{activeGender} 3D Avatar</strong>
+                    <UserCheck className="h-3.5 w-3.5 text-[#4D7326] shrink-0" />
+                    Matched: <strong className="capitalize">{activeGender} 3D GLB Avatar</strong>
                   </span>
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 shrink-0">
                     <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.skinHex }} title="Skin Tone" />
                     <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.hairHex }} title="Hair Color" />
                     <span className="h-3 w-3 rounded-full border border-[#12261A]/20" style={{ backgroundColor: appearance.eyeHex }} title="Eye Color" />
@@ -538,14 +487,18 @@ export const ImageUploadPage: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between text-[10px] capitalize">
                   <span>Face Shape: <strong className="text-[#12261A]">{appearance.faceShape || "oval"}</strong></span>
-                  <span>{appearance.hasBeard ? `${appearance.beardDensity || "trimmed"} beard` : "clean shaven"}</span>
+                  <span>
+                    {(showBeardOverride ?? appearance.hasBeard) ? `${appearance.beardDensity || "trimmed"} beard` : "clean shaven"}
+                    {" · "}
+                    {(showGlassesOverride ?? appearance.hasGlasses) ? "eyewear detected" : "no glasses"}
+                  </span>
                 </div>
               </div>
             )}
 
-            {/* Avatar Display Frame — Only rendered AFTER a face photo has been scanned */}
+            {/* Avatar Display Frame — Personalized Realistic 3D GLB after photo scan */}
             {!selectedImage || analyzing || !prediction || !faceBox ? (
-              <div className="h-[380px] rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
+              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
                 <span className="liquid-circle h-14 w-14 inline-flex items-center justify-center text-[#4D7326]">
                   {analyzing ? <RefreshCw className="h-6 w-6 animate-spin" /> : <ScanFace className="h-7 w-7" />}
                 </span>
@@ -554,49 +507,28 @@ export const ImageUploadPage: React.FC = () => {
                 </p>
                 <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
                   {analyzing
-                    ? "Extracting facial landmarks, jaw contour, skin tone, hair & eye color..."
-                    : "Upload a portrait photo or click a sample face on the left to scan the face and generate your synchronized 3D Snapchat-style avatar."}
+                    ? "Extracting facial landmarks, skin tone, beard, glasses, hair & expression..."
+                    : "Upload a portrait photo or click a sample face on the left to reconstruct your synchronized 3D GLB avatar."}
                 </p>
               </div>
-            ) : avatarMode === "3d" ? (
-              <div className="h-[380px] rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 overflow-hidden relative">
-                <Avatar3D
-                  gender={activeGender}
-                  expression={prediction.predictedExpression}
-                  probabilities={prediction.probabilities}
-                  confidence={prediction.confidence}
-                  uncertain={prediction.uncertain}
-                  lightingPreset="botanical"
-                  appearance={appearance}
-                  liveReactionGetter={getUploadedReaction}
-                />
-                <div className="pointer-events-none absolute bottom-3 left-3 liquid-capsule px-3 py-1 text-xs flex items-center gap-1.5">
-                  <span className="text-[#506658]">Expression:</span>
-                  <strong className="capitalize text-[#12261A]">
-                    {prediction.predictedExpression}
-                  </strong>
-                  <span className="text-[#4D7326] font-semibold">
-                    ({(prediction.confidence * 100).toFixed(0)}%)
-                  </span>
-                </div>
-              </div>
             ) : (
-              <div className="rounded-2xl bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center min-h-[380px] relative overflow-hidden">
-                <Avatar2D
-                  expression={prediction.predictedExpression}
-                  confidence={prediction.confidence}
-                  emotionProbabilities={prediction.probabilities}
-                  persona={activeGender === "female" ? "feminine" : "masculine"}
-                  showBeard={Boolean(appearance?.hasBeard)}
-                  size="xl"
-                  interactive={false}
-                />
-              </div>
+              <RealisticGlbAvatar
+                glbUrl={`/models/${activeGender}_avatar.glb`}
+                liveReactionGetter={getUploadedReaction}
+                expression={prediction.predictedExpression}
+                appearance={appearance}
+                gender={activeGender}
+                showBeard={showBeardOverride}
+                showGlasses={showGlassesOverride ?? Boolean(appearance?.hasGlasses)}
+                stageHeightClass="h-80"
+                showActions={true}
+                showHudPills={true}
+              />
             )}
 
             {/* Quick Manual Emotion Triggers (shown after scan) */}
-            {prediction && faceBox && !analyzing && (
-              <div className="space-y-2 pt-2">
+            {prediction && faceBox && !analyzing ? (
+              <div className="mt-auto space-y-2 pt-1">
                 <p className="text-xs font-medium text-[#506658]">Manual Expression Override:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {CNN_EMOTIONS.map((emo) => (
@@ -635,10 +567,78 @@ export const ImageUploadPage: React.FC = () => {
                   ))}
                 </div>
               </div>
+            ) : (
+              <div className="mt-auto rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-3.5 py-2.5 text-[11px] text-[#506658] flex items-center justify-between gap-2">
+                <span>Rig Engine: MediaPipe + ARKit GLB</span>
+                <span className="font-mono text-[10px] text-[#12261A]">Awaiting portrait scan</span>
+              </div>
             )}
           </GlassCard>
         </div>
       </div>
+
+      {/* Full-Width Probability Distribution Row (no orphaned space under right column) */}
+      {prediction && (
+        <GlassCard padding="p-5 sm:p-6" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-[#12261A]">
+                3. 7-Emotion Probability Distribution
+              </h3>
+              <p className="text-xs text-[#506658] truncate">
+                {prediction.modelName} softmax expression scores
+              </p>
+            </div>
+            <EmotionBadge
+              emotion={prediction.predictedExpression}
+              confidence={prediction.confidence}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3 pt-1">
+            {CNN_EMOTIONS.map((emotion) => {
+              const prob = prediction.probabilities?.[emotion] || 0;
+              const isDominant = prediction.predictedExpression === emotion;
+              const color = EMOTION_COLORS[emotion] || "#4D7326";
+
+              return (
+                <div key={emotion} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`capitalize font-medium ${isDominant ? "text-[#12261A] font-bold" : "text-[#506658]"}`}>
+                      {emotion}
+                    </span>
+                    <span className={`tabular-nums font-mono ${isDominant ? "text-[#4D7326] font-bold" : "text-[#506658]"}`}>
+                      {(prob * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-[#12261A]/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500 ease-out"
+                      style={{
+                        width: `${Math.max(2, prob * 100)}%`,
+                        backgroundColor: color,
+                        boxShadow: isDominant ? `0 0 8px ${color}` : undefined,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#12261A]/10 text-xs text-[#506658]">
+            <span>Inference Latency: <strong>{prediction.inferenceLatencyMs} ms</strong></span>
+            <button
+              type="button"
+              onClick={handleDownloadReport}
+              className="liquid-capsule px-3.5 py-1.5 text-xs text-[#12261A] hover:border-[#4D7326] inline-flex items-center gap-1.5 shrink-0"
+            >
+              <Download className="h-3.5 w-3.5 text-[#4D7326]" />
+              <span>Export Analysis JSON</span>
+            </button>
+          </div>
+        </GlassCard>
+      )}
     </div>
   );
 };

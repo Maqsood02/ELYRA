@@ -2,8 +2,8 @@ import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Box, Camera, Eye, RotateCcw, Sparkles, User } from "lucide-react";
 import type { ExportAvatarResult } from "@avaturn/sdk";
-import { Avatar3D, type AvatarGender } from "../components/Avatar3D";
-import { Avatar2D } from "../components/Avatar2D";
+import type { AvatarGender } from "../components/Avatar3D";
+import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
 import { AvaturnStudio } from "../components/AvaturnStudio";
 import { GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 import { CNN_EMOTIONS, type EmotionClass } from "../types/elyra";
@@ -46,7 +46,7 @@ const EXPRESSION_MORPH_NOTES: Record<EmotionClass, string> = {
 export const ArAvatarPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab") === "avaturn" ? "avaturn" : "3d";
-  const [avatarMode, setAvatarMode] = useState<"2d" | "3d" | "avaturn">(initialTab);
+  const [avatarMode, setAvatarMode] = useState<"3d" | "avaturn">(initialTab);
   const [exportedAvaturn, setExportedAvaturn] = useState<ExportAvatarResult | null>(() =>
     loadExportedAvaturnAvatar()
   );
@@ -58,7 +58,6 @@ export const ArAvatarPage: React.FC = () => {
   const [showBeard, setShowBeard] = useState(false);
   const [faceShape, setFaceShape] = useState<FaceShapeType>("oval");
   const [hairStyle, setHairStyle] = useState<AvatarHairStyle>("short-textured");
-  const [lightingPreset] = useState<"botanical" | "studio" | "rim">("botanical");
   const [resetKey, setResetKey] = useState(0);
 
   const studioAppearance = useMemo<UserAppearanceProfile>(() => {
@@ -99,16 +98,28 @@ export const ArAvatarPage: React.FC = () => {
     <div className="space-y-6">
       <GlassCard className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326]">EmotiSense Avatar Studio</p>
-          <h2 className="text-2xl font-bold text-[#12261A]">Interactive 3D AR Avatar &amp; 2D Studio</h2>
+          <p className="text-xs uppercase tracking-[0.16em] text-[#4D7326]">EmotiSense 3D Studio</p>
+          <h2 className="text-2xl font-bold text-[#12261A]">Interactive 3D AR Avatar Studio</h2>
           <p className="text-xs sm:text-sm text-[#506658]">
-            Inspect animated 2D vector avatars and 3D rigs reacting to all seven Custom CNN facial emotion targets.
+            Inspect personalized ARKit-rigged 3D GLB avatars reacting to all seven Custom CNN facial emotion targets.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Avatar Engine Toggle */}
           <div className="inline-flex rounded-full bg-[#12261A]/[0.05] p-0.5 border border-[#12261A]/10">
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarMode("3d");
+                setSearchParams({}, { replace: true });
+              }}
+              className={`px-3 py-1 text-xs rounded-full transition-all ${
+                avatarMode === "3d" ? "bg-[#4D7326] text-white font-bold shadow" : "text-[#506658] hover:text-[#12261A]"
+              }`}
+            >
+              Realistic 3D GLB
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -123,30 +134,6 @@ export const ArAvatarPage: React.FC = () => {
             >
               <Camera className="h-3 w-3" />
               Avaturn Selfie 3D
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAvatarMode("2d");
-                setSearchParams({}, { replace: true });
-              }}
-              className={`px-3 py-1 text-xs rounded-full transition-all ${
-                avatarMode === "2d" ? "bg-[#4D7326] text-white font-bold shadow" : "text-[#506658] hover:text-[#12261A]"
-              }`}
-            >
-              2D Vector Avatar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAvatarMode("3d");
-                setSearchParams({}, { replace: true });
-              }}
-              className={`px-3 py-1 text-xs rounded-full transition-all ${
-                avatarMode === "3d" ? "bg-[#4D7326] text-white font-bold shadow" : "text-[#506658] hover:text-[#12261A]"
-              }`}
-            >
-              3D Rig
             </button>
           </div>
 
@@ -187,65 +174,47 @@ export const ArAvatarPage: React.FC = () => {
           }}
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Main Avatar Stage */}
-        <GlassCard className="lg:col-span-8 p-4">
-          <div className="h-[460px] sm:h-[520px] rounded-[22px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 relative overflow-hidden flex flex-col items-center justify-center p-6">
-            {avatarMode === "2d" ? (
-              <div className="flex flex-col items-center justify-center gap-3">
-                <Avatar2D
-                  expression={selectedPose}
-                  confidence={0.94}
-                  persona={gender === "female" ? "feminine" : "masculine"}
-                  skinTone={skinTone}
-                  hairColor={hairColor}
-                  showGlasses={showGlasses}
-                  showBeard={showBeard && gender === "male"}
-                  size="xl"
-                  interactive={false}
-                />
-                <div className="liquid-capsule px-4 py-1.5 text-xs flex items-center gap-2">
-                  <span className="text-[#506658] capitalize">{gender} Avatar:</span>
-                  <strong className="capitalize text-[#12261A]">{selectedPose}</strong>
-                  <span className="text-[#4D7326] font-semibold">(94%)</span>
-                </div>
-              </div>
-            ) : (
-              <>
-                <Avatar3D
-                  key={`${gender}-${resetKey}-${exportedAvaturn?.avatarId || "pixar"}`}
-                  gender={gender}
-                  expression={selectedPose}
-                  lightingPreset={lightingPreset}
-                  customGlbUrl={exportedAvaturn?.url}
-                  appearance={studioAppearance}
-                  showGlasses={showGlasses}
-                  showBeardOverride={showBeard && gender === "male"}
-                />
-                <div className="pointer-events-none absolute top-4 left-4 liquid-capsule px-3.5 py-1.5 text-xs flex items-center gap-2">
-                  <Eye className="h-3.5 w-3.5 text-[#4D7326]" />
-                  <span className="capitalize">
-                    {exportedAvaturn ? "Avaturn 3D GLB:" : `${gender} Rig:`}
-                  </span>
-                  <strong className="capitalize text-[#12261A]">{selectedPose}</strong>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAvatarMode("avaturn");
-                    setSearchParams({ tab: "avaturn" }, { replace: true });
-                  }}
-                  className="absolute top-4 right-4 liquid-capsule border-[#4D7326]/50 px-3.5 py-1.5 text-xs font-semibold text-[#12261A] flex items-center gap-1.5"
-                >
-                  <Camera className="h-3.5 w-3.5 text-[#4D7326]" />
-                  <span>{exportedAvaturn ? "Edit / Export Avaturn 3D" : "Scan Realistic Avaturn Selfie"}</span>
-                </button>
-                <div className="pointer-events-none absolute bottom-4 right-4 liquid-capsule px-3 py-1 text-[11px] text-[#506658]">
-                  Drag to Rotate 360° · Scroll to Zoom
-                </div>
-              </>
-            )}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Main 3D Avatar Stage */}
+        <GlassCard className="lg:col-span-8 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="liquid-capsule px-3.5 py-1.5 text-xs flex items-center gap-2">
+              <Eye className="h-3.5 w-3.5 text-[#4D7326]" />
+              <span className="capitalize">
+                {exportedAvaturn ? "Avaturn 3D GLB:" : `${gender} 3D GLB:`}
+              </span>
+              <strong className="capitalize text-[#12261A]">{selectedPose}</strong>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-block liquid-capsule px-3 py-1 text-[11px] text-[#506658]">
+                Drag to Rotate 360° · Scroll to Zoom
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAvatarMode("avaturn");
+                  setSearchParams({ tab: "avaturn" }, { replace: true });
+                }}
+                className="liquid-capsule border-[#4D7326]/50 px-3.5 py-1.5 text-xs font-semibold text-[#12261A] flex items-center gap-1.5"
+              >
+                <Camera className="h-3.5 w-3.5 text-[#4D7326]" />
+                <span>{exportedAvaturn ? "Edit / Export Avaturn 3D" : "Scan Realistic Avaturn Selfie"}</span>
+              </button>
+            </div>
           </div>
+
+          <RealisticGlbAvatar
+            key={`${gender}-${resetKey}-${exportedAvaturn?.avatarId || "studio"}`}
+            glbUrl={exportedAvaturn?.url || `/models/${gender}_avatar.glb`}
+            expression={selectedPose}
+            appearance={studioAppearance}
+            gender={gender}
+            showBeard={showBeard && gender === "male"}
+            showGlasses={showGlasses}
+            stageHeightClass="h-[420px] sm:h-[480px]"
+            showActions={true}
+            showHudPills={true}
+          />
         </GlassCard>
 
         {/* Right Configuration Controls */}
@@ -285,7 +254,7 @@ export const ArAvatarPage: React.FC = () => {
             </div>
           </GlassCard>
 
-          {/* Avatar Customization (Applies to both 3D Rig & 2D Avatar) */}
+          {/* 3D Avatar Customization */}
           <GlassCard className="space-y-3.5 text-xs text-[#506658]">
             <div className="flex items-center gap-2 text-[#12261A] font-semibold text-sm">
               <Sparkles className="h-4 w-4 text-[#4D7326]" />

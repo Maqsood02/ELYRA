@@ -31,7 +31,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/apiClient";
 import type { EmotionClass, InsightsOverview, InsightsTrends } from "../types/elyra";
 import { CNN_EMOTIONS, EMOTION_COLORS } from "../types/elyra";
-import { Avatar2D } from "../components/Avatar2D";
+import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
 import { EmotionBadge, GlassCapsuleButton, GlassCard } from "../components/LiquidGlass";
 
 export const OverviewPage: React.FC = () => {
@@ -41,6 +41,7 @@ export const OverviewPage: React.FC = () => {
   const [trends, setTrends] = useState<InsightsTrends | null>(null);
   const [loading, setLoading] = useState(true);
   const [interactiveEmotion, setInteractiveEmotion] = useState<EmotionClass>("happy");
+  const [overviewGender, setOverviewGender] = useState<"male" | "female">("male");
 
   useEffect(() => {
     let active = true;
@@ -171,7 +172,7 @@ export const OverviewPage: React.FC = () => {
             Welcome back, {user?.name || "Researcher"}
           </h1>
           <p className="text-sm text-[#506658] max-w-xl leading-relaxed">
-            AI-based Human Emotion Recognition and Synchronized 2D Avatar Platform. Real-time classification across all 7 emotions powered by our trained Custom CNN model.
+            AI-based Human Emotion Recognition and Synchronized 3D Avatar Platform. Real-time classification across all 7 emotions powered by our trained Custom CNN model.
           </p>
         </div>
 
@@ -237,37 +238,53 @@ export const OverviewPage: React.FC = () => {
         </GlassCard>
       </div>
 
-      {/* Main Grid: Interactive 2D Avatar Showcase + Trend Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Interactive 2D Avatar Showcase (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          <GlassCard className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
+      {/* Main Grid: Interactive 3D Avatar Showcase + Trend Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left Column: Interactive 3D Avatar Showcase (5 cols) */}
+        <div className="lg:col-span-5 flex">
+          <GlassCard className="w-full p-6 flex flex-col justify-between gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-semibold text-[#12261A] flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[#4D7326]" />
-                  Emotive 2D Avatar
+                  Emotive 3D Avatar
                 </h3>
                 <p className="text-xs text-[#506658]">
-                  Instant reactive animations across 7 emotions
+                  ARKit-rigged 3D head reacting across all 7 emotions
                 </p>
               </div>
-              <EmotionBadge emotion={interactiveEmotion} />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(["male", "female"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setOverviewGender(g)}
+                    className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                      overviewGender === g
+                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
+                        : "text-[#506658]"
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+                <EmotionBadge emotion={interactiveEmotion} />
+              </div>
             </div>
 
-            {/* Avatar Frame */}
-            <div className="rounded-2xl bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-4 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
-              <Avatar2D
-                expression={interactiveEmotion}
-                confidence={0.92}
-                persona="masculine"
-                size="xl"
-                interactive={false}
-              />
-            </div>
+            {/* 3D GLB Avatar Frame */}
+            <RealisticGlbAvatar
+              glbUrl={`/models/${overviewGender}_avatar.glb`}
+              expression={interactiveEmotion}
+              gender={overviewGender}
+              showBeard={overviewGender === "male"}
+              stageHeightClass="h-80"
+              showActions={false}
+              showHudPills={true}
+            />
 
             {/* 7 Emotion Trigger Pills (Feature 3) */}
-            <div className="space-y-2">
+            <div className="mt-auto space-y-2">
               <p className="text-xs font-medium text-[#506658]">
                 Test Expression Animation:
               </p>
@@ -292,7 +309,7 @@ export const OverviewPage: React.FC = () => {
         </div>
 
         {/* Right Column: Confidence Trend Chart + 7 Emotion Distribution (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 flex flex-col justify-between gap-6">
           <GlassCard className="p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -452,10 +469,10 @@ export const OverviewPage: React.FC = () => {
             </div>
             <div>
               <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
-                2D Avatar Studio
+                3D Avatar Studio
               </h4>
               <p className="text-xs text-[#506658] mt-1">
-                Customize avatar appearance, hair, skin tone, and test expressions.
+                Customize realistic 3D avatar appearance, traits, and test expressions.
               </p>
             </div>
             <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">

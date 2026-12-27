@@ -27,6 +27,9 @@ export interface RealisticGlbAvatarProps {
   showBeard?: boolean;
   showGlasses?: boolean;
   onMorphVerified?: (report: MorphTargetVerificationReport) => void;
+  stageHeightClass?: string;
+  showActions?: boolean;
+  showHudPills?: boolean;
   className?: string;
 }
 
@@ -287,6 +290,9 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   showBeard,
   showGlasses = false,
   onMorphVerified,
+  stageHeightClass = "h-80",
+  showActions = true,
+  showHudPills = true,
   className = "",
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -432,7 +438,29 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
             if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
               morphMeshes.push(mesh);
             }
-            if (ap && mesh.material) {
+            const texAp: UserAppearanceProfile | undefined =
+              ap ??
+              (wantBeard || wantMustache
+                ? {
+                    skinRgb: [204, 154, 122],
+                    skinHex: "#cc9a7a",
+                    hairRgb: [26, 22, 20],
+                    hairHex: "#1a1614",
+                    eyeRgb: [46, 30, 22],
+                    eyeHex: "#2e1e16",
+                    lipRgb: [164, 96, 86],
+                    lipHex: "#a46056",
+                    faceWidthScale: 1,
+                    jawWidthScale: 1,
+                    noseWidthScale: 1,
+                    mouthWidthScale: 1,
+                    hasBeard: wantBeard,
+                    beardDensity: wantBeard ? "trimmed" : "none",
+                    hasMustache: wantMustache,
+                  }
+                : undefined);
+
+            if (texAp && mesh.material) {
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
               for (const mt of mats) {
                 const std = mt as THREE.MeshStandardMaterial;
@@ -442,7 +470,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                   const customSkin = buildPersonalizedHeadSkinTexture(
                     std.map,
                     mesh.geometry,
-                    ap,
+                    texAp,
                     wantBeard,
                     wantMustache
                   );
@@ -454,13 +482,13 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                   mesh.visible = showGlassesRef.current;
                 } else if (matName.includes("hair")) {
                   const hairTint = new THREE.Color(
-                    Math.max(30, ap.hairRgb[0] * 1.25) / 255,
-                    Math.max(26, ap.hairRgb[1] * 1.25) / 255,
-                    Math.max(26, ap.hairRgb[2] * 1.25) / 255
+                    Math.max(30, texAp.hairRgb[0] * 1.25) / 255,
+                    Math.max(26, texAp.hairRgb[1] * 1.25) / 255,
+                    Math.max(26, texAp.hairRgb[2] * 1.25) / 255
                   );
                   std.color.lerp(hairTint, 0.65);
-                } else if (matName.includes("outfit_top") && ap.shirtRgb) {
-                  const shirtRgb = ap.shirtRgb;
+                } else if (matName.includes("outfit_top") && texAp.shirtRgb) {
+                  const shirtRgb = texAp.shirtRgb;
                   const luma = 0.299 * shirtRgb[0] + 0.587 * shirtRgb[1] + 0.114 * shirtRgb[2];
                   if (luma >= 10 && luma < 235) {
                     const shirtTint = new THREE.Color(
@@ -472,9 +500,9 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                   }
                 } else if (matName.includes("skin") || matName.includes("wolf3d_body") || matName.includes("avatarhead")) {
                   const skinTint = new THREE.Color(
-                    Math.min(242, ap.skinRgb[0]) / 255,
-                    Math.min(228, ap.skinRgb[1]) / 255,
-                    Math.min(216, ap.skinRgb[2]) / 255
+                    Math.min(242, texAp.skinRgb[0]) / 255,
+                    Math.min(228, texAp.skinRgb[1]) / 255,
+                    Math.min(216, texAp.skinRgb[2]) / 255
                   );
                   std.color.lerp(skinTint, 0.68);
                 }
@@ -685,7 +713,15 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
       }
       renderer.dispose();
     };
-  }, [glbUrl, resetCamera, showBeard]);
+  }, [
+    glbUrl,
+    resetCamera,
+    showBeard,
+    gender,
+    appearance?.skinHex,
+    appearance?.hairHex,
+    appearance?.hasBeard,
+  ]);
 
   const handleExport = async (format: "glb" | "gltf") => {
     setExportingFmt(format);
@@ -736,8 +772,8 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   };
 
   return (
-    <div className={`space-y-2.5 ${className}`}>
-      <div className="relative h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#DCE8DF] border border-[#12261A]/10 overflow-hidden">
+    <div className={`space-y-2.5 w-full min-w-0 ${className}`}>
+      <div className={`relative ${stageHeightClass} rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#DCE8DF] border border-[#12261A]/10 overflow-hidden`}>
         <div
           ref={containerRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
@@ -759,7 +795,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         )}
 
         {/* Live Telemetry & ARKit Morph Verification Pills */}
-        {!loading && !errorMsg && (
+        {showHudPills && !loading && !errorMsg && (
           <>
             <div className="pointer-events-none absolute top-2.5 left-2.5 liquid-capsule px-2.5 py-1 text-[10px] font-medium text-[#12261A] flex items-center gap-1.5">
               {morphReport?.valid ? (
@@ -781,45 +817,47 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <button
-          type="button"
-          onClick={resetCamera}
-          className="liquid-capsule px-2.5 py-1 text-[#12261A] inline-flex items-center gap-1"
-        >
-          <RotateCcw className="h-3 w-3" />
-          <span>Reset 3D View</span>
-        </button>
+      {showActions && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={resetCamera}
+            className="liquid-capsule px-2.5 py-1 text-[#12261A] inline-flex items-center gap-1"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset 3D View</span>
+          </button>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={loading || exportingFmt !== null}
-            onClick={() => void handleExport("glb")}
-            className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 disabled:opacity-50"
-          >
-            {exportingFmt === "glb" ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Download className="h-3 w-3" />
-            )}
-            <span>Export .GLB</span>
-          </button>
-          <button
-            type="button"
-            disabled={loading || exportingFmt !== null}
-            onClick={() => void handleExport("gltf")}
-            className="liquid-capsule px-3 py-1 font-semibold text-[#12261A] inline-flex items-center gap-1 disabled:opacity-50"
-          >
-            {exportingFmt === "gltf" ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Download className="h-3 w-3" />
-            )}
-            <span>Export .glTF</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={loading || exportingFmt !== null}
+              onClick={() => void handleExport("glb")}
+              className="rounded-full border border-[#4D7326] bg-[#4D7326] hover:bg-[#3B5C1B] text-white px-3 py-1 font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+            >
+              {exportingFmt === "glb" ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Download className="h-3 w-3" />
+              )}
+              <span>Export .GLB</span>
+            </button>
+            <button
+              type="button"
+              disabled={loading || exportingFmt !== null}
+              onClick={() => void handleExport("gltf")}
+              className="liquid-capsule px-3 py-1 font-semibold text-[#12261A] inline-flex items-center gap-1 disabled:opacity-50"
+            >
+              {exportingFmt === "gltf" ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Download className="h-3 w-3" />
+              )}
+              <span>Export .glTF</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

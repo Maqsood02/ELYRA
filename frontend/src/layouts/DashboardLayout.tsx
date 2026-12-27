@@ -30,7 +30,7 @@ const NAV_ITEMS = [
   { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
   { to: "/app/live", label: "Live Analysis", icon: Camera },
   { to: "/app/upload", label: "Image Analysis", icon: ImageIcon },
-  { to: "/app/avatar", label: "2D Avatar Studio", icon: Sparkles },
+  { to: "/app/avatar", label: "3D Avatar Studio", icon: Sparkles },
   { to: "/app/insights", label: "Insights & Charts", icon: BarChart3 },
   { to: "/app/history", label: "Analysis History", icon: History },
   { to: "/app/reports", label: "Download Reports", icon: FileText },
