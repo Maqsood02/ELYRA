@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { LiveFaceReaction } from "../hooks/useFaceTracking";
+import type { UserAppearanceProfile } from "../services/faceScanner";
 import type { PredictedExpression } from "../types/elyra";
 import {
   verifyAvatarMorphTargets,
@@ -21,6 +22,7 @@ export interface RealisticGlbAvatarProps {
   glbUrl: string;
   liveReactionGetter?: () => LiveFaceReaction | null;
   expression?: PredictedExpression;
+  appearance?: UserAppearanceProfile;
   onMorphVerified?: (report: MorphTargetVerificationReport) => void;
   className?: string;
 }
@@ -40,6 +42,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   glbUrl,
   liveReactionGetter,
   expression = "neutral",
+  appearance,
   onMorphVerified,
   className = "",
 }) => {
@@ -59,6 +62,11 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   useEffect(() => {
     stateRef.current = { liveReactionGetter, expression };
   }, [liveReactionGetter, expression]);
+
+  const appearanceRef = useRef(appearance);
+  useEffect(() => {
+    appearanceRef.current = appearance;
+  }, [appearance]);
 
   const onMorphVerifiedRef = useRef(onMorphVerified);
   useEffect(() => {
@@ -131,6 +139,8 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
     const morphMeshes: THREE.Mesh[] = [];
     let headBone: THREE.Object3D | null = null;
     let neckBone: THREE.Object3D | null = null;
+    let leftEyeBone: THREE.Object3D | null = null;
+    let rightEyeBone: THREE.Object3D | null = null;
     let baseHeadRot = new THREE.Euler();
     let baseNeckRot = new THREE.Euler();
     let disposed = false;
@@ -147,12 +157,48 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         setMorphReport(verification);
         onMorphVerifiedRef.current?.(verification);
 
+        const ap = appearanceRef.current;
+
         avatarRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (mesh.isMesh) {
             mesh.frustumCulled = false;
             if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
               morphMeshes.push(mesh);
+            }
+            if (ap && mesh.material) {
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mt of mats) {
+                const std = mt as THREE.MeshStandardMaterial;
+                if (!std.color) continue;
+                const matName = (std.name || mesh.name || "").toLowerCase();
+                if (matName.includes("hair")) {
+                  const hairTint = new THREE.Color(
+                    Math.max(40, ap.hairRgb[0] * 1.45) / 255,
+                    Math.max(35, ap.hairRgb[1] * 1.45) / 255,
+                    Math.max(35, ap.hairRgb[2] * 1.45) / 255
+                  );
+                  std.color.lerp(hairTint, 0.45);
+                } else if (matName.includes("outfit_top") && ap.shirtRgb) {
+                  const shirtRgb = ap.shirtRgb;
+                  const luma = 0.299 * shirtRgb[0] + 0.587 * shirtRgb[1] + 0.114 * shirtRgb[2];
+                  if (luma > 35 && luma < 220) {
+                    const shirtTint = new THREE.Color(
+                      shirtRgb[0] / 255,
+                      shirtRgb[1] / 255,
+                      shirtRgb[2] / 255
+                    );
+                    std.color.lerp(shirtTint, 0.55);
+                  }
+                } else if (matName.includes("skin") || matName.includes("avatarhead")) {
+                  const skinTint = new THREE.Color(
+                    Math.min(255, ap.skinRgb[0] + 35) / 255,
+                    Math.min(245, ap.skinRgb[1] + 28) / 255,
+                    Math.min(235, ap.skinRgb[2] + 22) / 255
+                  );
+                  std.color.lerp(skinTint, 0.28);
+                }
+              }
             }
           }
           if (obj.name === "Head") {
@@ -161,16 +207,31 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
           } else if (obj.name === "Neck") {
             neckBone = obj;
             baseNeckRot = obj.rotation.clone();
+          } else if (obj.name === "LeftEye") {
+            leftEyeBone = obj;
+          } else if (obj.name === "RightEye") {
+            rightEyeBone = obj;
+          } else if (obj.name === "LeftArm" && Math.abs(obj.rotation.x) < 0.25 && Math.abs(obj.rotation.z) < 0.25) {
+            obj.rotation.x += 1.08;
+          } else if (obj.name === "RightArm" && Math.abs(obj.rotation.x) < 0.25 && Math.abs(obj.rotation.z) < 0.25) {
+            obj.rotation.x += 1.08;
           }
         });
 
         scene.add(avatarRoot);
         avatarRoot.updateMatrixWorld(true);
 
-        if (headBone) {
+        if (leftEyeBone && rightEyeBone) {
+          const lp = new THREE.Vector3();
+          const rp = new THREE.Vector3();
+          (leftEyeBone as THREE.Object3D).getWorldPosition(lp);
+          (rightEyeBone as THREE.Object3D).getWorldPosition(rp);
+          const mid = lp.add(rp).multiplyScalar(0.5);
+          headFocusRef.current.set(mid.x, mid.y - 0.055, mid.z - 0.02);
+        } else if (headBone) {
           const wp = new THREE.Vector3();
           (headBone as THREE.Object3D).getWorldPosition(wp);
-          headFocusRef.current.set(wp.x, wp.y - 0.07, wp.z);
+          headFocusRef.current.set(wp.x, wp.y + 0.02, wp.z);
         } else {
           const box = new THREE.Box3().setFromObject(avatarRoot);
           const s = new THREE.Vector3();

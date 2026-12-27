@@ -16,6 +16,7 @@ export interface CapturedFaceViews {
   rightImageUrl?: string | null;
   landmarks: RealFaceLandmark[];
   appearance: UserAppearanceProfile;
+  gender?: "male" | "female";
 }
 
 export const CRITICAL_ARKIT_MORPHTARGETS = [
@@ -721,9 +722,48 @@ function buildSculptedCharacterHair(
 }
 
 /**
- * Generates a clean, stylized-realistic personalized 3D human character bust GLB rigged with
- * 44 ARKit facial morph targets (head skin, 3D lips, blinking eyelids, eyebrows) matching the
- * user's skin tone, eye color, hair style, facial hair, facial proportions, and collared polo shirt.
+ * Extracts morph target names from a glTF 2.0 binary (.glb) buffer so studio-rigged
+ * models report exact ARKit morph target coverage before GLTFLoader instantiation.
+ */
+function verifyGlbBufferMorphTargets(buffer: ArrayBuffer): MorphTargetVerificationReport | null {
+  try {
+    if (buffer.byteLength < 20) return null;
+    const view = new DataView(buffer);
+    const magic = view.getUint32(0, true);
+    if (magic !== 0x46546c67) return null; // "glTF"
+    const jsonLen = view.getUint32(12, true);
+    if (20 + jsonLen > buffer.byteLength) return null;
+    const jsonText = new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLen));
+    const gltf = JSON.parse(jsonText) as {
+      meshes?: Array<{ extras?: { targetNames?: string[] } }>;
+    };
+    const foundNames = new Set<string>();
+    let meshCount = 0;
+    for (const m of gltf.meshes ?? []) {
+      const names = m.extras?.targetNames;
+      if (names && names.length > 0) {
+        meshCount += 1;
+        names.forEach((n) => foundNames.add(n));
+      }
+    }
+    const matchedArkitNames = SUPPORTED_ARKIT_MORPHTARGETS.filter((n) => foundNames.has(n));
+    const missingCritical = CRITICAL_ARKIT_MORPHTARGETS.filter((n) => !foundNames.has(n));
+    return {
+      valid: meshCount > 0 && missingCritical.length === 0,
+      meshCount,
+      totalMorphTargets: foundNames.size,
+      matchedArkitNames: [...matchedArkitNames],
+      missingCritical: [...missingCritical],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates a realistic, studio-sculpted 3D human character GLB rigged with 52+ ARKit
+ * facial morph targets (EyeLeft, EyeRight, Wolf3D_Head, Wolf3D_Teeth) from our
+ * bundled studio GLB rigs, with automatic procedural fallback if offline.
  */
 export async function generateRealisticRiggedHeadGlb(
   views: CapturedFaceViews
@@ -734,6 +774,25 @@ export async function generateRealisticRiggedHeadGlb(
 }> {
   if (!views.landmarks || views.landmarks.length < 468) {
     throw new Error("478 MediaPipe facial landmarks are required for 3D avatar generation.");
+  }
+
+  // Primary path: load studio-sculpted, Ready Player Me ARKit-rigged GLB matched to scanned gender
+  try {
+    if (typeof fetch === "function" && typeof window !== "undefined") {
+      const modelFile = views.gender === "female" ? "female_avatar.glb" : "male_avatar.glb";
+      const resp = await fetch(`/models/${modelFile}`);
+      if (resp.ok) {
+        const buffer = await resp.arrayBuffer();
+        const parsedReport = verifyGlbBufferMorphTargets(buffer);
+        if (parsedReport?.valid) {
+          const glbBlob = new Blob([buffer], { type: "model/gltf-binary" });
+          const glbUrl = URL.createObjectURL(glbBlob);
+          return { glbBlob, glbUrl, morphReport: parsedReport };
+        }
+      }
+    }
+  } catch {
+    // Fall back to local procedural sculpted GLB builder when offline/headless
   }
 
   const root = new THREE.Group();

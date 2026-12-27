@@ -560,12 +560,30 @@ export const LiveAnalysisPage: React.FC = () => {
 
     const buildModel = async () => {
       try {
+        let resolvedGender: AvatarGender = payload.gender;
+        if (!payload.appearance.hasBeard && !payload.appearance.hasMustache && videoRef.current) {
+          try {
+            const detectPromise = ensureFaceScannerLoaded()
+              .then(() => classifyGenderOnFaceBox(videoRef.current!, payload.box))
+              .catch(() => null);
+            const timeoutPromise = new Promise<null>((r) => setTimeout(() => r(null), 1500));
+            const det = await Promise.race([detectPromise, timeoutPromise]);
+            if (det && !cancelled) {
+              resolvedGender = det.gender;
+              setAvatarGender(det.gender);
+            }
+          } catch {
+            // Keep initial gender fallback
+          }
+        }
+
         const built = await generateRealisticRiggedHeadGlb({
           frontImageUrl: payload.frontImageUrl,
           leftImageUrl: payload.leftImageUrl,
           rightImageUrl: payload.rightImageUrl,
           landmarks: payload.landmarks,
           appearance: payload.appearance,
+          gender: resolvedGender,
         });
         if (cancelled) {
           URL.revokeObjectURL(built.glbUrl);
@@ -576,7 +594,7 @@ export const LiveAnalysisPage: React.FC = () => {
         setRealisticGlbUrl(built.glbUrl);
         setMorphReport(built.morphReport);
         setScanSummary({
-          gender: payload.gender,
+          gender: resolvedGender,
           confidence: payload.confidence,
           framesScanned: payload.framesScanned,
           anglesCaptured: payload.anglesCaptured,
@@ -1125,9 +1143,39 @@ export const LiveAnalysisPage: React.FC = () => {
               <span>2. Personalized 3D Avatar</span>
             </div>
             {isAvatarUnlocked && (
-              <span className="liquid-capsule px-2.5 py-0.5 text-[10px] text-[#4D7326] font-medium">
-                {avatarGender} · GLB Live
-              </span>
+              <div className="flex items-center gap-1.5">
+                {(["male", "female"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={async () => {
+                      if (g === avatarGender || !frontLandmarksRef.current || !liveAppearance) return;
+                      setAvatarGender(g);
+                      try {
+                        const built = await generateRealisticRiggedHeadGlb({
+                          frontImageUrl: frontPhotoRef.current || "",
+                          landmarks: frontLandmarksRef.current,
+                          appearance: liveAppearance,
+                          gender: g,
+                        });
+                        revokeGeneratedGlb();
+                        generatedBlobUrlRef.current = built.glbUrl;
+                        setRealisticGlbUrl(built.glbUrl);
+                        setMorphReport(built.morphReport);
+                      } catch {
+                        // Ignore toggle error
+                      }
+                    }}
+                    className={`liquid-capsule px-2.5 py-0.5 text-[10px] capitalize font-medium transition-colors ${
+                      avatarGender === g
+                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                        : "text-[#506658]"
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
@@ -1165,6 +1213,7 @@ export const LiveAnalysisPage: React.FC = () => {
                 glbUrl={realisticGlbUrl!}
                 liveReactionGetter={getLiveReaction}
                 expression={currentExpression}
+                appearance={liveAppearance}
                 onMorphVerified={setMorphReport}
               />
 
