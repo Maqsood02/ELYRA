@@ -169,16 +169,14 @@ describe("faceScanner biometric appearance utilities", () => {
       beardDensity: "trimmed",
     });
 
-    const turnedChinstrapWithSparseCheeks = classifyFacialHairFromLumas({
-      rawSkinLuma: 86,
-      rawHairLuma: 22,
-      mustacheLuma: 68,
-      chinLuma: 58,
-      jawSideLuma: 64,
-      chinHairFrac: 0.42,
-      jawHairFrac: 0.48,
+    const angledChinstrapBeard = classifyFacialHairFromLumas({
+      rawSkinLuma: 72,
+      rawHairLuma: 20,
+      mustacheLuma: 60,
+      chinLuma: 46,
+      jawSideLuma: 46,
     });
-    expect(turnedChinstrapWithSparseCheeks.hasBeard).toBe(true);
-    expect(turnedChinstrapWithSparseCheeks.beardDensity).toBe("trimmed");
+    expect(angledChinstrapBeard.hasBeard).toBe(true);
+    expect(angledChinstrapBeard.beardDensity).toBe("trimmed");
   });
 });
