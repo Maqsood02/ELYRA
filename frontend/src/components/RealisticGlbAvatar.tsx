@@ -123,7 +123,7 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const maxAlpha = density === "full" ? 0.74 : density === "trimmed" ? 0.58 : 0.24;
+        const maxAlpha = density === "full" ? 0.74 : density === "trimmed" ? 0.56 : 0.34;
         const [hr, hg, hb] = ap.hairRgb;
         const hairR = Math.max(18, hr);
         const hairG = Math.max(15, hg);
@@ -221,8 +221,8 @@ function buildPersonalizedHeadSkinTexture(
                 const earGuard = 1 - smoothstep(0.068, 0.075, absX) * (1 - smoothstep(-0.104, -0.092, dz));
 
                 const cheekTop =
-                  (density === "full" ? -0.02 : -0.026) +
-                  Math.min(0.048, Math.max(0, absX - 0.018) * 0.78);
+                  (density === "full" ? -0.022 : density === "trimmed" ? -0.032 : -0.038) +
+                  Math.min(0.046, Math.max(0, absX - 0.018) * 0.74);
                 const topFade = 1 - smoothstep(cheekTop - 0.005, cheekTop + 0.003, dy);
 
                 // Subtle soul patch beneath center lower lip & mouth-corner connector

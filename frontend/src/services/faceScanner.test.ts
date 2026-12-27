@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   averageAppearanceProfiles,
+  classifyFacialHairFromLumas,
   extractUserAppearance,
   rgbToHex,
   type UserAppearanceProfile,
@@ -128,5 +129,31 @@ describe("faceScanner biometric appearance utilities", () => {
     expect(avg?.hasBeard).toBe(false);
     expect(avg?.hasMustache).toBe(false);
     expect(avg?.beardDensity).toBe("none");
+  });
+
+  it("distinguishes clean-shaven jaw shadow from backlit bearded+mustached faces", () => {
+    const cleanFace = classifyFacialHairFromLumas({
+      rawSkinLuma: 118,
+      rawHairLuma: 24,
+      mustacheLuma: 98,
+      chinLuma: 86,
+      jawSideLuma: 92,
+    });
+    expect(cleanFace).toEqual({
+      hasMustache: false,
+      hasBeard: false,
+      beardDensity: "none",
+    });
+
+    const backlitBeardedFace = classifyFacialHairFromLumas({
+      rawSkinLuma: 76,
+      rawHairLuma: 20,
+      mustacheLuma: 42,
+      chinLuma: 44,
+      jawSideLuma: 52,
+    });
+    expect(backlitBeardedFace.hasMustache).toBe(true);
+    expect(backlitBeardedFace.hasBeard).toBe(true);
+    expect(backlitBeardedFace.beardDensity).toBe("trimmed");
   });
 });
