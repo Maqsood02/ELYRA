@@ -173,14 +173,51 @@ function loadHtmlImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+function samplePatchRgb(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number
+): [number, number, number] {
+  try {
+    const data = ctx.getImageData(
+      Math.max(0, Math.floor(sx)),
+      Math.max(0, Math.floor(sy)),
+      Math.max(1, Math.floor(sw)),
+      Math.max(1, Math.floor(sh))
+    ).data;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      if (data[i + 3] < 128) continue;
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      count += 1;
+    }
+    if (count > 0) {
+      return [Math.round(r / count), Math.round(g / count), Math.round(b / count)];
+    }
+  } catch {
+    // Fallback if canvas pixel read is blocked
+  }
+  return [184, 138, 112];
+}
+
 /**
- * Composites Front, Left, and Right facial views onto a seamless 1024x1024 head atlas:
- * - Upper/left 72% square holds the sharp front-facing face crop (UV 0..0.72 x 0.28..1.0)
- * - Right side strip & bottom strip blend the real left/right cheek, ear, temple, and hair colors
- *   sampled from the user's side-profile captures.
+ * Composites a clean, tone-balanced 512x512 3D head atlas:
+ * - UV x=[0..0.72], y=[0.28..1.0]: normalized, brightness-balanced front face crop
+ *   (feathered into matched cheek skin so no harsh mask edge or room background shows)
+ * - UV x=[0.74..1.0]: smooth skin-to-hair gradient for temples, jawline wrap, and skull
  */
-async function createMultiViewHeadTexture(views: CapturedFaceViews): Promise<THREE.Texture> {
+async function createMultiViewHeadTexture(
+  views: CapturedFaceViews
+): Promise<{ tex: THREE.Texture; skinRgb: [number, number, number] }> {
   const size = 512;
+  const faceBoxSize = Math.round(size * 0.72);
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -194,40 +231,79 @@ async function createMultiViewHeadTexture(views: CapturedFaceViews): Promise<THR
   ctx.fillStyle = `rgb(${hr}, ${hg}, ${hb})`;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle side-view skin-to-hair gradient in right UV band (u: 0.76..1.0) for stitched temples/cranium
-  const sideGrad = ctx.createLinearGradient(size * 0.75, 0, size, 0);
-  sideGrad.addColorStop(0, `rgb(${sr}, ${sg}, ${sb})`);
-  sideGrad.addColorStop(0.35, `rgb(${Math.round((sr + hr) * 0.5)}, ${Math.round((sg + hg) * 0.5)}, ${Math.round((sb + hb) * 0.5)})`);
-  sideGrad.addColorStop(1, `rgb(${Math.max(12, hr)}, ${Math.max(10, hg)}, ${Math.max(10, hb)})`);
-  ctx.fillStyle = sideGrad;
-  ctx.fillRect(size * 0.75, 0, size * 0.25, size);
-
-  // Paint optional captured Left & Right side profile slices into UV side strip for real temple/ear texture
   const frontImg = await loadHtmlImage(views.frontImageUrl);
-  ctx.drawImage(frontImg, 0, 0, size * 0.72, size * 0.72);
 
-  if (views.leftImageUrl) {
-    try {
-      const leftImg = await loadHtmlImage(views.leftImageUrl);
-      ctx.drawImage(leftImg, size * 0.74, 0, size * 0.26, size * 0.48);
-    } catch {
-      // Fallback safely to front-derived tone
+  // Measure face region brightness & boost dimly lit indoor webcam frames cleanly
+  const probeCanvas = document.createElement("canvas");
+  probeCanvas.width = faceBoxSize;
+  probeCanvas.height = faceBoxSize;
+  const pctx = probeCanvas.getContext("2d");
+  let gain = 1.15;
+  let measuredSkin: [number, number, number] = [sr, sg, sb];
+  if (pctx) {
+    pctx.drawImage(frontImg, 0, 0, faceBoxSize, faceBoxSize);
+    const centerSample = samplePatchRgb(
+      pctx,
+      faceBoxSize * 0.34,
+      faceBoxSize * 0.38,
+      faceBoxSize * 0.32,
+      faceBoxSize * 0.24
+    );
+    const lum = (centerSample[0] * 0.299 + centerSample[1] * 0.587 + centerSample[2] * 0.114) / 255;
+    if (lum > 0.05 && lum < 0.56) {
+      gain = Math.min(1.55, Math.max(1.08, 0.56 / lum));
+    } else if (lum >= 0.56) {
+      gain = 1.05;
     }
+    measuredSkin = [
+      Math.min(242, Math.round(centerSample[0] * gain)),
+      Math.min(225, Math.round(centerSample[1] * gain)),
+      Math.min(212, Math.round(centerSample[2] * gain)),
+    ];
   }
-  if (views.rightImageUrl) {
-    try {
-      const rightImg = await loadHtmlImage(views.rightImageUrl);
-      ctx.drawImage(rightImg, size * 0.74, size * 0.5, size * 0.26, size * 0.48);
-    } catch {
-      // Fallback safely to front-derived tone
-    }
-  }
+
+  const [bsr, bsg, bsb] = measuredSkin;
+
+  // Base face region fill with matched illuminated skin tone
+  ctx.fillStyle = `rgb(${bsr}, ${bsg}, ${bsb})`;
+  ctx.fillRect(0, 0, faceBoxSize, faceBoxSize);
+
+  // Draw normalized & clarity-lifted face crop inside face square
+  ctx.save();
+  ctx.filter = `brightness(${gain.toFixed(2)}) contrast(1.06) saturate(1.06)`;
+  ctx.drawImage(frontImg, 0, 0, faceBoxSize, faceBoxSize);
+  ctx.restore();
+
+  // Radial vignette feather near outer face border so Ring 1 stitches seamlessly without ceiling artifacts
+  const feather = ctx.createRadialGradient(
+    faceBoxSize * 0.5,
+    faceBoxSize * 0.52,
+    faceBoxSize * 0.31,
+    faceBoxSize * 0.5,
+    faceBoxSize * 0.5,
+    faceBoxSize * 0.52
+  );
+  feather.addColorStop(0, "rgba(0,0,0,0)");
+  feather.addColorStop(0.75, `rgba(${bsr}, ${bsg}, ${bsb}, 0.22)`);
+  feather.addColorStop(1, `rgba(${bsr}, ${bsg}, ${bsb}, 0.92)`);
+  ctx.fillStyle = feather;
+  ctx.fillRect(0, 0, faceBoxSize, faceBoxSize);
+
+  // Clean skin strip at u=[0.73..0.88] and hair color at u=[0.88..1.0] (zero room/ceiling stripes)
+  const craniumStart = Math.round(size * 0.73);
+  const sideGrad = ctx.createLinearGradient(craniumStart, 0, size, 0);
+  sideGrad.addColorStop(0, `rgb(${bsr}, ${bsg}, ${bsb})`);
+  sideGrad.addColorStop(0.45, `rgb(${Math.round(bsr * 0.94)}, ${Math.round(bsg * 0.94)}, ${Math.round(bsb * 0.94)})`);
+  sideGrad.addColorStop(0.72, `rgb(${Math.max(18, hr)}, ${Math.max(16, hg)}, ${Math.max(16, hb)})`);
+  sideGrad.addColorStop(1, `rgb(${Math.max(14, hr)}, ${Math.max(12, hg)}, ${Math.max(12, hb)})`);
+  ctx.fillStyle = sideGrad;
+  ctx.fillRect(craniumStart, 0, size - craniumStart, size);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = true;
   tex.anisotropy = 4;
-  return tex;
+  return { tex, skinRgb: measuredSkin };
 }
 
 /**
@@ -404,16 +480,17 @@ export async function generateRealisticRiggedHeadGlb(
   }
 
   const lm = views.landmarks;
-  const cx = lm[1].x;
+  // Center horizontally between both ears/temples so ears & neck stay symmetrically aligned
+  const cx = (lm[234].x + lm[454].x) * 0.5;
   const cy = (lm[10].y + lm[152].y) * 0.5;
   const cz = lm[168].z;
   const spanY = Math.max(0.12, lm[152].y - lm[10].y);
-  const scaleM = 0.22 / spanY;
+  const scaleM = 0.215 / spanY;
 
   // Build watertight stitched mesh:
   // Vertices 0..467 = 468 exact facial landmarks
-  // Vertices 468..468+35 = Ring 1 (temples / hairline / jawline extension sampled from side views)
-  // Vertices 504..539 = Ring 2 (mid cranium strictly BEHIND face)
+  // Vertices 468..468+35 = Ring 1 (smooth skin wrap around hairline, temples, jawline)
+  // Vertices 504..539 = Ring 2 (cranium sides/back strictly behind face)
   // Vertex 540 = Back-of-head crown pole
   const ringN = FACE_OVAL_LOOP.length;
   const poleIdx = 468 + ringN * 2;
@@ -426,49 +503,49 @@ export async function generateRealisticRiggedHeadGlb(
     const p = lm[i];
     const vx = (p.x - cx) * scaleM;
     const vy = -(p.y - cy) * scaleM;
-    const domeCurve = -0.014 * Math.pow(vx / 0.088, 2);
-    const vz = -(p.z - cz) * scaleM * 0.9 + domeCurve;
+    const domeCurve = -0.015 * Math.pow(vx / 0.085, 2) - 0.008 * Math.pow(vy / 0.11, 2);
+    const vz = -(p.z - cz) * scaleM * 0.85 + domeCurve;
 
     restPos[i * 3] = vx;
     restPos[i * 3 + 1] = vy;
     restPos[i * 3 + 2] = vz;
 
-    // Front face texture lives in UV x=[0..0.72], y=[0.28..1.0] (top-left square of 1024x1024 atlas)
-    const nx = Math.max(0.005, Math.min(0.995, p.x));
-    const ny = Math.max(0.005, Math.min(0.995, p.y));
+    // Front face texture lives in UV x=[0..0.72], y=[0.28..1.0]
+    const nx = Math.max(0.01, Math.min(0.99, p.x));
+    const ny = Math.max(0.01, Math.min(0.99, p.y));
     uvArr[i * 2] = nx * 0.72;
     uvArr[i * 2 + 1] = 1.0 - ny * 0.72;
   }
 
-  // Ring 1 & Ring 2 strictly behind the facial plane (z < oval z) so nothing ever occludes the face
+  // Ring 1 wraps smoothly with matched skin UV (u ~ 0.76) -> Ring 2 transitions to hair cranium (u ~ 0.94)
   for (let k = 0; k < ringN; k++) {
     const ovIdx = FACE_OVAL_LOOP[k];
     const ox = restPos[ovIdx * 3];
     const oy = restPos[ovIdx * 3 + 1];
     const oz = restPos[ovIdx * 3 + 2];
 
-    const isTop = oy > 0.015;
+    const isTop = oy > 0.025;
     const r1 = 468 + k;
-    restPos[r1 * 3] = ox * (isTop ? 1.08 : 1.03);
-    restPos[r1 * 3 + 1] = oy * (isTop ? 1.13 : 1.02);
-    restPos[r1 * 3 + 2] = oz - 0.045;
+    restPos[r1 * 3] = ox * (isTop ? 1.06 : 1.02);
+    restPos[r1 * 3 + 1] = oy * (isTop ? 1.08 : 1.01);
+    restPos[r1 * 3 + 2] = oz - 0.042;
 
-    uvArr[r1 * 2] = 0.77 + 0.08 * (isTop ? 1 : 0);
-    uvArr[r1 * 2 + 1] = ox < 0 ? 0.76 : 0.26;
+    uvArr[r1 * 2] = 0.76;
+    uvArr[r1 * 2 + 1] = 0.5;
 
     const r2 = 468 + ringN + k;
-    restPos[r2 * 3] = ox * 0.86;
-    restPos[r2 * 3 + 1] = oy * (isTop ? 1.05 : 0.92);
+    restPos[r2 * 3] = ox * 0.88;
+    restPos[r2 * 3 + 1] = oy * (isTop ? 1.05 : 0.9);
     restPos[r2 * 3 + 2] = Math.min(oz - 0.1, -0.115);
 
-    uvArr[r2 * 2] = 0.96;
-    uvArr[r2 * 2 + 1] = ox < 0 ? 0.76 : 0.26;
+    uvArr[r2 * 2] = isTop ? 0.95 : 0.84;
+    uvArr[r2 * 2 + 1] = 0.5;
   }
 
   restPos[poleIdx * 3] = 0;
   restPos[poleIdx * 3 + 1] = 0.015;
   restPos[poleIdx * 3 + 2] = -0.168;
-  uvArr[poleIdx * 2] = 0.98;
+  uvArr[poleIdx * 2] = 0.97;
   uvArr[poleIdx * 2 + 1] = 0.5;
 
   // Triangulate Face + Cranium Rings
@@ -518,10 +595,13 @@ export async function generateRealisticRiggedHeadGlb(
   });
   headGeom.morphAttributes.position = morphPosList;
 
-  const headTexture = await createMultiViewHeadTexture(views);
+  const { tex: headTexture, skinRgb } = await createMultiViewHeadTexture(views);
   const headMat = new THREE.MeshStandardMaterial({
     map: headTexture,
-    roughness: 0.72,
+    emissiveMap: headTexture,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.42,
+    roughness: 0.62,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
@@ -531,7 +611,7 @@ export async function generateRealisticRiggedHeadGlb(
   headMesh.morphTargetDictionary = morphDict;
   headMesh.morphTargetInfluences = new Array(morphPosList.length).fill(0);
 
-  // Assemble hierarchical GLB rig (Root -> Head -> UserReconstructedHead + Neck + Bust)
+  // Assemble hierarchical GLB rig (Root -> Head -> Face + Cranium + Sculpted Hair + Ears, Neck -> Collar Bust)
   const root = new THREE.Group();
   root.name = "UserRealisticAvatarRoot";
 
@@ -540,63 +620,138 @@ export async function generateRealisticRiggedHeadGlb(
   headNode.position.set(0, 1.6, 0);
   headNode.add(headMesh);
 
-  // Recessed mouth cavity & upper teeth right behind lip slit so open mouth displays natural interior
+  // Soft anatomical skull & hair cap strictly above & behind the forehead oval
+  const [hr, hg, hb] = views.appearance.hairRgb;
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(Math.max(18, hr) / 255, Math.max(15, hg) / 255, Math.max(15, hb) / 255),
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const topForeheadY = restPos[10 * 3 + 1];
+  const topForeheadZ = restPos[10 * 3 + 2];
+  const leftTempleX = restPos[234 * 3];
+  const rightTempleX = restPos[454 * 3];
+  const headRadiusX = Math.max(0.072, Math.abs(rightTempleX - leftTempleX) * 0.5);
+  const centerFaceX = (leftTempleX + rightTempleX) * 0.5;
+  const earZ = (restPos[454 * 3 + 2] + restPos[234 * 3 + 2]) * 0.5;
+
+  // Back skull shell so 360-degree rotation reveals a solid anatomical head
+  const skullCap = new THREE.Mesh(new THREE.SphereGeometry(headRadiusX * 1.04, 24, 20), hairMat);
+  skullCap.name = "CraniumVolume";
+  skullCap.scale.set(1.0, 1.18, 1.14);
+  skullCap.position.set(centerFaceX, topForeheadY * 0.38, earZ - 0.068);
+  headNode.add(skullCap);
+
+  // Sculpted front hairline volume & side locks tailored to hairStyle
+  const style = views.appearance.hairStyle ?? "short-textured";
+  const topHair = new THREE.Mesh(new THREE.SphereGeometry(headRadiusX * 1.06, 24, 16), hairMat);
+  topHair.name = "HairCrown";
+  if (style === "curly-top") {
+    topHair.scale.set(1.05, 0.58, 1.06);
+    topHair.position.set(centerFaceX, topForeheadY + 0.018, topForeheadZ - 0.056);
+  } else if (style === "layered-long" || style === "bob") {
+    topHair.scale.set(1.1, 0.6, 1.1);
+    topHair.position.set(centerFaceX, topForeheadY + 0.014, topForeheadZ - 0.06);
+    for (const side of [-1, 1]) {
+      const drape = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, style === "bob" ? 0.07 : 0.13, 8, 12), hairMat);
+      drape.position.set(side * (headRadiusX + 0.012), -0.025, earZ - 0.025);
+      headNode.add(drape);
+    }
+  } else {
+    topHair.scale.set(1.02, 0.46, 1.02);
+    topHair.position.set(centerFaceX, topForeheadY + 0.012, topForeheadZ - 0.056);
+  }
+  headNode.add(topHair);
+
+  // Sideburn/temple tapers anchoring hair naturally to ear level
+  for (const side of [-1, 1]) {
+    const templeX = side < 0 ? leftTempleX : rightTempleX;
+    const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.044, 6, 10), hairMat);
+    lock.position.set(templeX + side * 0.004, topForeheadY * 0.48, earZ - 0.022);
+    headNode.add(lock);
+  }
+
+  // Recessed mouth cavity & upper teeth strictly behind closed lips
   const mx = (restPos[13 * 3] + restPos[14 * 3]) * 0.5;
   const my = (restPos[13 * 3 + 1] + restPos[14 * 3 + 1]) * 0.5;
   const mz = (restPos[13 * 3 + 2] + restPos[14 * 3 + 2]) * 0.5;
 
   const cavity = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.056, 0.036),
-    new THREE.MeshBasicMaterial({ color: 0x2c0b10 })
+    new THREE.PlaneGeometry(0.048, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0x24090d })
   );
   cavity.name = "MouthInteriorCavity";
-  cavity.position.set(mx, my - 0.004, mz - 0.011);
+  cavity.position.set(mx, my - 0.003, mz - 0.017);
   headNode.add(cavity);
 
   const teeth = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.036, 0.009),
+    new THREE.PlaneGeometry(0.032, 0.008),
     new THREE.MeshBasicMaterial({ color: 0xf4f1ea })
   );
   teeth.name = "UpperTeeth";
-  teeth.position.set(mx, my + 0.003, mz - 0.009);
+  teeth.position.set(mx, my + 0.002, mz - 0.015);
   headNode.add(teeth);
 
-  // Sculpted Ears matched to side captures
-  const [sr, sg, sb] = views.appearance.skinRgb;
-  const skinColor = new THREE.Color(sr / 255, sg / 255, sb / 255);
-  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.72 });
-  const headW = Math.max(0.075, Math.abs(restPos[454 * 3] - restPos[234 * 3]) * 0.5);
-  const earZ = (restPos[454 * 3 + 2] + restPos[234 * 3 + 2]) * 0.5;
+  // Ears attached flush onto the exact left/right temple landmarks
+  const skinColor = new THREE.Color(skinRgb[0] / 255, skinRgb[1] / 255, skinRgb[2] / 255);
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: skinColor,
+    emissive: skinColor,
+    emissiveIntensity: 0.16,
+    roughness: 0.68,
+  });
+
+  const earY = (restPos[234 * 3 + 1] + restPos[454 * 3 + 1]) * 0.5 - 0.008;
   for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.019, 14, 12), skinMat);
+    const templeX = side < 0 ? leftTempleX : rightTempleX;
+    const templeZ = side < 0 ? restPos[234 * 3 + 2] : restPos[454 * 3 + 2];
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.017, 14, 12), skinMat);
     ear.name = side < 0 ? "LeftEar" : "RightEar";
-    ear.scale.set(0.42, 1.12, 0.62);
-    ear.position.set(side * (headW + 0.006), 0.004, earZ - 0.01);
+    ear.scale.set(0.42, 1.15, 0.65);
+    ear.position.set(templeX + side * 0.004, earY, templeZ - 0.012);
     headNode.add(ear);
   }
 
-  // Neck + Shirt Collar Bust cleanly tucked beneath jawline
+  // Tapered Neck & Collared Shirt Bust seated cleanly underneath the jaw/chin
   const neckNode = new THREE.Group();
   neckNode.name = "Neck";
+  const chinYWorld = 1.6 + restPos[152 * 3 + 1];
+  const neckZ = earZ - 0.038;
+
   const neckMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.044, 0.054, 0.13, 28),
+    new THREE.CylinderGeometry(0.044, 0.052, 0.135, 28),
     skinMat
   );
-  neckMesh.position.set(0, 1.46, earZ - 0.018);
+  neckMesh.name = "NeckColumn";
+  neckMesh.position.set(centerFaceX, chinYWorld - 0.025, neckZ);
   neckNode.add(neckMesh);
 
-  const [tr, tg, tb] = views.appearance.shirtRgb ?? [42, 68, 54];
+  const [tr, tg, tb] = views.appearance.shirtRgb ?? [168, 122, 128];
   const shirtMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(tr / 255, tg / 255, tb / 255),
-    roughness: 0.85,
+    emissive: new THREE.Color(tr / 255, tg / 255, tb / 255),
+    emissiveIntensity: 0.12,
+    roughness: 0.82,
   });
+
   const shoulders = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.076, 0.185, 0.19, 32),
+    new THREE.CylinderGeometry(0.068, 0.185, 0.18, 32),
     shirtMat
   );
-  shoulders.scale.set(1.22, 1, 0.64);
-  shoulders.position.set(0, 1.32, earZ - 0.02);
+  shoulders.name = "ShirtShoulders";
+  shoulders.scale.set(1.26, 1, 0.62);
+  shoulders.position.set(centerFaceX, chinYWorld - 0.155, neckZ - 0.004);
   neckNode.add(shoulders);
+
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.056, 0.012, 10, 24),
+    shirtMat
+  );
+  collar.name = "ShirtCollar";
+  collar.rotation.x = Math.PI * 0.46;
+  collar.position.set(centerFaceX, chinYWorld - 0.072, neckZ + 0.004);
+  neckNode.add(collar);
 
   root.add(neckNode, headNode);
 

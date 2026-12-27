@@ -47,7 +47,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   const loadedRootRef = useRef<THREE.Object3D | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const headFocusRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.6, 0));
+  const headFocusRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.545, -0.02));
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,7 +71,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
     const f = headFocusRef.current;
     if (!cam || !ctrl) return;
     ctrl.target.set(f.x, f.y, f.z);
-    cam.position.set(f.x, f.y + 0.015, f.z + 0.62);
+    cam.position.set(f.x, f.y + 0.02, f.z + 0.72);
     ctrl.update();
   }, []);
 
@@ -96,15 +96,15 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
     const width = Math.max(container.clientWidth, 300);
     const height = Math.max(container.clientHeight, 320);
 
-    const camera = new THREE.PerspectiveCamera(28, width / height, 0.05, 50);
-    camera.position.set(0, 1.61, 0.62);
+    const camera = new THREE.PerspectiveCamera(29, width / height, 0.05, 50);
+    camera.position.set(0, 1.565, 0.72);
     cameraRef.current = camera;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.08;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
@@ -120,12 +120,12 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
     controls.maxPolarAngle = (4 * Math.PI) / 5;
     controlsRef.current = controls;
 
-    // Balanced daylight preserves actual webcam skin texture without muddy shadows
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xc8d2cb, 1.25);
-    const key = new THREE.DirectionalLight(0xfffaf2, 0.62);
-    key.position.set(0.8, 1.9, 2.1);
-    const fill = new THREE.DirectionalLight(0xf2f7f4, 0.55);
-    fill.position.set(-1.1, 1.3, 1.8);
+    // Balanced studio daylight preserves natural facial clarity without dark shadows
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd4ddd7, 1.35);
+    const key = new THREE.DirectionalLight(0xfffaf2, 0.52);
+    key.position.set(0.8, 1.9, 2.2);
+    const fill = new THREE.DirectionalLight(0xf2f7f4, 0.48);
+    fill.position.set(-1.1, 1.3, 1.9);
     scene.add(hemi, key, fill);
 
     const morphMeshes: THREE.Mesh[] = [];
@@ -170,7 +170,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         if (headBone) {
           const wp = new THREE.Vector3();
           (headBone as THREE.Object3D).getWorldPosition(wp);
-          headFocusRef.current.set(wp.x, wp.y + 0.01, wp.z - 0.02);
+          headFocusRef.current.set(wp.x, wp.y - 0.045, wp.z - 0.025);
         } else {
           const box = new THREE.Box3().setFromObject(avatarRoot);
           const s = new THREE.Vector3();
