@@ -120,9 +120,9 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const alpha = density === "full" ? 0.78 : density === "trimmed" ? 0.68 : 0.44;
+        const alpha = density === "full" ? 0.82 : density === "trimmed" ? 0.72 : 0.48;
         const [hr, hg, hb] = ap.hairRgb;
-        const baseHairRgb = `rgb(${Math.max(16, hr)}, ${Math.max(14, hg)}, ${Math.max(14, hb)})`;
+        const baseHairRgb = `rgb(${Math.max(14, hr)}, ${Math.max(12, hg)}, ${Math.max(12, hb)})`;
         const darkHairRgb = `rgb(${Math.max(8, Math.round(hr * 0.65))}, ${Math.max(8, Math.round(hg * 0.65))}, ${Math.max(8, Math.round(hb * 0.65))})`;
 
         const maskCanvas = document.createElement("canvas");
@@ -133,6 +133,10 @@ function buildPersonalizedHeadSkinTexture(
         if (mctx) {
           const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
           mctx.fillStyle = baseHairRgb;
+          mctx.strokeStyle = baseHairRgb;
+          mctx.lineWidth = 2.5;
+          mctx.lineJoin = "round";
+
           for (let t = 0; t < triCount; t++) {
             const i0 = index ? index.getX(t * 3) : t * 3;
             const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
@@ -143,29 +147,38 @@ function buildPersonalizedHeadSkinTexture(
             const tz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
 
             const dy = ty - noseTipY;
+            const dz = tz - noseTipZ;
             const absX = Math.abs(tx);
 
-            // Keep upper & lower lip vermilion crisp and free of hair
-            const inLipClearZone = absX < 0.025 && dy <= -0.026 && dy >= -0.041 && tz > noseTipZ - 0.045;
+            // Keep outer ears clean skin while filling cheek-to-sideburn zone right in front of ears
+            if (absX > 0.071 && dz < -0.102) continue;
+
+            // Clear only the pink lip opening so chin below -0.038 stays 100% covered
+            const inLipClearZone = absX < 0.022 && dy <= -0.027 && dy >= -0.038 && dz > -0.042;
             if (inLipClearZone) continue;
 
             const inMustache =
               enableMustache &&
-              absX < 0.032 &&
+              absX < 0.033 &&
               dy >= -0.027 &&
               dy <= -0.011 &&
-              tz > noseTipZ - 0.038;
+              dz > -0.042;
 
-            // Connect mustache corners smoothly around mouth into lower jaw + center chin soul-patch
-            const inMouthCornerBridge = enableBeard && absX >= 0.024 && absX <= 0.038 && dy <= -0.02 && dy >= -0.045;
-            const inSoulPatch = enableBeard && absX < 0.012 && dy < -0.04 && dy >= -0.052 && tz > noseTipZ - 0.04;
+            // Connect mustache corners smoothly around mouth, fill center soul patch & solid chin,
+            // and sweep cleanly up along jaw/cheek into ear-level sideburns (dy up to +0.024)
+            const inMouthCornerBridge = enableBeard && absX >= 0.021 && absX <= 0.039 && dy <= -0.02 && dy >= -0.045;
+            const inSoulPatch = enableBeard && absX < 0.013 && dy < -0.038 && dy >= -0.054 && dz > -0.048;
+            const inSideburnBridge = enableBeard && absX >= 0.052 && absX <= 0.072 && dy <= 0.026 && dy >= -0.05 && dz >= -0.104 && dz <= -0.052;
             const cheekUpperLine =
-              (density === "full" ? -0.028 : -0.034) + Math.min(0.036, Math.max(0, absX - 0.022) * 0.66);
+              (density === "full" ? -0.025 : -0.03) + Math.min(0.046, Math.max(0, absX - 0.02) * 0.78);
+            const inChinBody = enableBeard && absX < 0.056 && dy <= -0.038 && dy >= -0.115 && dz > -0.098;
             const inJawBeard =
               enableBeard &&
-              tz > noseTipZ - 0.078 &&
-              dy > -0.105 &&
-              (dy < cheekUpperLine || inMouthCornerBridge || inSoulPatch);
+              ((dz > -0.102 && dy > -0.115 && dy < cheekUpperLine) ||
+                inMouthCornerBridge ||
+                inSoulPatch ||
+                inSideburnBridge ||
+                inChinBody);
 
             if (!inMustache && !inJawBeard) continue;
 
@@ -182,23 +195,23 @@ function buildPersonalizedHeadSkinTexture(
             mctx.lineTo(u2, v2);
             mctx.closePath();
             mctx.fill();
+            mctx.stroke();
           }
 
-          // Subtle fine hair-strand stipple inside mask so beard looks crisp & textured rather than blurry shadow
+          // Subtle fine hair-strand stipple inside mask so beard looks textured and full
           mctx.save();
           mctx.globalCompositeOperation = "source-atop";
           mctx.fillStyle = darkHairRgb;
-          for (let s = 0; s < 1600; s++) {
+          for (let s = 0; s < 2200; s++) {
             const sx = ((s * 73) % (W - 4)) + 2;
             const sy = ((s * 137) % (H - 4)) + 2;
             mctx.fillRect(sx, sy, 1.5, 2.5);
           }
           mctx.restore();
 
-          // Sharp hair edge: minimal 1.8px anti-alias feather (no wide fuzzy grey smudge)
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.filter = "blur(1.8px)";
+          ctx.filter = "blur(2.4px)";
           ctx.drawImage(maskCanvas, 0, 0);
           ctx.restore();
         }
