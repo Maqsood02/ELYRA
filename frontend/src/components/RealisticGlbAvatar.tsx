@@ -23,6 +23,7 @@ export interface RealisticGlbAvatarProps {
   liveReactionGetter?: () => LiveFaceReaction | null;
   expression?: PredictedExpression;
   appearance?: UserAppearanceProfile;
+  gender?: "male" | "female";
   showBeard?: boolean;
   showGlasses?: boolean;
   onMorphVerified?: (report: MorphTargetVerificationReport) => void;
@@ -122,56 +123,74 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const alpha = density === "full" ? 0.56 : density === "trimmed" ? 0.44 : 0.3;
+        const alpha = density === "full" ? 0.64 : density === "trimmed" ? 0.5 : 0.34;
         const [hr, hg, hb] = ap.hairRgb;
-        const hairFill = `rgba(${Math.max(18, hr)}, ${Math.max(15, hg)}, ${Math.max(15, hb)}, ${alpha})`;
+        const solidHair = `rgb(${Math.max(16, hr)}, ${Math.max(13, hg)}, ${Math.max(13, hb)})`;
 
-        const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
-        ctx.save();
-        ctx.fillStyle = hairFill;
-        for (let t = 0; t < triCount; t++) {
-          const i0 = index ? index.getX(t * 3) : t * 3;
-          const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
-          const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+        // Paint mustache & contoured jawline beard onto an offscreen mask canvas so feather blur
+        // completely eliminates zigzag triangle edges along the cheeks and chin.
+        const maskCanvas = document.createElement("canvas");
+        maskCanvas.width = W;
+        maskCanvas.height = H;
+        const mctx = maskCanvas.getContext("2d");
 
-          const tx = (posAttr.getX(i0) + posAttr.getX(i1) + posAttr.getX(i2)) / 3;
-          const ty = (posAttr.getY(i0) + posAttr.getY(i1) + posAttr.getY(i2)) / 3;
-          const tz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+        if (mctx) {
+          const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
+          mctx.fillStyle = solidHair;
+          for (let t = 0; t < triCount; t++) {
+            const i0 = index ? index.getX(t * 3) : t * 3;
+            const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+            const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
 
-          const dy = ty - noseTipY;
-          const inLipClearZone = Math.abs(tx) < 0.029 && dy <= -0.028 && dy >= -0.044 && tz > noseTipZ - 0.045;
-          if (inLipClearZone) continue;
+            const tx = (posAttr.getX(i0) + posAttr.getX(i1) + posAttr.getX(i2)) / 3;
+            const ty = (posAttr.getY(i0) + posAttr.getY(i1) + posAttr.getY(i2)) / 3;
+            const tz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
 
-          const inMustache =
-            enableMustache &&
-            Math.abs(tx) < 0.032 &&
-            dy >= -0.03 &&
-            dy <= -0.013 &&
-            tz > noseTipZ - 0.038;
+            const dy = ty - noseTipY;
+            const absX = Math.abs(tx);
 
-          const inJawBeard =
-            enableBeard &&
-            tz > noseTipZ - 0.075 &&
-            dy < -0.018 &&
-            (dy < -0.044 || Math.abs(tx) > 0.032);
+            // Clear mouth lips & immediate skin margin cleanly
+            const inLipClearZone = absX < 0.028 && dy <= -0.026 && dy >= -0.043 && tz > noseTipZ - 0.045;
+            if (inLipClearZone) continue;
 
-          if (!inMustache && !inJawBeard) continue;
+            const inMustache =
+              enableMustache &&
+              absX < 0.031 &&
+              dy >= -0.027 &&
+              dy <= -0.012 &&
+              tz > noseTipZ - 0.038;
 
-          const u0 = uvAttr.getX(i0) * W;
-          const v0 = (sourceTex.flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
-          const u1 = uvAttr.getX(i1) * W;
-          const v1 = (sourceTex.flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
-          const u2 = uvAttr.getX(i2) * W;
-          const v2 = (sourceTex.flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
+            // Smooth contoured barber jawline curve rising smoothly toward sideburns
+            const cheekUpperLine = -0.038 + Math.min(0.034, Math.max(0, absX - 0.024) * 0.68);
+            const inJawBeard =
+              enableBeard &&
+              tz > noseTipZ - 0.076 &&
+              dy < cheekUpperLine &&
+              (dy < -0.043 || absX > 0.031);
 
-          ctx.beginPath();
-          ctx.moveTo(u0, v0);
-          ctx.lineTo(u1, v1);
-          ctx.lineTo(u2, v2);
-          ctx.closePath();
-          ctx.fill();
+            if (!inMustache && !inJawBeard) continue;
+
+            const u0 = uvAttr.getX(i0) * W;
+            const v0 = (sourceTex.flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
+            const u1 = uvAttr.getX(i1) * W;
+            const v1 = (sourceTex.flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
+            const u2 = uvAttr.getX(i2) * W;
+            const v2 = (sourceTex.flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
+
+            mctx.beginPath();
+            mctx.moveTo(u0, v0);
+            mctx.lineTo(u1, v1);
+            mctx.lineTo(u2, v2);
+            mctx.closePath();
+            mctx.fill();
+          }
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.filter = "blur(6px)";
+          ctx.drawImage(maskCanvas, 0, 0);
+          ctx.restore();
         }
-        ctx.restore();
       }
     }
 
@@ -202,6 +221,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   liveReactionGetter,
   expression = "neutral",
   appearance,
+  gender = "male",
   showBeard,
   showGlasses = false,
   onMorphVerified,
@@ -228,6 +248,11 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   useEffect(() => {
     appearanceRef.current = appearance;
   }, [appearance]);
+
+  const genderRef = useRef(gender);
+  useEffect(() => {
+    genderRef.current = gender;
+  }, [gender]);
 
   const showBeardRef = useRef(showBeard);
   useEffect(() => {
@@ -333,8 +358,10 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         onMorphVerifiedRef.current?.(verification);
 
         const ap = appearanceRef.current;
-        const wantBeard = showBeardRef.current ?? Boolean(ap?.hasBeard);
-        const wantMustache = showBeardRef.current ?? Boolean(ap?.hasMustache || ap?.hasBeard);
+        const autoMaleBeard = genderRef.current !== "female" && Boolean(ap?.hasBeard);
+        const autoMaleMustache = genderRef.current !== "female" && Boolean(ap?.hasMustache || ap?.hasBeard);
+        const wantBeard = showBeardRef.current ?? autoMaleBeard;
+        const wantMustache = showBeardRef.current ?? autoMaleMustache;
 
         avatarRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;

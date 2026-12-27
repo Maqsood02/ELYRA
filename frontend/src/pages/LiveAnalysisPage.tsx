@@ -265,6 +265,8 @@ export const LiveAnalysisPage: React.FC = () => {
     setCameraError(null);
     setInferenceNotice(null);
     setAvatarStatusMsg(null);
+    // Pre-warm AgeGenderNet quietly in background so Male/Female detection finishes instantly after scan
+    void ensureFaceScannerLoaded().catch(() => {});
 
     try {
       const constraints: MediaStreamConstraints = {
@@ -569,20 +571,31 @@ export const LiveAnalysisPage: React.FC = () => {
     const buildModel = async () => {
       try {
         let resolvedGender: AvatarGender = payload.gender;
-        if (!payload.appearance.hasBeard && !payload.appearance.hasMustache && videoRef.current) {
+        if (videoRef.current) {
           try {
             const detectPromise = ensureFaceScannerLoaded()
               .then(() => classifyGenderOnFaceBox(videoRef.current!, payload.box))
               .catch(() => null);
-            const timeoutPromise = new Promise<null>((r) => setTimeout(() => r(null), 1500));
+            const timeoutPromise = new Promise<null>((r) => setTimeout(() => r(null), 4000));
             const det = await Promise.race([detectPromise, timeoutPromise]);
             if (det && !cancelled) {
               resolvedGender = det.gender;
               setAvatarGender(det.gender);
             }
           } catch {
-            // Keep initial gender fallback
+            // Keep fallback gender
           }
+        }
+
+        // Prevent indoor chin/lip shadows from painting stubble/beard on female faces unless toggled on
+        const cleanAppearance =
+          resolvedGender === "female"
+            ? { ...payload.appearance, hasBeard: false, hasMustache: false, beardDensity: "none" as const }
+            : payload.appearance;
+
+        if (!cancelled) {
+          setLiveAppearance(cleanAppearance);
+          setShowBeardOverride(undefined);
         }
 
         const built = await generateRealisticRiggedHeadGlb({
@@ -590,7 +603,7 @@ export const LiveAnalysisPage: React.FC = () => {
           leftImageUrl: payload.leftImageUrl,
           rightImageUrl: payload.rightImageUrl,
           landmarks: payload.landmarks,
-          appearance: payload.appearance,
+          appearance: cleanAppearance,
           gender: resolvedGender,
         });
         if (cancelled) {
@@ -607,7 +620,7 @@ export const LiveAnalysisPage: React.FC = () => {
           framesScanned: payload.framesScanned,
           anglesCaptured: payload.anglesCaptured,
           box: payload.box,
-          appearance: payload.appearance,
+          appearance: cleanAppearance,
         });
         setScanProgress(100);
         setScanStatusText("3D Head Rigged & Ready");
@@ -1256,6 +1269,7 @@ export const LiveAnalysisPage: React.FC = () => {
                 liveReactionGetter={getLiveReaction}
                 expression={currentExpression}
                 appearance={liveAppearance}
+                gender={avatarGender}
                 showBeard={showBeardOverride}
                 showGlasses={showGlassesOverride}
                 onMorphVerified={setMorphReport}
