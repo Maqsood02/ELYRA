@@ -14,6 +14,8 @@ import {
   Image as ImageIcon,
   Layers,
   ScanFace,
+  Settings,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   User,
@@ -42,6 +44,7 @@ import { EmotionBadge, GlassCapsuleButton, GlassCard } from "../components/Liqui
 
 export const OverviewPage: React.FC = () => {
   const { user } = useAuth();
+  const isAdmin = user?.role === "ROLE_ADMIN";
   const navigate = useNavigate();
   const [overview, setOverview] = useState<InsightsOverview | null>(null);
   const [trends, setTrends] = useState<InsightsTrends | null>(null);
@@ -203,6 +206,15 @@ export const OverviewPage: React.FC = () => {
           >
             Upload Image
           </GlassCapsuleButton>
+          {isAdmin && (
+            <GlassCapsuleButton
+              variant="secondary"
+              onClick={() => navigate("/app/admin")}
+              icon={<ShieldCheck className="h-4 w-4" />}
+            >
+              Admin Dashboard
+            </GlassCapsuleButton>
+          )}
         </div>
       </GlassCard>
 
@@ -534,22 +546,24 @@ export const OverviewPage: React.FC = () => {
           </div>
 
           <div
-            onClick={() => navigate("/app/about")}
+            onClick={() => navigate(isAdmin ? "/app/admin" : "/app/settings")}
             className="group rounded-2xl border border-[#12261A]/10 bg-white/75 hover:border-[#4D7326] p-5 space-y-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
           >
             <div className="h-10 w-10 rounded-xl bg-[#4D7326]/15 flex items-center justify-center text-[#4D7326]">
-              <Brain className="h-5 w-5" />
+              {isAdmin ? <ShieldCheck className="h-5 w-5" /> : <Settings className="h-5 w-5" />}
             </div>
             <div>
               <h4 className="text-sm font-semibold text-[#12261A] group-hover:text-[#4D7326] transition-colors">
-                About &amp; Architecture
+                {isAdmin ? "Admin Dashboard" : "Account Settings"}
               </h4>
               <p className="text-xs text-[#506658] mt-1">
-                CNN model specs, FER-2013 dataset, and microservices pipeline.
+                {isAdmin
+                  ? "Manage user accounts, role permissions, activity logs & system controls."
+                  : "Update your profile, camera preferences, privacy controls & password."}
               </p>
             </div>
             <div className="text-xs text-[#4D7326] font-medium inline-flex items-center gap-1">
-              <span>View Specs</span>
+              <span>{isAdmin ? "Open Admin Control" : "Open Settings"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </div>
           </div>

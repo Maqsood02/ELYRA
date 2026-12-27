@@ -1,4 +1,6 @@
 import type {
+  AdminDashboardData,
+  AdminUserRecord,
   AnalysisSessionDetail,
   AnalysisSessionSummary,
   InferencePrediction,
@@ -376,6 +378,25 @@ export const api = {
       ),
     modelUrl: (code: string) => `${API_BASE}/api/metaperson/avatars/${encodeURIComponent(code)}/model`,
     proxyGlbUrl: (url: string) => `${API_BASE}/api/metaperson/proxy-glb?url=${encodeURIComponent(url)}`,
+  },
+
+  admin: {
+    dashboard: () => request<AdminDashboardData>("/api/admin/dashboard"),
+    updateUser: (
+      userId: string,
+      body: { role?: "ROLE_USER" | "ROLE_ADMIN"; isActive?: boolean; unlockAccount?: boolean }
+    ) =>
+      request<{ success: boolean; user: AdminUserRecord }>(
+        `/api/admin/users/${encodeURIComponent(userId)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        }
+      ),
+    deleteUser: (userId: string) =>
+      request<{ success: boolean }>(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
   },
 };
 

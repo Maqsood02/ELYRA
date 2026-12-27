@@ -8,8 +8,10 @@ import {
 } from "../services/cloudFallback.js";
 import {
   createSupabaseAnalysisSession,
+  findUserByEmail,
   isSupabaseConfigured,
   listSupabaseSessions,
+  recordUserActivity,
 } from "../services/supabaseDb.js";
 import { aiClient, buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
 
@@ -56,11 +58,19 @@ proxyRouter.all("/analysis*", async (req, res) => {
   const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
   if (isSupabaseConfigured() && cloudUser) {
     if (req.method === "POST" && req.path === "/analysis/sessions") {
+      const title = req.body?.title || "Live Facial Expression Session";
       const created = await createSupabaseAnalysisSession(
         cloudUser.id,
-        req.body?.title || "Live Facial Expression Session",
+        title,
         req.body?.modelVersion || "1.0.0-fer2013"
       );
+      await recordUserActivity({
+        userId: cloudUser.id,
+        userEmail: cloudUser.email,
+        userName: cloudUser.name,
+        eventType: "SESSION_STARTED",
+        summary: `Started analysis session: ${title}`,
+      });
       res.status(201).json(created);
       return;
     }
@@ -249,15 +259,33 @@ proxyRouter.get("/model/version", async (req, res) => {
 proxyRouter.post("/model/reload", async (req, res) => {
   const authHeaders = buildJavaAuthHeaders(req);
   const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
-  if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
+  if (!authHeaders["Authorization"] && !cloudUser && !isCloudModeEnabled()) {
     res.status(401).json({ error: "UNAUTHORIZED", message: "Sign in to reload the CNN model." });
     return;
   }
   try {
-    if (!cloudUser && !isCloudModeEnabled()) {
+    if (cloudUser) {
+      const dbUser = await findUserByEmail(cloudUser.email);
+      const role = dbUser?.role || cloudUser.role;
+      if (role !== "ROLE_ADMIN") {
+        res.status(403).json({ error: "ADMIN_ONLY", message: "Administrator privileges required to reload the model." });
+        return;
+      }
+      await recordUserActivity({
+        userId: dbUser?.id || cloudUser.id,
+        userEmail: cloudUser.email,
+        userName: dbUser?.name || cloudUser.name,
+        eventType: "ADMIN_MODEL_RELOAD",
+        summary: "Triggered Custom CNN model reload",
+      });
+    } else if (!isCloudModeEnabled()) {
       const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
       if (userCheck.status !== 200) {
         res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
+        return;
+      }
+      if (userCheck.data?.role !== "ROLE_ADMIN") {
+        res.status(403).json({ error: "ADMIN_ONLY", message: "Administrator privileges required to reload the model." });
         return;
       }
     }
@@ -278,7 +306,7 @@ proxyRouter.post("/model/reload", async (req, res) => {
 proxyRouter.post("/model/upload", async (req, res) => {
   const authHeaders = buildJavaAuthHeaders(req);
   const cloudUser = verifyCloudToken(req.cookies?.[config.accessCookieName]);
-  if (!authHeaders["Authorization"] && !isCloudModeEnabled()) {
+  if (!authHeaders["Authorization"] && !cloudUser && !isCloudModeEnabled()) {
     res.status(401).json({ error: "UNAUTHORIZED", message: "Sign in to load a trained CNN model." });
     return;
   }
@@ -287,14 +315,32 @@ proxyRouter.post("/model/upload", async (req, res) => {
     return;
   }
   try {
-    if (!cloudUser && !isCloudModeEnabled()) {
+    const filename = String(req.header("X-Model-Filename") || "emotion_custom_cnn.keras");
+    if (cloudUser) {
+      const dbUser = await findUserByEmail(cloudUser.email);
+      const role = dbUser?.role || cloudUser.role;
+      if (role !== "ROLE_ADMIN") {
+        res.status(403).json({ error: "ADMIN_ONLY", message: "Administrator privileges required to upload model weights." });
+        return;
+      }
+      await recordUserActivity({
+        userId: dbUser?.id || cloudUser.id,
+        userEmail: cloudUser.email,
+        userName: dbUser?.name || cloudUser.name,
+        eventType: "ADMIN_MODEL_UPLOAD",
+        summary: `Uploaded model weights file: ${filename}`,
+      });
+    } else if (!isCloudModeEnabled()) {
       const userCheck = await javaClient.get("/api/users/me", { headers: authHeaders });
       if (userCheck.status !== 200) {
         res.status(401).json({ error: "UNAUTHORIZED", message: "Session expired or invalid." });
         return;
       }
+      if (userCheck.data?.role !== "ROLE_ADMIN") {
+        res.status(403).json({ error: "ADMIN_ONLY", message: "Administrator privileges required to upload model weights." });
+        return;
+      }
     }
-    const filename = String(req.header("X-Model-Filename") || "emotion_custom_cnn.keras");
     const aiResp = await aiClient.post("/internal/model/upload", req.body, {
       headers: {
         "Content-Type": "application/octet-stream",

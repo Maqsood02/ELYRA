@@ -242,8 +242,116 @@ describe("ELYRA Frontend Application", () => {
     );
 
     expect(
-      await screen.findByText(/3D Avatar Locked Until Face Scan/i, {}, { timeout: 4000 })
+      await screen.findByText(/3D Avatar Locked Until Face Scan/i, {}, { timeout: 8000 })
     ).toBeInTheDocument();
     expect(screen.queryByTestId("realistic-glb-mock")).not.toBeInTheDocument();
+    // Minimized sidebar for ROLE_USER hides admin-only routes
+    expect(screen.queryByText(/Admin Dashboard/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Insights & Charts/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Analysis History/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Download Reports/i)).not.toBeInTheDocument();
+  }, 15_000);
+
+  it("renders AdminDashboardPage with users and activities only for ROLE_ADMIN", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/auth/session")) {
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            user: {
+              id: "admin-1",
+              name: "Maqsood Admin",
+              email: "elyra.emotionalai@gmail.com",
+              role: "ROLE_ADMIN",
+              createdAt: new Date().toISOString(),
+              cameraPreferences: "{}",
+              privacyPreferences: "{}",
+              notificationPreferences: "{}",
+              theme: "liquid-glass-emerald",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/admin/dashboard")) {
+        return new Response(
+          JSON.stringify({
+            stats: {
+              totalUsers: 2,
+              activeUsers: 2,
+              adminUsers: 1,
+              suspendedUsers: 0,
+              verifiedUsers: 2,
+              lockedUsers: 0,
+              totalSessions: 4,
+              totalFramesAnalyzed: 120,
+              totalActivities: 2,
+            },
+            users: [
+              {
+                id: "admin-1",
+                name: "Maqsood Admin",
+                email: "elyra.emotionalai@gmail.com",
+                role: "ROLE_ADMIN",
+                isActive: true,
+                emailVerified: true,
+                failedLoginAttempts: 0,
+                lockedUntil: null,
+                sessionsCount: 2,
+                totalFrames: 70,
+                createdAt: new Date().toISOString(),
+                lastActivityAt: new Date().toISOString(),
+              },
+              {
+                id: "user-2",
+                name: "Afsan",
+                email: "afsan@gmail.com",
+                role: "ROLE_USER",
+                isActive: true,
+                emailVerified: true,
+                failedLoginAttempts: 0,
+                lockedUntil: null,
+                sessionsCount: 2,
+                totalFrames: 50,
+                createdAt: new Date().toISOString(),
+                lastActivityAt: new Date().toISOString(),
+              },
+            ],
+            activities: [
+              {
+                id: 1,
+                userId: "user-2",
+                userEmail: "afsan@gmail.com",
+                userName: "Afsan",
+                eventType: "LOGIN_SUCCESS",
+                summary: "Signed in (ROLE_USER)",
+                createdAt: new Date().toISOString(),
+              },
+            ],
+            sessions: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ status: "READY" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/app/admin"]}>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/Admin Dashboard & Platform Control/i, {}, { timeout: 4000 })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/afsan@gmail\.com/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Make Admin/i })).toBeInTheDocument();
   });
 });

@@ -41,6 +41,9 @@ const AboutPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
+const AdminDashboardPage = lazy(() =>
+  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage }))
+);
 
 const PageLoader: React.FC = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -100,6 +103,24 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-[#506658]">
+        Verifying administrator privileges...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== "ROLE_ADMIN") {
+    return <Navigate to="/app/overview" replace />;
+  }
+  return <>{children}</>;
+};
+
 export const AppRoutes: React.FC = () => (
   <Suspense fallback={<PageLoader />}>
     <Routes>
@@ -122,11 +143,47 @@ export const AppRoutes: React.FC = () => (
         <Route path="live" element={<LiveAnalysisPage />} />
         <Route path="upload" element={<ImageUploadPage />} />
         <Route path="avatar" element={<ArAvatarPage />} />
-        <Route path="insights" element={<InsightsPage />} />
-        <Route path="history" element={<HistoryPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="about" element={<AboutPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="admin"
+          element={
+            <AdminRoute>
+              <AdminDashboardPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="insights"
+          element={
+            <AdminRoute>
+              <InsightsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="history"
+          element={
+            <AdminRoute>
+              <HistoryPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="reports"
+          element={
+            <AdminRoute>
+              <ReportsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="about"
+          element={
+            <AdminRoute>
+              <AboutPage />
+            </AdminRoute>
+          }
+        />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

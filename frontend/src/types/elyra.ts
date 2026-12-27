@@ -207,3 +207,58 @@ export interface ReportRecord {
   createdAt: string;
 }
 
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  emailVerified: boolean;
+  failedLoginAttempts: number;
+  lockedUntil: string | null;
+  sessionsCount: number;
+  totalFrames: number;
+  createdAt: string;
+  lastActivityAt: string | null;
+}
+
+export interface AdminActivityRecord {
+  id: number | string;
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  eventType: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface AdminSessionRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  title: string;
+  modelVersion: string;
+  dominantExpression: string | null;
+  averageConfidence: number;
+  totalFrames: number;
+  createdAt: string;
+}
+
+export interface AdminDashboardData {
+  stats: {
+    totalUsers: number;
+    activeUsers: number;
+    adminUsers: number;
+    suspendedUsers: number;
+    verifiedUsers: number;
+    lockedUsers: number;
+    totalSessions: number;
+    totalFramesAnalyzed: number;
+    totalActivities: number;
+  };
+  users: AdminUserRecord[];
+  activities: AdminActivityRecord[];
+  sessions: AdminSessionRecord[];
+}
+

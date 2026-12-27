@@ -22,10 +22,22 @@ function resolvePostgresUrl(): string {
   return "";
 }
 
+const DEFAULT_ADMIN_EMAILS = ["elyra.emotionalai@gmail.com"];
+
+function resolveAdminEmails(): string[] {
+  const configured = (process.env.ELYRA_ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const smtp = (process.env.SMTP_USER || "").trim().toLowerCase();
+  return Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...configured, ...(smtp ? [smtp] : [])]));
+}
+
 export const config = {
   port: Number(process.env.NODE_API_PORT || 4000),
   nodeEnv: process.env.NODE_ENV || "development",
   isProd: process.env.NODE_ENV === "production" || process.env.VERCEL === "1",
+  adminEmails: resolveAdminEmails(),
   frontendOrigins: (process.env.ELYRA_ALLOWED_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
     .split(",")
     .map((o) => o.trim())

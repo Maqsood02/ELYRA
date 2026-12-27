@@ -19,6 +19,7 @@ import {
   findUserByEmail,
   isSupabaseConfigured,
   recordLoginResult,
+  recordUserActivity,
   verifyPassword,
 } from "../services/supabaseDb.js";
 import { buildJavaAuthHeaders, forwardError, javaClient } from "../services/upstreamClients.js";
@@ -50,7 +51,22 @@ authRouter.get("/session", async (req, res) => {
   // Stateless signed session check (used for Supabase/Cloud OTP-verified sessions)
   const cloudUser = verifyCloudToken(accessCookie) || verifyCloudToken(refreshCookie);
   if (cloudUser) {
-    res.json({ authenticated: true, user: cloudUser });
+    const dbUser = await findUserByEmail(cloudUser.email);
+    if (dbUser && !dbUser.isActive) {
+      clearAuthCookies(res);
+      res.json({ authenticated: false, user: null });
+      return;
+    }
+    const hydratedUser = dbUser
+      ? {
+          ...cloudUser,
+          id: dbUser.id,
+          name: dbUser.name,
+          role: dbUser.role,
+          email: dbUser.email,
+        }
+      : cloudUser;
+    res.json({ authenticated: true, user: hydratedUser });
     return;
   }
 
@@ -133,6 +149,13 @@ authRouter.post(
       const user = await verifySignupOtp(req.body);
       const token = signCloudToken(user);
       setAuthCookies(res, token, token);
+      await recordUserActivity({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        eventType: "SIGNUP_VERIFIED",
+        summary: `Verified OTP & registered (${user.role})`,
+      });
       res.status(201).json({
         authenticated: true,
         emailVerified: true,
@@ -186,6 +209,13 @@ authRouter.post("/login", authRateLimiter, validateBody(loginSchema), async (req
   // Check Supabase / verified local store first when configured
   const dbUser = await findUserByEmail(req.body.email);
   if (dbUser) {
+    if (!dbUser.isActive) {
+      res.status(403).json({
+        error: "ACCOUNT_SUSPENDED",
+        message: "This account has been suspended by an administrator.",
+      });
+      return;
+    }
     if (!dbUser.emailVerified) {
       res.status(403).json({
         error: "EMAIL_NOT_VERIFIED",
@@ -203,6 +233,13 @@ authRouter.post("/login", authRateLimiter, validateBody(loginSchema), async (req
     }
     if (!verifyPassword(req.body.password, dbUser.passwordHash)) {
       await recordLoginResult(req.body.email, false);
+      await recordUserActivity({
+        userId: dbUser.id,
+        userEmail: dbUser.email,
+        userName: dbUser.name,
+        eventType: "LOGIN_FAILED",
+        summary: "Failed sign-in attempt (invalid password)",
+      });
       res.status(401).json({
         error: "INVALID_CREDENTIALS",
         message: "Invalid email or password.",
@@ -210,9 +247,16 @@ authRouter.post("/login", authRateLimiter, validateBody(loginSchema), async (req
       return;
     }
     await recordLoginResult(req.body.email, true);
-    const { passwordHash: _ph, failedLoginAttempts: _fa, lockedUntil: _lu, ...safeUser } = dbUser;
+    const { passwordHash: _ph, failedLoginAttempts: _fa, lockedUntil: _lu, isActive: _ia, ...safeUser } = dbUser;
     const token = signCloudToken(safeUser);
     setAuthCookies(res, token, token);
+    await recordUserActivity({
+      userId: dbUser.id,
+      userEmail: dbUser.email,
+      userName: dbUser.name,
+      eventType: "LOGIN_SUCCESS",
+      summary: `Signed in (${dbUser.role})`,
+    });
     res.json({ authenticated: true, user: safeUser });
     return;
   }

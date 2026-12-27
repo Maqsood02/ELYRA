@@ -299,5 +299,79 @@ describe("ELYRA Node.js Integration Gateway", () => {
     expect(created.body.avatarCode).toBe("mp-avatar-77");
     expect(mpFetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("enforces admin RBAC, blocks regular users from admin controls, and allows admin user management + activity audit", async () => {
+    let lastOtp = "";
+    setOtpMailSenderForTest(async ({ otp }) => {
+      lastOtp = otp;
+    });
+
+    const extractCookieVal = (cookies: string[] | string | undefined, key: string) => {
+      const list = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
+      for (const c of list) {
+        const m = c.match(new RegExp(`^${key}=([^;]+)`));
+        if (m) return decodeURIComponent(m[1]);
+      }
+      return "";
+    };
+
+    // 1. Register regular user (ROLE_USER)
+    await request(app)
+      .post("/api/auth/register/request-otp")
+      .send({ name: "Regular User", email: "member@elyra.ai", password: "StrongPassword!2026" });
+    const memberVerify = await request(app)
+      .post("/api/auth/register/verify-otp")
+      .send({ email: "member@elyra.ai", otp: lastOtp });
+    expect(memberVerify.status).toBe(201);
+    expect(memberVerify.body.user.role).toBe("ROLE_USER");
+    const memberCookies = memberVerify.headers["set-cookie"];
+    const memberCsrf = extractCookieVal(memberCookies, "XSRF-TOKEN");
+
+    // Regular user cannot access /api/admin/dashboard or /api/model/reload
+    const memberDash = await request(app).get("/api/admin/dashboard").set("Cookie", memberCookies);
+    expect(memberDash.status).toBe(403);
+    expect(memberDash.body.error).toBe("ADMIN_ONLY");
+
+    const memberReload = await request(app)
+      .post("/api/model/reload")
+      .set("Cookie", memberCookies)
+      .set("X-XSRF-TOKEN", memberCsrf)
+      .send({});
+    expect(memberReload.status).toBe(403);
+
+    // 2. Register configured platform admin email -> automatically assigned ROLE_ADMIN
+    await request(app)
+      .post("/api/auth/register/request-otp")
+      .send({ name: "Admin Owner", email: "elyra.emotionalai@gmail.com", password: "StrongPassword!2026" });
+    const adminVerify = await request(app)
+      .post("/api/auth/register/verify-otp")
+      .send({ email: "elyra.emotionalai@gmail.com", otp: lastOtp });
+    expect(adminVerify.status).toBe(201);
+    expect(adminVerify.body.user.role).toBe("ROLE_ADMIN");
+    const adminCookies = adminVerify.headers["set-cookie"];
+    const adminCsrf = extractCookieVal(adminCookies, "XSRF-TOKEN");
+
+    const adminDash = await request(app).get("/api/admin/dashboard").set("Cookie", adminCookies);
+    expect(adminDash.status).toBe(200);
+    expect(adminDash.body.stats.totalUsers).toBe(2);
+    expect(adminDash.body.stats.adminUsers).toBe(1);
+    expect(adminDash.body.activities.length).toBeGreaterThanOrEqual(2);
+
+    // 3. Admin suspends member@elyra.ai -> login immediately blocked with 403 ACCOUNT_SUSPENDED
+    const memberId = memberVerify.body.user.id;
+    const suspendRes = await request(app)
+      .patch(`/api/admin/users/${memberId}`)
+      .set("Cookie", adminCookies)
+      .set("X-XSRF-TOKEN", adminCsrf)
+      .send({ isActive: false });
+    expect(suspendRes.status).toBe(200);
+    expect(suspendRes.body.user.isActive).toBe(false);
+
+    const blockedLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "member@elyra.ai", password: "StrongPassword!2026" });
+    expect(blockedLogin.status).toBe(403);
+    expect(blockedLogin.body.error).toBe("ACCOUNT_SUSPENDED");
+  });
 });
 

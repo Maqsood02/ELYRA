@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  Shield,
   ShieldCheck,
   Sparkles,
   X,
@@ -26,20 +27,27 @@ import { EmotiSenseLogo } from "../components/EmotiSenseLogo";
 import { ElyraLogo } from "../components/ElyraLogo";
 import { GlassCircleButton } from "../components/LiquidGlass";
 
-const NAV_ITEMS = [
+const USER_NAV_ITEMS = [
   { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
   { to: "/app/live", label: "Live Analysis", icon: Camera },
   { to: "/app/upload", label: "Image Analysis", icon: ImageIcon },
   { to: "/app/avatar", label: "3D Avatar Studio", icon: Sparkles },
+  { to: "/app/settings", label: "Settings", icon: Settings },
+];
+
+const ADMIN_NAV_ITEMS = [
+  { to: "/app/admin", label: "Admin Dashboard", icon: Shield },
   { to: "/app/insights", label: "Insights & Charts", icon: BarChart3 },
   { to: "/app/history", label: "Analysis History", icon: History },
   { to: "/app/reports", label: "Download Reports", icon: FileText },
   { to: "/app/about", label: "About & Tech", icon: Brain },
-  { to: "/app/settings", label: "Settings", icon: Settings },
 ];
+
+const ALL_NAV_ITEMS = [...USER_NAV_ITEMS, ...ADMIN_NAV_ITEMS];
 
 export const DashboardLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const isAdmin = user?.role === "ROLE_ADMIN";
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -106,7 +114,7 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         <nav className="space-y-1" aria-label="Dashboard navigation">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {USER_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -125,11 +133,40 @@ export const DashboardLayout: React.FC = () => {
               {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
           ))}
+
+          {isAdmin && (
+            <div className="pt-3 mt-3 border-t border-[#12261A]/10 space-y-1">
+              {!collapsed && (
+                <p className="px-3 pb-1 text-[10px] uppercase tracking-[0.14em] font-semibold text-[#4D7326]">
+                  Admin Control
+                </p>
+              )}
+              {ADMIN_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-sm font-medium transition-all ${
+                      isActive
+                        ? "liquid-capsule text-[#12261A] border-[#4D7326]/40 shadow-sm"
+                        : "text-[#506658] hover:text-[#12261A] hover:bg-[#12261A]/[0.05]"
+                    } ${collapsed ? "justify-center px-2" : ""}`
+                  }
+                  title={collapsed ? label : undefined}
+                >
+                  <span className="liquid-well inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                    <Icon className="h-3.5 w-3.5 text-[#4D7326]" />
+                  </span>
+                  {!collapsed && <span className="truncate">{label}</span>}
+                </NavLink>
+              ))}
+            </div>
+          )}
         </nav>
       </div>
 
       <div className="space-y-2.5 pt-3 border-t border-[#12261A]/10">
-        {!collapsed && (
+        {!collapsed && isAdmin && (
           <div className="liquid-glass rounded-2xl p-2.5 text-xs space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[#506658]">Model Engine</span>
@@ -223,19 +260,30 @@ export const DashboardLayout: React.FC = () => {
                 EmotiSense Workspace
               </p>
               <h1 className="text-sm sm:text-base font-semibold text-[#12261A]">
-                {NAV_ITEMS.find((n) => location.pathname.startsWith(n.to))?.label || "Dashboard"}
+                {ALL_NAV_ITEMS.find((n) => location.pathname.startsWith(n.to))?.label || "Dashboard"}
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex liquid-capsule px-3 py-1.5 items-center gap-2 text-xs">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-              <span className="text-[#506658]">Integrity:</span>
-              <span className="text-[#12261A] font-medium">
-                {modelStatus?.integrityVerified ? "SHA-256 Verified" : statusText}
-              </span>
-            </div>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => navigate("/app/admin")}
+                className="hidden sm:flex liquid-capsule px-3 py-1.5 items-center gap-2 text-xs hover:border-[#4D7326]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+                <span className="text-[#506658]">Admin:</span>
+                <span className="text-[#12261A] font-medium">
+                  {modelStatus?.integrityVerified ? "SHA-256 Verified" : statusText}
+                </span>
+              </button>
+            ) : (
+              <div className="hidden sm:flex liquid-capsule px-3 py-1.5 items-center gap-2 text-xs">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#4D7326]" />
+                <span className="text-[#12261A] font-medium">Verified User</span>
+              </div>
+            )}
 
             <button
               type="button"

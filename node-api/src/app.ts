@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config/env.js";
 import { generalRateLimiter, verifyCsrfProtection } from "./middleware/security.js";
 import { authRouter } from "./routes/authRoutes.js";
+import { adminRouter } from "./routes/adminRoutes.js";
 import { avaturnRouter } from "./routes/avaturnRoutes.js";
 import { inferenceRouter } from "./routes/inferenceRoutes.js";
 import { metapersonRouter } from "./routes/metapersonRoutes.js";
@@ -30,7 +31,7 @@ export function createApp() {
         callback(null, false);
       },
       credentials: true,
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization", "X-XSRF-TOKEN", "X-Requested-With"],
       exposedHeaders: ["X-Report-SHA256", "Content-Disposition"],
     })
@@ -52,6 +53,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/admin", adminRouter);
   app.use("/api/avaturn", avaturnRouter);
   app.use("/api/metaperson", metapersonRouter);
   app.use("/api/inference", inferenceRouter);

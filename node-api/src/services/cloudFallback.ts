@@ -26,11 +26,12 @@ export function isCloudModeEnabled(): boolean {
 export function buildCloudUser(name: string, email: string): CloudUser {
   const cleanEmail = email.trim().toLowerCase();
   const id = crypto.createHash("sha256").update(cleanEmail).digest("hex").slice(0, 24);
+  const isAdmin = config.adminEmails.includes(cleanEmail);
   return {
     id,
     name: name.trim() || cleanEmail.split("@")[0] || "Researcher",
     email: cleanEmail,
-    role: "ROLE_USER",
+    role: isAdmin ? "ROLE_ADMIN" : "ROLE_USER",
     createdAt: new Date().toISOString(),
     cameraPreferences: "{}",
     privacyPreferences: "{}",
