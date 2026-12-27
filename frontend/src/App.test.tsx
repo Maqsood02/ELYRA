@@ -36,7 +36,7 @@ describe("ELYRA Frontend Application", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Start Live Analysis/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Explore Dashboard/i)).toBeInTheDocument();
-    expect(screen.getByTestId("avatar-3d-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("realistic-glb-mock")).toBeInTheDocument();
   });
 
   it("enforces client-side strong password validation on RegisterPage", async () => {

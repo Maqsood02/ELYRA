@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { ElyraLogo } from "../components/ElyraLogo";
 import { GlassCapsuleButton, GlassCard, GlassCircleButton } from "../components/LiquidGlass";
-import { Avatar3D } from "../components/Avatar3D";
+import { RealisticGlbAvatar } from "../components/RealisticGlbAvatar";
 import { useAuth } from "../contexts/AuthContext";
 import type { EmotionClass } from "../types/elyra";
 
@@ -26,6 +26,7 @@ export const LandingPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [showcaseIdx, setShowcaseIdx] = useState(0);
+  const [heroGender, setHeroGender] = useState<"male" | "female">("male");
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -156,28 +157,50 @@ export const LandingPage: React.FC = () => {
             className="lg:col-span-6"
           >
             <GlassCard className="p-4 sm:p-6 relative overflow-hidden">
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="liquid-capsule px-3.5 py-1.5 flex items-center gap-2 text-xs">
                   <Sparkles className="h-3.5 w-3.5 text-[#4D7326]" />
-                  <span>Interactive AR Avatar Preview</span>
+                  <span>Interactive 3D GLB Avatar Preview</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  {(["male", "female"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setHeroGender(g)}
+                      className={`liquid-capsule px-2.5 py-1 text-[11px] capitalize ${
+                        heroGender === g
+                          ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9] font-semibold"
+                          : "text-[#506658]"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
                   <GlassCircleButton
                     type="button"
                     aria-label="Show neutral pose"
                     onClick={() => setShowcaseIdx(0)}
-                    className="h-9 w-9 text-xs"
+                    className="h-8 w-8 text-xs"
                   >
                     <Eye className="h-4 w-4" />
                   </GlassCircleButton>
                 </div>
               </div>
 
-              <div className="h-[360px] sm:h-[400px] rounded-[22px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 relative overflow-hidden">
-                <Avatar3D expression={currentDemoExpression} lightingPreset="botanical" />
-                <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
+              <div className="relative">
+                <RealisticGlbAvatar
+                  glbUrl={`/models/${heroGender}_avatar.glb`}
+                  expression={currentDemoExpression}
+                  gender={heroGender}
+                  showBeard={heroGender === "male"}
+                  stageHeightClass="h-[360px] sm:h-[400px]"
+                  showActions={false}
+                  showHudPills={true}
+                />
+                <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-3">
                   <div className="liquid-capsule px-3.5 py-1.5 text-xs">
-                    <span className="text-[#506658]">3D Rig Demo Pose: </span>
+                    <span className="text-[#506658]">3D GLB Demo Pose: </span>
                     <span className="capitalize font-semibold text-[#12261A]">{currentDemoExpression}</span>
                   </div>
                   <div className="liquid-capsule px-3 py-1.5 text-[11px] text-[#506658]">
