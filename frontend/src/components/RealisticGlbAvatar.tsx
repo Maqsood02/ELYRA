@@ -46,8 +46,8 @@ function buildPersonalizedHeadSkinTexture(
     const img = sourceTex.image as CanvasImageSource & { width?: number; height?: number };
     if (!img || !img.width || !img.height || typeof document === "undefined") return null;
 
-    const W = 768;
-    const H = 768;
+    const W = 512;
+    const H = 512;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -120,101 +120,139 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const alpha = density === "full" ? 0.82 : density === "trimmed" ? 0.72 : 0.48;
+        const maxAlpha = density === "full" ? 0.76 : density === "trimmed" ? 0.66 : 0.42;
         const [hr, hg, hb] = ap.hairRgb;
-        const baseHairRgb = `rgb(${Math.max(14, hr)}, ${Math.max(12, hg)}, ${Math.max(12, hb)})`;
-        const darkHairRgb = `rgb(${Math.max(8, Math.round(hr * 0.65))}, ${Math.max(8, Math.round(hg * 0.65))}, ${Math.max(8, Math.round(hb * 0.65))})`;
+        const hairR = Math.max(18, hr);
+        const hairG = Math.max(15, hg);
+        const hairB = Math.max(14, hb);
 
-        const maskCanvas = document.createElement("canvas");
-        maskCanvas.width = W;
-        maskCanvas.height = H;
-        const mctx = maskCanvas.getContext("2d");
+        const smoothstep = (e0: number, e1: number, x: number) => {
+          const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+          return t * t * (3 - 2 * t);
+        };
 
-        if (mctx) {
-          const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
-          mctx.fillStyle = baseHairRgb;
-          mctx.strokeStyle = baseHairRgb;
-          mctx.lineWidth = 2.5;
-          mctx.lineJoin = "round";
+        // Per-pixel barycentric evaluation in 3D space produces razor-smooth barbered contours
+        // with zero jagged triangle edges, zero chin holes, connected sideburns, and zero neck bleed.
+        const alphaBuf = new Float32Array(W * H);
+        const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
 
-          for (let t = 0; t < triCount; t++) {
-            const i0 = index ? index.getX(t * 3) : t * 3;
-            const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
-            const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = index ? index.getX(t * 3) : t * 3;
+          const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
 
-            const tx = (posAttr.getX(i0) + posAttr.getX(i1) + posAttr.getX(i2)) / 3;
-            const ty = (posAttr.getY(i0) + posAttr.getY(i1) + posAttr.getY(i2)) / 3;
-            const tz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+          const y0 = posAttr.getY(i0) - noseTipY;
+          const y1 = posAttr.getY(i1) - noseTipY;
+          const y2 = posAttr.getY(i2) - noseTipY;
+          if (Math.max(y0, y1, y2) < -0.098 || Math.min(y0, y1, y2) > 0.036) continue;
 
-            const dy = ty - noseTipY;
-            const dz = tz - noseTipZ;
-            const absX = Math.abs(tx);
+          const x0 = posAttr.getX(i0), z0 = posAttr.getZ(i0) - noseTipZ;
+          const x1 = posAttr.getX(i1), z1 = posAttr.getZ(i1) - noseTipZ;
+          const x2 = posAttr.getX(i2), z2 = posAttr.getZ(i2) - noseTipZ;
+          if (Math.max(z0, z1, z2) < -0.115) continue;
 
-            // Keep outer ears clean skin while filling cheek-to-sideburn zone right in front of ears
-            if (absX > 0.071 && dz < -0.102) continue;
+          const u0 = uvAttr.getX(i0) * W;
+          const v0 = (sourceTex.flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
+          const u1 = uvAttr.getX(i1) * W;
+          const v1 = (sourceTex.flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
+          const u2 = uvAttr.getX(i2) * W;
+          const v2 = (sourceTex.flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
 
-            // Clear only the pink lip opening so chin below -0.038 stays 100% covered
-            const inLipClearZone = absX < 0.022 && dy <= -0.027 && dy >= -0.038 && dz > -0.042;
-            if (inLipClearZone) continue;
+          const denom = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+          if (Math.abs(denom) < 1e-4) continue;
+          const invDenom = 1 / denom;
 
-            const inMustache =
-              enableMustache &&
-              absX < 0.033 &&
-              dy >= -0.027 &&
-              dy <= -0.011 &&
-              dz > -0.042;
+          const minPx = Math.max(0, Math.floor(Math.min(u0, u1, u2)) - 1);
+          const maxPx = Math.min(W - 1, Math.ceil(Math.max(u0, u1, u2)) + 1);
+          const minPy = Math.max(0, Math.floor(Math.min(v0, v1, v2)) - 1);
+          const maxPy = Math.min(H - 1, Math.ceil(Math.max(v0, v1, v2)) + 1);
 
-            // Connect mustache corners smoothly around mouth, fill center soul patch & solid chin,
-            // and sweep cleanly up along jaw/cheek into ear-level sideburns (dy up to +0.024)
-            const inMouthCornerBridge = enableBeard && absX >= 0.021 && absX <= 0.039 && dy <= -0.02 && dy >= -0.045;
-            const inSoulPatch = enableBeard && absX < 0.013 && dy < -0.038 && dy >= -0.054 && dz > -0.048;
-            const inSideburnBridge = enableBeard && absX >= 0.052 && absX <= 0.072 && dy <= 0.026 && dy >= -0.05 && dz >= -0.104 && dz <= -0.052;
-            const cheekUpperLine =
-              (density === "full" ? -0.025 : -0.03) + Math.min(0.046, Math.max(0, absX - 0.02) * 0.78);
-            const inChinBody = enableBeard && absX < 0.056 && dy <= -0.038 && dy >= -0.115 && dz > -0.098;
-            const inJawBeard =
-              enableBeard &&
-              ((dz > -0.102 && dy > -0.115 && dy < cheekUpperLine) ||
-                inMouthCornerBridge ||
-                inSoulPatch ||
-                inSideburnBridge ||
-                inChinBody);
+          for (let py = minPy; py <= maxPy; py++) {
+            const ppy = py + 0.5;
+            for (let px = minPx; px <= maxPx; px++) {
+              const ppx = px + 0.5;
+              const bw1 = ((ppx - u0) * (v2 - v0) - (u2 - u0) * (ppy - v0)) * invDenom;
+              const bw2 = ((u1 - u0) * (ppy - v0) - (ppx - u0) * (v1 - v0)) * invDenom;
+              const bw0 = 1 - bw1 - bw2;
+              if (bw0 < -0.08 || bw1 < -0.08 || bw2 < -0.08) continue;
 
-            if (!inMustache && !inJawBeard) continue;
+              const c0 = Math.max(0, bw0);
+              const c1 = Math.max(0, bw1);
+              const c2 = Math.max(0, bw2);
+              const wSum = c0 + c1 + c2 || 1;
+              const w0 = c0 / wSum;
+              const w1 = c1 / wSum;
+              const w2 = c2 / wSum;
 
-            const u0 = uvAttr.getX(i0) * W;
-            const v0 = (sourceTex.flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
-            const u1 = uvAttr.getX(i1) * W;
-            const v1 = (sourceTex.flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
-            const u2 = uvAttr.getX(i2) * W;
-            const v2 = (sourceTex.flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
+              const tx = w0 * x0 + w1 * x1 + w2 * x2;
+              const dy = w0 * y0 + w1 * y1 + w2 * y2;
+              const dz = w0 * z0 + w1 * z1 + w2 * z2;
+              const absX = Math.abs(tx);
 
-            mctx.beginPath();
-            mctx.moveTo(u0, v0);
-            mctx.lineTo(u1, v1);
-            mctx.lineTo(u2, v2);
-            mctx.closePath();
-            mctx.fill();
-            mctx.stroke();
+              // Smooth oval lip mask keeps upper/lower pink lips crisp
+              const lipEll =
+                (absX / 0.0235) * (absX / 0.0235) +
+                ((dy + 0.0325) / 0.0082) * ((dy + 0.0325) / 0.0082);
+              const lipClear = smoothstep(0.88, 1.32, lipEll);
+              if (lipClear <= 0.01) continue;
+
+              // Mustache smoothly tapered above upper lip
+              let stache = 0;
+              if (enableMustache) {
+                const sxFade = 1 - smoothstep(0.024, 0.033, absX);
+                const syTop = 1 - smoothstep(-0.015, -0.01, dy);
+                const syBot = smoothstep(-0.027, -0.022, dy);
+                const szFade = smoothstep(-0.044, -0.034, dz);
+                stache = sxFade * syTop * syBot * szFade;
+              }
+
+              // Contoured jawline + chin + connected ear-sideburns stopping strictly at jawbone (no neckbeard!)
+              let jaw = 0;
+              if (enableBeard) {
+                const jawBot = -0.08 + Math.min(0.056, absX * 0.45);
+                const bottomFade = smoothstep(jawBot - 0.004, jawBot + 0.004, dy);
+
+                const neckCutZ = -0.075 - Math.min(0.026, absX * 0.36);
+                const depthFade = smoothstep(neckCutZ - 0.005, neckCutZ + 0.006, dz);
+
+                const earGuard = 1 - smoothstep(0.068, 0.075, absX) * (1 - smoothstep(-0.104, -0.092, dz));
+
+                const cheekTop =
+                  (density === "full" ? -0.02 : -0.026) +
+                  Math.min(0.048, Math.max(0, absX - 0.018) * 0.78);
+                const topFade = 1 - smoothstep(cheekTop - 0.005, cheekTop + 0.003, dy);
+
+                // Subtle soul patch beneath center lower lip & mouth-corner connector
+                const soulPatch =
+                  (1 - smoothstep(0.006, 0.011, absX)) *
+                  smoothstep(-0.052, -0.047, dy) *
+                  (1 - smoothstep(-0.041, -0.037, dy));
+
+                jaw = Math.max(topFade * earGuard, soulPatch) * bottomFade * depthFade;
+              }
+
+              const weight = Math.max(stache, jaw) * lipClear;
+              if (weight > 0.01) {
+                const idx = py * W + px;
+                if (weight > alphaBuf[idx]) alphaBuf[idx] = weight;
+              }
+            }
           }
-
-          // Subtle fine hair-strand stipple inside mask so beard looks textured and full
-          mctx.save();
-          mctx.globalCompositeOperation = "source-atop";
-          mctx.fillStyle = darkHairRgb;
-          for (let s = 0; s < 2200; s++) {
-            const sx = ((s * 73) % (W - 4)) + 2;
-            const sy = ((s * 137) % (H - 4)) + 2;
-            mctx.fillRect(sx, sy, 1.5, 2.5);
-          }
-          mctx.restore();
-
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.filter = "blur(2.4px)";
-          ctx.drawImage(maskCanvas, 0, 0);
-          ctx.restore();
         }
+
+        const outImg = ctx.getImageData(0, 0, W, H);
+        const od = outImg.data;
+        for (let p = 0; p < W * H; p++) {
+          const w = alphaBuf[p];
+          if (w <= 0.01) continue;
+          const grain = 0.88 + 0.12 * (((p * 2654435761) >>> 24) / 255);
+          const a = Math.min(0.86, w * maxAlpha * grain);
+          const idx = p * 4;
+          od[idx] = Math.round(od[idx] * (1 - a) + hairR * a);
+          od[idx + 1] = Math.round(od[idx + 1] * (1 - a) + hairG * a);
+          od[idx + 2] = Math.round(od[idx + 2] * (1 - a) + hairB * a);
+        }
+        ctx.putImageData(outImg, 0, 0);
       }
     }
 
