@@ -123,7 +123,7 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const maxAlpha = density === "full" ? 0.76 : density === "trimmed" ? 0.66 : 0.42;
+        const maxAlpha = density === "full" ? 0.74 : density === "trimmed" ? 0.58 : 0.24;
         const [hr, hg, hb] = ap.hairRgb;
         const hairR = Math.max(18, hr);
         const hairG = Math.max(15, hg);

@@ -360,27 +360,35 @@ export function extractUserAppearance(
     clampByte(skinRgb[2] * 0.56 + rawLip[2] * 0.2 + 7),
   ];
 
-  // 5. Beard, mustache & stubble detection comparing jawline/chin/philtrum against cheek luma
+  // 5. Beard, mustache & stubble detection using inner jaw/chin/philtrum vs cheek skin (shadow-resistant)
   const p68 = landmarks68 && landmarks68.length >= 68 ? landmarks68 : null;
   const jawLeft = p68
-    ? p68[5]
-    : pt(148, box.x + box.width * 0.3, box.y + box.height * 0.82);
+    ? { x: (p68[4].x + p68[48].x) * 0.5, y: (p68[4].y + p68[48].y) * 0.5 }
+    : pt(214, box.x + box.width * 0.34, box.y + box.height * 0.72);
   const jawRight = p68
-    ? p68[11]
-    : pt(377, box.x + box.width * 0.7, box.y + box.height * 0.82);
+    ? { x: (p68[12].x + p68[54].x) * 0.5, y: (p68[12].y + p68[54].y) * 0.5 }
+    : pt(434, box.x + box.width * 0.66, box.y + box.height * 0.72);
   const chinPatch = p68
-    ? { x: p68[8].x, y: Math.max(0.02, p68[8].y - faceNormH * 0.04) }
-    : pt(152, chinBottom.x, chinBottom.y - faceNormH * 0.05);
+    ? { x: p68[8].x, y: Math.max(0.02, p68[8].y - faceNormH * 0.05) }
+    : pt(199, chinBottom.x, chinBottom.y - faceNormH * 0.06);
   const underLipChin = p68
     ? { x: p68[57].x, y: (p68[57].y + p68[8].y) * 0.5 }
     : pt(200, chinBottom.x, chinBottom.y - faceNormH * 0.14);
-  const upperLipHairPt = p68
-    ? { x: p68[51].x, y: (p68[33].y + p68[51].y) * 0.52 }
+  const upperLipCenter = p68
+    ? { x: p68[51].x, y: (p68[33].y + p68[51].y) * 0.55 }
     : pt(164, box.x + box.width * 0.5, box.y + box.height * 0.66);
+  const upperLipLeft = p68
+    ? { x: p68[50].x, y: (p68[31].y + p68[50].y) * 0.55 }
+    : pt(92, box.x + box.width * 0.43, box.y + box.height * 0.66);
+  const upperLipRight = p68
+    ? { x: p68[52].x, y: (p68[35].y + p68[52].y) * 0.55 }
+    : pt(322, box.x + box.width * 0.57, box.y + box.height * 0.66);
 
-  const beardPixels = [
+  const jawSidePixels = [
     ...samplePatchPixels(data, targetW, targetH, jawLeft.x, jawLeft.y, 3),
     ...samplePatchPixels(data, targetW, targetH, jawRight.x, jawRight.y, 3),
+  ];
+  const chinPixels = [
     ...samplePatchPixels(data, targetW, targetH, chinPatch.x, chinPatch.y, 3),
     ...samplePatchPixels(data, targetW, targetH, underLipChin.x, underLipChin.y, 3),
   ];
@@ -390,19 +398,46 @@ export function extractUserAppearance(
   const bridgePixels = samplePatchPixels(data, targetW, targetH, bridgePt.x, bridgePt.y, 2);
   const rawBridge = trimmedMedianRgb(bridgePixels, 0.1, 0.45) ?? rawSkin;
   const hasGlasses = lumaOf(rawBridge) < rawSkinLuma * 0.66 && lumaOf(rawBridge) < 92;
-  const rawChin = trimmedMedianRgb(beardPixels, 0.1, 0.45) ?? rawSkin;
-  const chinLuma = lumaOf(rawChin);
+
+  // Use true middle medians (0.35-0.65) so soft shadows or isolated hairs never create a fake full beard
+  const jawSideLuma = lumaOf(trimmedMedianRgb(jawSidePixels, 0.35, 0.65) ?? rawSkin);
+  const chinLuma = lumaOf(trimmedMedianRgb(chinPixels, 0.35, 0.65) ?? rawSkin);
+  const jawSideRatio = jawSideLuma / Math.max(24, rawSkinLuma);
   const chinRatio = chinLuma / Math.max(24, rawSkinLuma);
-  const mustachePixels = samplePatchPixels(data, targetW, targetH, upperLipHairPt.x, upperLipHairPt.y, 2);
-  const rawMustache = trimmedMedianRgb(mustachePixels, 0.15, 0.55) ?? rawSkin;
-  const hasMustache = lumaOf(rawMustache) < rawSkinLuma * 0.72 && lumaOf(rawMustache) < 98;
+  const jawDrop = rawSkinLuma - jawSideLuma;
+  const chinDrop = rawSkinLuma - chinLuma;
+
+  const mustachePixels = [
+    ...samplePatchPixels(data, targetW, targetH, upperLipCenter.x, upperLipCenter.y, 2),
+    ...samplePatchPixels(data, targetW, targetH, upperLipLeft.x, upperLipLeft.y, 2),
+    ...samplePatchPixels(data, targetW, targetH, upperLipRight.x, upperLipRight.y, 2),
+  ];
+  const mustacheLuma = lumaOf(trimmedMedianRgb(mustachePixels, 0.35, 0.65) ?? rawSkin);
+  const mustacheRatio = mustacheLuma / Math.max(24, rawSkinLuma);
+  const hasMustache =
+    mustacheRatio < 0.66 && mustacheLuma < 86 && rawSkinLuma - mustacheLuma >= 28;
 
   let beardDensity: BeardDensity = "none";
-  if (chinRatio < 0.56 && chinLuma < 86) {
+  if (
+    chinRatio < 0.52 &&
+    jawSideRatio < 0.62 &&
+    chinLuma < 74 &&
+    chinDrop >= 38 &&
+    hasMustache
+  ) {
     beardDensity = "full";
-  } else if ((chinRatio < 0.74 && chinLuma < 102) || (hasMustache && chinRatio < 0.8)) {
+  } else if (
+    (chinRatio < 0.62 && jawSideRatio < 0.68 && chinLuma < 84 && chinDrop >= 32 && jawDrop >= 26) ||
+    (hasMustache && chinRatio < 0.64 && jawSideRatio < 0.72 && chinLuma < 86 && chinDrop >= 30)
+  ) {
     beardDensity = "trimmed";
-  } else if (chinRatio < 0.82 && chinLuma < 108 && hasMustache) {
+  } else if (
+    hasMustache &&
+    chinRatio < 0.68 &&
+    jawSideRatio < 0.76 &&
+    chinLuma < 90 &&
+    chinDrop >= 28
+  ) {
     beardDensity = "stubble";
   }
   const hasBeard = beardDensity !== "none";
@@ -608,6 +643,29 @@ export function averageAppearanceProfiles(
   const beardVotes = profiles.filter((p) => p.hasBeard).length;
   const mustacheVotes = profiles.filter((p) => p.hasMustache).length;
   const glassesVotes = profiles.filter((p) => p.hasGlasses).length;
+  // Require strict majority (> 50%) so a single shadowed initial frame never forces a beard on clean-shaven faces
+  const strictMajority = Math.floor(n / 2) + 1;
+  const beardedProfiles = profiles.filter((p) => p.hasBeard);
+  const aggHasBeard = beardedProfiles.length >= strictMajority;
+  const aggHasMustache = mustacheVotes >= strictMajority;
+  const aggBeardDensity: BeardDensity = aggHasBeard
+    ? (() => {
+        const counts = new Map<BeardDensity, number>();
+        for (const bp of beardedProfiles) {
+          const d = bp.beardDensity && bp.beardDensity !== "none" ? bp.beardDensity : "trimmed";
+          counts.set(d, (counts.get(d) ?? 0) + 1);
+        }
+        let best: BeardDensity = "trimmed";
+        let bestCount = -1;
+        counts.forEach((cnt, key) => {
+          if (cnt > bestCount) {
+            best = key;
+            bestCount = cnt;
+          }
+        });
+        return best;
+      })()
+    : "none";
   // Pick the most centered frontal real-face texture capture from the scanned samples
   const realCaptures = profiles.filter((p) => p.realFaceImageUrl && p.realFaceLandmarks?.length);
   const chosenReal =
@@ -639,10 +697,10 @@ export function averageAppearanceProfiles(
     browThicknessScale: avgNum((p) => p.browThicknessScale ?? 1.0),
     faceShape: majorityValue((p) => p.faceShape ?? "oval"),
     hairStyle: majorityValue((p) => p.hairStyle ?? "short-textured"),
-    hasMustache: mustacheVotes >= Math.ceil(n / 2),
-    beardDensity: majorityValue((p) => p.beardDensity ?? (p.hasBeard ? "trimmed" : "none")),
-    hasBeard: beardVotes >= Math.ceil(n / 2),
-    hasGlasses: glassesVotes >= Math.ceil(n / 2),
+    hasMustache: aggHasMustache,
+    beardDensity: aggBeardDensity,
+    hasBeard: aggHasBeard,
+    hasGlasses: glassesVotes >= strictMajority,
     realFaceImageUrl: chosenReal?.realFaceImageUrl,
     realFaceLandmarks: chosenReal?.realFaceLandmarks,
   };

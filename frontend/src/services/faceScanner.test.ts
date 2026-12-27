@@ -99,4 +99,34 @@ describe("faceScanner biometric appearance utilities", () => {
       extractUserAppearance(stubVideo, undefined, { x: 0.2, y: 0.2, width: 0.5, height: 0.5 })
     ).toBeNull();
   });
+
+  it("keeps clean-shaven subjects beardless on split 2-frame shadow ties", () => {
+    const cleanSample: UserAppearanceProfile = {
+      skinRgb: [150, 112, 86],
+      skinHex: "#967056",
+      hairRgb: [28, 24, 22],
+      hairHex: "#1c1816",
+      eyeRgb: [46, 30, 22],
+      eyeHex: "#2e1e16",
+      lipRgb: [130, 82, 74],
+      lipHex: "#82524a",
+      faceWidthScale: 1.0,
+      jawWidthScale: 1.0,
+      noseWidthScale: 1.0,
+      mouthWidthScale: 1.0,
+      beardDensity: "none",
+      hasMustache: false,
+      hasBeard: false,
+    };
+    const shadowedSample: UserAppearanceProfile = {
+      ...cleanSample,
+      beardDensity: "trimmed",
+      hasMustache: true,
+      hasBeard: true,
+    };
+    const avg = averageAppearanceProfiles([shadowedSample, cleanSample]);
+    expect(avg?.hasBeard).toBe(false);
+    expect(avg?.hasMustache).toBe(false);
+    expect(avg?.beardDensity).toBe("none");
+  });
 });
