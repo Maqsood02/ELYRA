@@ -47,7 +47,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   const loadedRootRef = useRef<THREE.Object3D | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const headFocusRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.545, -0.02));
+  const headFocusRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.525, 0));
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
     const height = Math.max(container.clientHeight, 320);
 
     const camera = new THREE.PerspectiveCamera(29, width / height, 0.05, 50);
-    camera.position.set(0, 1.565, 0.72);
+    camera.position.set(0, 1.54, 0.71);
     cameraRef.current = camera;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -170,7 +170,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         if (headBone) {
           const wp = new THREE.Vector3();
           (headBone as THREE.Object3D).getWorldPosition(wp);
-          headFocusRef.current.set(wp.x, wp.y - 0.045, wp.z - 0.025);
+          headFocusRef.current.set(wp.x, wp.y - 0.07, wp.z);
         } else {
           const box = new THREE.Box3().setFromObject(avatarRoot);
           const s = new THREE.Vector3();

@@ -80,6 +80,7 @@ export const LiveAnalysisPage: React.FC = () => {
   const sessionStartRef = useRef<number | null>(null);
   const activeSessionIdRef = useRef<string | null>(null);
   const inFlightRef = useRef(false);
+  const backendInferPausedUntilRef = useRef(0);
   const forceFinishScanRef = useRef(false);
 
   const frontPhotoRef = useRef<string | null>(null);
@@ -636,6 +637,9 @@ export const LiveAnalysisPage: React.FC = () => {
 
       inFlightRef.current = true;
       try {
+        if (Date.now() < backendInferPausedUntilRef.current) {
+          throw new ApiError(401, "LOCAL_FALLBACK", "Using local MediaPipe 52-blendshape classifier.");
+        }
         const result = await api.inference.analyzeFrame({
           image: frame.image,
           isPreCropped: frame.isPreCropped,
@@ -680,6 +684,13 @@ export const LiveAnalysisPage: React.FC = () => {
         }
         setInferenceNotice(null);
       } catch (err) {
+        if (
+          err instanceof ApiError &&
+          err.code !== "LOCAL_FALLBACK" &&
+          (err.status === 401 || err.status === 403 || err.status === 429 || err.status === 503)
+        ) {
+          backendInferPausedUntilRef.current = Date.now() + 120_000;
+        }
         const reaction = getLiveReaction();
         if (reaction?.blendshapes) {
           const classified = classifyBlendshapesToEmotion(reaction.blendshapes);

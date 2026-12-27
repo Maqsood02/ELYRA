@@ -46,8 +46,12 @@ export class ApiError extends Error {
 }
 
 let refreshPromise: Promise<boolean> | null = null;
+let refreshCooldownUntil = 0;
 
 async function tryRefreshSession(): Promise<boolean> {
+  if (Date.now() < refreshCooldownUntil) {
+    return false;
+  }
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
@@ -55,8 +59,17 @@ async function tryRefreshSession(): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
     })
-      .then((res) => res.ok)
-      .catch(() => false)
+      .then((res) => {
+        if (!res.ok) {
+          refreshCooldownUntil = Date.now() + (res.status === 429 ? 120_000 : 60_000);
+          return false;
+        }
+        return true;
+      })
+      .catch(() => {
+        refreshCooldownUntil = Date.now() + 30_000;
+        return false;
+      })
       .finally(() => {
         refreshPromise = null;
       });
