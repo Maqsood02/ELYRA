@@ -427,7 +427,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
 
         const ap = appearanceRef.current;
         const autoMaleBeard = genderRef.current !== "female" && Boolean(ap?.hasBeard);
-        const autoMaleMustache = genderRef.current !== "female" && Boolean(ap?.hasMustache || ap?.hasBeard);
+        const autoMaleMustache = genderRef.current !== "female" && Boolean(ap?.hasMustache);
         const wantBeard = showBeardRef.current ?? autoMaleBeard;
         const wantMustache = showBeardRef.current ?? autoMaleMustache;
 
