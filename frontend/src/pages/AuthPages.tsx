@@ -215,6 +215,16 @@ export const RegisterPage: React.FC = () => {
 
   const handleRequestOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    if (cleanName.length < 2) {
+      setError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setError("Please enter a valid email address (e.g., name@gmail.com).");
+      return;
+    }
     if (!passwordValid) {
       setError("Please satisfy all password security requirements.");
       return;
@@ -223,7 +233,8 @@ export const RegisterPage: React.FC = () => {
     setStatusNotice(null);
     setSubmitting(true);
     try {
-      const res = await requestRegisterOtp(name.trim(), email.trim(), password);
+      const res = await requestRegisterOtp(cleanName, cleanEmail, password);
+      setEmail(cleanEmail);
       setStep("otp");
       setCooldownSec(res.cooldownSeconds || 60);
       setStatusNotice(res.message);
@@ -313,10 +324,13 @@ export const RegisterPage: React.FC = () => {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@domain.com"
+                placeholder="name@gmail.com"
                 className="liquid-input w-full rounded-full pl-10 pr-4 py-2.5 text-sm"
               />
             </div>
+            <p className="text-[11px] text-[#506658]">
+              Use a complete email address with domain (e.g. yourname@gmail.com).
+            </p>
           </div>
 
           <div className="space-y-1.5">
