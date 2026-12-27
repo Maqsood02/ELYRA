@@ -243,6 +243,8 @@ export function classifyFacialHairFromLumas(m: FacialHairMetrics): {
   const mustacheHairScore = (skin - m.mustacheLuma) / span;
   const chinHairScore = (skin - m.chinLuma) / span;
   const jawHairScore = (skin - m.jawSideLuma) / span;
+  const beardZoneHairScore = Math.max(chinHairScore, jawHairScore);
+  const minZoneRatio = Math.min(chinRatio, jawSideRatio);
 
   const hasMustache =
     (mustacheRatio < 0.72 && mustacheHairScore >= 0.36) ||
@@ -253,17 +255,22 @@ export function classifyFacialHairFromLumas(m: FacialHairMetrics): {
     hasMustache &&
     jawSideRatio < 0.68 &&
     jawHairScore >= 0.44 &&
-    chinHairScore >= 0.48
+    chinHairScore >= 0.46
   ) {
     beardDensity = "full";
   } else if (
-    (hasMustache && (chinRatio < 0.75 || chinHairScore >= 0.4 || jawSideRatio < 0.74)) ||
-    (chinRatio < 0.63 && jawSideRatio < 0.69 && chinHairScore >= 0.5 && m.chinLuma < 84)
+    (hasMustache && (chinRatio < 0.76 || chinHairScore >= 0.38 || jawSideRatio < 0.74)) ||
+    // Detects chinstrap / jawline+chin beards even when mustache is sparse or cheeks are backlit
+    (minZoneRatio < 0.64 &&
+      beardZoneHairScore >= 0.48 &&
+      chinRatio < 0.74 &&
+      jawSideRatio < 0.72 &&
+      Math.min(m.chinLuma, m.jawSideLuma) < 68)
   ) {
     beardDensity = "trimmed";
   } else if (
     (hasMustache && (chinHairScore >= 0.28 || jawHairScore >= 0.28)) ||
-    (chinRatio < 0.66 && jawSideRatio < 0.72 && chinHairScore >= 0.44 && m.chinLuma < 88)
+    (minZoneRatio < 0.66 && beardZoneHairScore >= 0.44 && jawSideRatio < 0.74 && Math.min(m.chinLuma, m.jawSideLuma) < 72)
   ) {
     beardDensity = "stubble";
   }
@@ -420,26 +427,37 @@ export function extractUserAppearance(
     clampByte(skinRgb[2] * 0.56 + rawLip[2] * 0.2 + 7),
   ];
 
-  // 5. Lighting-invariant beard & mustache detection using upper lip, chin & inner jaw vs cheek skin
+  // 5. Lighting-invariant beard & mustache detection using upper lip, bottom chin rim & jawline vs cheek skin
   const p68 = landmarks68 && landmarks68.length >= 68 ? landmarks68 : null;
-  const jawLeft = p68
-    ? { x: (p68[5].x + p68[48].x) * 0.5, y: (p68[5].y + p68[48].y) * 0.5 }
-    : pt(150, box.x + box.width * 0.31, box.y + box.height * 0.8);
-  const jawRight = p68
-    ? { x: (p68[11].x + p68[54].x) * 0.5, y: (p68[11].y + p68[54].y) * 0.5 }
-    : pt(379, box.x + box.width * 0.69, box.y + box.height * 0.8);
-  const chinFlankL = p68
-    ? p68[7]
-    : pt(176, box.x + box.width * 0.41, box.y + box.height * 0.87);
-  const chinFlankR = p68
-    ? p68[9]
-    : pt(400, box.x + box.width * 0.59, box.y + box.height * 0.87);
+  const noseAnchor = pt(4, box.x + box.width * 0.5, box.y + box.height * 0.56);
+  const nudgeIn = (p: { x: number; y: number }, amt = 0.08) => ({
+    x: p.x + (noseAnchor.x - p.x) * amt,
+    y: p.y + (noseAnchor.y - p.y) * amt,
+  });
+
+  const jawLeft = nudgeIn(
+    p68 ? p68[4] : pt(172, box.x + box.width * 0.22, box.y + box.height * 0.72)
+  );
+  const jawLowLeft = nudgeIn(
+    p68 ? p68[6] : pt(150, box.x + box.width * 0.3, box.y + box.height * 0.82)
+  );
+  const jawRight = nudgeIn(
+    p68 ? p68[12] : pt(397, box.x + box.width * 0.78, box.y + box.height * 0.72)
+  );
+  const jawLowRight = nudgeIn(
+    p68 ? p68[10] : pt(379, box.x + box.width * 0.7, box.y + box.height * 0.82)
+  );
+  const chinFlankL = nudgeIn(
+    p68 ? p68[7] : pt(176, box.x + box.width * 0.4, box.y + box.height * 0.87),
+    0.05
+  );
+  const chinFlankR = nudgeIn(
+    p68 ? p68[9] : pt(400, box.x + box.width * 0.6, box.y + box.height * 0.87),
+    0.05
+  );
   const chinPatch = p68
-    ? { x: p68[8].x, y: Math.max(0.02, p68[8].y - faceNormH * 0.05) }
-    : pt(199, chinBottom.x, chinBottom.y - faceNormH * 0.06);
-  const underLipChin = p68
-    ? { x: p68[57].x, y: (p68[57].y + p68[8].y) * 0.5 }
-    : pt(200, chinBottom.x, chinBottom.y - faceNormH * 0.14);
+    ? { x: p68[8].x, y: Math.max(0.02, p68[8].y - faceNormH * 0.045) }
+    : pt(199, chinBottom.x, chinBottom.y - faceNormH * 0.045);
   const upperLipCenter = p68
     ? { x: p68[51].x, y: (p68[33].y + p68[51].y) * 0.56 }
     : pt(164, box.x + box.width * 0.5, box.y + box.height * 0.66);
@@ -452,13 +470,14 @@ export function extractUserAppearance(
 
   const jawSidePixels = [
     ...samplePatchPixels(data, targetW, targetH, jawLeft.x, jawLeft.y, 3),
+    ...samplePatchPixels(data, targetW, targetH, jawLowLeft.x, jawLowLeft.y, 3),
     ...samplePatchPixels(data, targetW, targetH, jawRight.x, jawRight.y, 3),
+    ...samplePatchPixels(data, targetW, targetH, jawLowRight.x, jawLowRight.y, 3),
   ];
   const chinPixels = [
     ...samplePatchPixels(data, targetW, targetH, chinPatch.x, chinPatch.y, 3),
-    ...samplePatchPixels(data, targetW, targetH, underLipChin.x, underLipChin.y, 3),
-    ...samplePatchPixels(data, targetW, targetH, chinFlankL.x, chinFlankL.y, 2),
-    ...samplePatchPixels(data, targetW, targetH, chinFlankR.x, chinFlankR.y, 2),
+    ...samplePatchPixels(data, targetW, targetH, chinFlankL.x, chinFlankL.y, 3),
+    ...samplePatchPixels(data, targetW, targetH, chinFlankR.x, chinFlankR.y, 3),
   ];
 
   // Lightweight nose-bridge frame detector for eyeglasses wearers
