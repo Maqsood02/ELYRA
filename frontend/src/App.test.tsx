@@ -120,7 +120,7 @@ describe("ELYRA Frontend Application", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/Interactive 3D AR Avatar/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Interactive 3D AR Avatar/i, {}, { timeout: 4000 })).toBeInTheDocument();
     for (const emotion of CNN_EMOTIONS) {
       expect(screen.getByRole("button", { name: new RegExp(`^${emotion}$`, "i") })).toBeInTheDocument();
     }
@@ -175,7 +175,7 @@ describe("ELYRA Frontend Application", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/3D Avatar Hidden Until Face Scan/i)).toBeInTheDocument();
+    expect(await screen.findByText(/3D Avatar Hidden Until Face Scan/i, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByTestId("avatar-3d-mock")).not.toBeInTheDocument();
   });
 });

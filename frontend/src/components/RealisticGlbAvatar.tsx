@@ -23,8 +23,167 @@ export interface RealisticGlbAvatarProps {
   liveReactionGetter?: () => LiveFaceReaction | null;
   expression?: PredictedExpression;
   appearance?: UserAppearanceProfile;
+  showBeard?: boolean;
+  showGlasses?: boolean;
   onMorphVerified?: (report: MorphTargetVerificationReport) => void;
   className?: string;
+}
+
+/**
+ * Generates a personalized skin/facial-hair CanvasTexture for Wolf3D_Head by shifting the
+ * baked glTF texture tone toward the user's scanned skinRgb and projecting mustache/jaw beard
+ * triangles directly via the mesh's UV coordinates so facial hair deforms with ARKit morphs.
+ */
+function buildPersonalizedHeadSkinTexture(
+  sourceTex: THREE.Texture,
+  headGeom: THREE.BufferGeometry,
+  ap: UserAppearanceProfile,
+  enableBeard: boolean,
+  enableMustache: boolean
+): THREE.CanvasTexture | null {
+  try {
+    const img = sourceTex.image as CanvasImageSource & { width?: number; height?: number };
+    if (!img || !img.width || !img.height || typeof document === "undefined") return null;
+
+    const W = 512;
+    const H = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.drawImage(img, 0, 0, W, H);
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const d = imgData.data;
+
+    // Sample average luminance of non-dark baked skin pixels in UV space
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    let count = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      if (d[i + 3] > 200 && r > 90 && g > 65 && b > 45 && r >= b) {
+        sumR += r;
+        sumG += g;
+        sumB += b;
+        count += 1;
+      }
+    }
+
+    if (count > 50) {
+      const srcR = sumR / count;
+      const srcG = sumG / count;
+      const srcB = sumB / count;
+      // Normalize dim webcam skin sample slightly so shadow noise doesn't turn grey
+      const lum = (0.299 * ap.skinRgb[0] + 0.587 * ap.skinRgb[1] + 0.114 * ap.skinRgb[2]) / 255;
+      const lift = lum < 0.48 ? Math.min(1.38, 0.5 / Math.max(0.15, lum)) : 1.0;
+      const tgtR = Math.min(242, ap.skinRgb[0] * lift + 8);
+      const tgtG = Math.min(225, ap.skinRgb[1] * lift + 3);
+      const tgtB = Math.min(210, ap.skinRgb[2] * lift);
+
+      const scaleR = THREE.MathUtils.lerp(1, tgtR / Math.max(40, srcR), 0.72);
+      const scaleG = THREE.MathUtils.lerp(1, tgtG / Math.max(35, srcG), 0.72);
+      const scaleB = THREE.MathUtils.lerp(1, tgtB / Math.max(30, srcB), 0.72);
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        // Leave very dark lash/eye pixels alone, shift warm skin & cheek hues smoothly
+        if (r > 70 && r >= b - 8) {
+          d[i] = Math.min(255, Math.max(0, Math.round(r * scaleR)));
+          d[i + 1] = Math.min(255, Math.max(0, Math.round(g * scaleG)));
+          d[i + 2] = Math.min(255, Math.max(0, Math.round(b * scaleB)));
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Project facial hair directly into Wolf3D_Head UV coordinates so beard/mustache flex with jaw & lips
+    const posAttr = headGeom.attributes.position as THREE.BufferAttribute | undefined;
+    const uvAttr = headGeom.attributes.uv as THREE.BufferAttribute | undefined;
+    const index = headGeom.getIndex();
+    if ((enableBeard || enableMustache) && posAttr && uvAttr) {
+      let noseTipY = 1.685;
+      let noseTipZ = -99;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const vz = posAttr.getZ(i);
+        if (Math.abs(vx) < 0.015 && vy > 1.35 && vz > noseTipZ) {
+          noseTipZ = vz;
+          noseTipY = vy;
+        }
+      }
+
+      if (noseTipZ > 0.05) {
+        const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
+        const alpha = density === "full" ? 0.56 : density === "trimmed" ? 0.44 : 0.3;
+        const [hr, hg, hb] = ap.hairRgb;
+        const hairFill = `rgba(${Math.max(18, hr)}, ${Math.max(15, hg)}, ${Math.max(15, hb)}, ${alpha})`;
+
+        const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
+        ctx.save();
+        ctx.fillStyle = hairFill;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = index ? index.getX(t * 3) : t * 3;
+          const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+
+          const tx = (posAttr.getX(i0) + posAttr.getX(i1) + posAttr.getX(i2)) / 3;
+          const ty = (posAttr.getY(i0) + posAttr.getY(i1) + posAttr.getY(i2)) / 3;
+          const tz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+
+          const dy = ty - noseTipY;
+          const inLipClearZone = Math.abs(tx) < 0.029 && dy <= -0.028 && dy >= -0.044 && tz > noseTipZ - 0.045;
+          if (inLipClearZone) continue;
+
+          const inMustache =
+            enableMustache &&
+            Math.abs(tx) < 0.032 &&
+            dy >= -0.03 &&
+            dy <= -0.013 &&
+            tz > noseTipZ - 0.038;
+
+          const inJawBeard =
+            enableBeard &&
+            tz > noseTipZ - 0.075 &&
+            dy < -0.018 &&
+            (dy < -0.044 || Math.abs(tx) > 0.032);
+
+          if (!inMustache && !inJawBeard) continue;
+
+          const u0 = uvAttr.getX(i0) * W;
+          const v0 = (sourceTex.flipY ? 1 - uvAttr.getY(i0) : uvAttr.getY(i0)) * H;
+          const u1 = uvAttr.getX(i1) * W;
+          const v1 = (sourceTex.flipY ? 1 - uvAttr.getY(i1) : uvAttr.getY(i1)) * H;
+          const u2 = uvAttr.getX(i2) * W;
+          const v2 = (sourceTex.flipY ? 1 - uvAttr.getY(i2) : uvAttr.getY(i2)) * H;
+
+          ctx.beginPath();
+          ctx.moveTo(u0, v0);
+          ctx.lineTo(u1, v1);
+          ctx.lineTo(u2, v2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    const customTex = new THREE.CanvasTexture(canvas);
+    customTex.colorSpace = THREE.SRGBColorSpace;
+    customTex.flipY = sourceTex.flipY;
+    customTex.anisotropy = 4;
+    customTex.needsUpdate = true;
+    return customTex;
+  } catch {
+    return null;
+  }
 }
 
 const FALLBACK_EXPR_WEIGHTS: Record<PredictedExpression, Record<string, number>> = {
@@ -43,6 +202,8 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   liveReactionGetter,
   expression = "neutral",
   appearance,
+  showBeard,
+  showGlasses = false,
   onMorphVerified,
   className = "",
 }) => {
@@ -67,6 +228,20 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
   useEffect(() => {
     appearanceRef.current = appearance;
   }, [appearance]);
+
+  const showBeardRef = useRef(showBeard);
+  useEffect(() => {
+    showBeardRef.current = showBeard;
+  }, [showBeard]);
+
+  const showGlassesRef = useRef(showGlasses);
+  const glassesGroupRef = useRef<THREE.Group | null>(null);
+  useEffect(() => {
+    showGlassesRef.current = showGlasses;
+    if (glassesGroupRef.current) {
+      glassesGroupRef.current.visible = showGlasses;
+    }
+  }, [showGlasses]);
 
   const onMorphVerifiedRef = useRef(onMorphVerified);
   useEffect(() => {
@@ -158,6 +333,8 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
         onMorphVerifiedRef.current?.(verification);
 
         const ap = appearanceRef.current;
+        const wantBeard = showBeardRef.current ?? Boolean(ap?.hasBeard);
+        const wantMustache = showBeardRef.current ?? Boolean(ap?.hasMustache || ap?.hasBeard);
 
         avatarRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
@@ -172,13 +349,27 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                 const std = mt as THREE.MeshStandardMaterial;
                 if (!std.color) continue;
                 const matName = (std.name || mesh.name || "").toLowerCase();
-                if (matName.includes("hair")) {
+                if (mesh.name === "Wolf3D_Head" && std.map) {
+                  const customSkin = buildPersonalizedHeadSkinTexture(
+                    std.map,
+                    mesh.geometry,
+                    ap,
+                    wantBeard,
+                    wantMustache
+                  );
+                  if (customSkin) {
+                    std.map = customSkin;
+                    std.needsUpdate = true;
+                  }
+                } else if (matName.includes("wolf3d_glasses")) {
+                  mesh.visible = showGlassesRef.current;
+                } else if (matName.includes("hair")) {
                   const hairTint = new THREE.Color(
                     Math.max(40, ap.hairRgb[0] * 1.45) / 255,
                     Math.max(35, ap.hairRgb[1] * 1.45) / 255,
                     Math.max(35, ap.hairRgb[2] * 1.45) / 255
                   );
-                  std.color.lerp(hairTint, 0.45);
+                  std.color.lerp(hairTint, 0.55);
                 } else if (matName.includes("outfit_top") && ap.shirtRgb) {
                   const shirtRgb = ap.shirtRgb;
                   const luma = 0.299 * shirtRgb[0] + 0.587 * shirtRgb[1] + 0.114 * shirtRgb[2];
@@ -188,7 +379,7 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                       shirtRgb[1] / 255,
                       shirtRgb[2] / 255
                     );
-                    std.color.lerp(shirtTint, 0.55);
+                    std.color.lerp(shirtTint, 0.6);
                   }
                 } else if (matName.includes("skin") || matName.includes("avatarhead")) {
                   const skinTint = new THREE.Color(
@@ -196,13 +387,18 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                     Math.min(245, ap.skinRgb[1] + 28) / 255,
                     Math.min(235, ap.skinRgb[2] + 22) / 255
                   );
-                  std.color.lerp(skinTint, 0.28);
+                  std.color.lerp(skinTint, 0.42);
                 }
               }
             }
           }
           if (obj.name === "Head") {
             headBone = obj;
+            if (ap) {
+              const sx = THREE.MathUtils.clamp(0.9 + 0.14 * ap.faceWidthScale, 0.9, 1.14);
+              const sy = THREE.MathUtils.clamp(0.95 + 0.07 * (ap.faceHeightScale ?? 1), 0.93, 1.07);
+              obj.scale.set(sx, sy, 0.98 + 0.04 * (ap.faceWidthScale - 1));
+            }
             baseHeadRot = obj.rotation.clone();
           } else if (obj.name === "Neck") {
             neckBone = obj;
@@ -217,6 +413,48 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
             obj.rotation.x += 1.08;
           }
         });
+
+        // Attach sleek toggleable glasses right onto Head in eye local space
+        if (headBone && leftEyeBone && rightEyeBone) {
+          const gGroup = new THREE.Group();
+          gGroup.name = "ElyraGlasses";
+          const le = (leftEyeBone as THREE.Object3D).position;
+          const re = (rightEyeBone as THREE.Object3D).position;
+          const midX = (le.x + re.x) * 0.5;
+          const midY = (le.y + re.y) * 0.5;
+          const frameZ = Math.max(le.z, re.z) + 0.032;
+          const eyeHalfDist = Math.max(0.028, Math.abs(le.x - re.x) * 0.5);
+
+          const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.28, metalness: 0.72 });
+          const lensMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdff2ea,
+            transparent: true,
+            opacity: 0.14,
+            roughness: 0.05,
+            clearcoat: 1.0,
+          });
+          for (const side of [-1, 1]) {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.002, 10, 28), frameMat);
+            rim.scale.set(1.16, 0.9, 1);
+            rim.position.set(midX + side * eyeHalfDist, midY, frameZ);
+            gGroup.add(rim);
+            const lens = new THREE.Mesh(new THREE.CircleGeometry(0.02, 24), lensMat);
+            lens.scale.set(1.14, 0.88, 1);
+            lens.position.set(midX + side * eyeHalfDist, midY, frameZ - 0.001);
+            gGroup.add(lens);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0014, 0.088, 8), frameMat);
+            arm.rotation.x = Math.PI / 2;
+            arm.position.set(midX + side * (eyeHalfDist + 0.024), midY + 0.003, frameZ - 0.044);
+            gGroup.add(arm);
+          }
+          const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, eyeHalfDist * 0.58, 8), frameMat);
+          bridge.rotation.z = Math.PI / 2;
+          bridge.position.set(midX, midY + 0.003, frameZ);
+          gGroup.add(bridge);
+          gGroup.visible = showGlassesRef.current;
+          glassesGroupRef.current = gGroup;
+          (headBone as THREE.Object3D).add(gGroup);
+        }
 
         scene.add(avatarRoot);
         avatarRoot.updateMatrixWorld(true);
@@ -358,46 +596,49 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
       }
       renderer.dispose();
     };
-  }, [glbUrl, resetCamera]);
+  }, [glbUrl, resetCamera, showBeard]);
 
   const handleExport = async (format: "glb" | "gltf") => {
     setExportingFmt(format);
     setErrorMsg(null);
     try {
-      if (format === "glb") {
-        const res = await fetch(glbUrl);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "elyra-realistic-avatar.glb";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      } else {
-        if (!loadedRootRef.current) {
-          throw new Error("Wait for the 3D avatar to load before exporting glTF.");
+      if (!loadedRootRef.current) {
+        if (format === "glb") {
+          const res = await fetch(glbUrl);
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "elyra-personalized-avatar.glb";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          return;
         }
-        const exporter = new GLTFExporter();
-        const json = await new Promise<Record<string, unknown>>((resolve, reject) => {
-          exporter.parse(
-            loadedRootRef.current!,
-            (res) => resolve(res as Record<string, unknown>),
-            (err) => reject(err instanceof Error ? err : new Error("glTF serialization failed.")),
-            { binary: false }
-          );
-        });
-        const blob = new Blob([JSON.stringify(json, null, 2)], { type: "model/gltf+json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "elyra-realistic-avatar.gltf";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        throw new Error("Wait for the 3D avatar to load before exporting glTF.");
       }
+      const exporter = new GLTFExporter();
+      const serialized = await new Promise<ArrayBuffer | Record<string, unknown>>((resolve, reject) => {
+        exporter.parse(
+          loadedRootRef.current!,
+          (res) => resolve(res as ArrayBuffer | Record<string, unknown>),
+          (err) => reject(err instanceof Error ? err : new Error("Avatar serialization failed.")),
+          { binary: format === "glb" }
+        );
+      });
+      const blob =
+        serialized instanceof ArrayBuffer
+          ? new Blob([serialized], { type: "model/gltf-binary" })
+          : new Blob([JSON.stringify(serialized, null, 2)], { type: "model/gltf+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = format === "glb" ? "elyra-personalized-avatar.glb" : "elyra-personalized-avatar.gltf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Export failed.");
     } finally {

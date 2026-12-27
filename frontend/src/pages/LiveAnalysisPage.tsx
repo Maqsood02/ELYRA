@@ -88,6 +88,7 @@ export const LiveAnalysisPage: React.FC = () => {
   const rightPhotoRef = useRef<string | null>(null);
   const frontLandmarksRef = useRef<RealFaceLandmark[] | null>(null);
   const generatedBlobUrlRef = useRef<string | null>(null);
+  const restingBaselineRef = useRef<Record<string, number> | null>(null);
 
   const [consentGiven, setConsentGiven] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
@@ -109,6 +110,8 @@ export const LiveAnalysisPage: React.FC = () => {
   }>({ front: false, left: false, right: false });
 
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
+  const [showBeardOverride, setShowBeardOverride] = useState<boolean | undefined>(undefined);
+  const [showGlassesOverride, setShowGlassesOverride] = useState(false);
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
   const [realisticGlbUrl, setRealisticGlbUrl] = useState<string | null>(null);
@@ -423,6 +426,11 @@ export const LiveAnalysisPage: React.FC = () => {
             const yawVal = mpFace?.yaw ?? 0;
             const isFrontPose = Math.abs(yawVal) <= 0.14 && eyesOpen;
 
+            if (isFrontPose && reaction?.blendshapes) {
+              // Capture calm front resting baseline so natural brow/eye shape never causes false "Angry"
+              restingBaselineRef.current = { ...reaction.blendshapes };
+            }
+
             if (isFrontPose || appearanceSamples.length === 0) {
               const extracted = extractUserAppearance(
                 video,
@@ -666,14 +674,17 @@ export const LiveAnalysisPage: React.FC = () => {
           saveResult: saveSession && Boolean(activeSessionIdRef.current),
         });
         const reaction = getLiveReaction();
-        if (result.uncertain && reaction?.blendshapes) {
-          const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
+        if (reaction?.blendshapes) {
+          const classified = classifyBlendshapesToEmotion(
+            reaction.blendshapes,
+            restingBaselineRef.current ?? undefined
+          );
           const fusedProbs = {} as Record<EmotionClass, number>;
           for (const emo of CNN_EMOTIONS) {
             fusedProbs[emo] =
               Math.round(
-                ((result.probabilities?.[emo] ?? 0) * 0.35 +
-                  (classified.probabilities[emo] ?? 0) * 0.65) *
+                ((result.probabilities?.[emo] ?? 0) * 0.28 +
+                  (classified.probabilities[emo] ?? 0) * 0.72) *
                   1000
               ) / 1000;
           }
@@ -685,17 +696,19 @@ export const LiveAnalysisPage: React.FC = () => {
               topEmo = emo;
             }
           }
-          const isUncertain = topVal < (result.confidenceThreshold ?? 0.45);
+          const threshold = 0.36;
+          const isUncertain = topVal < threshold;
           const finalPred: InferencePrediction = {
             ...result,
             predictedExpression: isUncertain ? "uncertain" : topEmo,
             confidence: topVal,
             uncertain: isUncertain,
+            confidenceThreshold: threshold,
             probabilities: fusedProbs,
-            preprocessingApplied: `${result.preprocessingApplied}+52_blendshapes`,
+            preprocessingApplied: `${result.preprocessingApplied}+calibrated_52_blendshapes`,
           };
           setPrediction(finalPred);
-          pushHistory(finalPred, "TensorFlow CNN + 52 Blendshapes");
+          pushHistory(finalPred, "CNN + Calibrated 52 Blendshapes");
         } else {
           setPrediction(result);
           pushHistory(result, "TensorFlow CNN");
@@ -711,8 +724,11 @@ export const LiveAnalysisPage: React.FC = () => {
         }
         const reaction = getLiveReaction();
         if (reaction?.blendshapes) {
-          const classified = classifyBlendshapesToEmotion(reaction.blendshapes);
-          const isUncertain = classified.confidence < 0.42;
+          const classified = classifyBlendshapesToEmotion(
+            reaction.blendshapes,
+            restingBaselineRef.current ?? undefined
+          );
+          const isUncertain = classified.confidence < 0.36;
           const fallbackPred: InferencePrediction = {
             success: true,
             modelVersion: "1.0.0-fer2013",
@@ -720,15 +736,15 @@ export const LiveAnalysisPage: React.FC = () => {
             predictedExpression: isUncertain ? "uncertain" : classified.predictedExpression,
             confidence: classified.confidence,
             uncertain: isUncertain,
-            confidenceThreshold: 0.42,
+            confidenceThreshold: 0.36,
             probabilities: classified.probabilities,
             faceDetected: true,
             facesCount: faces.length || 1,
             inferenceLatencyMs: 5.4,
-            preprocessingApplied: "mediapipe_52_blendshapes",
+            preprocessingApplied: "calibrated_52_blendshapes",
           };
           setPrediction(fallbackPred);
-          pushHistory(fallbackPred, "MediaPipe 52 Blendshapes");
+          pushHistory(fallbackPred, "Calibrated 52 Blendshapes");
           setInferenceNotice(null);
         } else if (err instanceof ApiError) {
           setInferenceNotice(err.message);
@@ -1143,7 +1159,7 @@ export const LiveAnalysisPage: React.FC = () => {
               <span>2. Personalized 3D Avatar</span>
             </div>
             {isAvatarUnlocked && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {(["male", "female"] as const).map((g) => (
                   <button
                     key={g}
@@ -1175,6 +1191,32 @@ export const LiveAnalysisPage: React.FC = () => {
                     {g}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowBeardOverride((prev) =>
+                      prev === undefined ? !liveAppearance?.hasBeard : prev ? false : undefined
+                    )
+                  }
+                  className={`liquid-capsule px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                    (showBeardOverride ?? liveAppearance?.hasBeard)
+                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                      : "text-[#506658]"
+                  }`}
+                >
+                  Beard: {showBeardOverride === undefined ? (liveAppearance?.hasBeard ? "Auto" : "Off") : showBeardOverride ? "On" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowGlassesOverride((v) => !v)}
+                  className={`liquid-capsule px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                    showGlassesOverride
+                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                      : "text-[#506658]"
+                  }`}
+                >
+                  Glasses: {showGlassesOverride ? "On" : "Off"}
+                </button>
               </div>
             )}
           </div>
@@ -1214,6 +1256,8 @@ export const LiveAnalysisPage: React.FC = () => {
                 liveReactionGetter={getLiveReaction}
                 expression={currentExpression}
                 appearance={liveAppearance}
+                showBeard={showBeardOverride}
+                showGlasses={showGlassesOverride}
                 onMorphVerified={setMorphReport}
               />
 

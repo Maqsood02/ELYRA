@@ -78,4 +78,23 @@ describe("classifyBlendshapesToEmotion", () => {
     });
     expect(res.predictedExpression).toBe("fear");
   });
+
+  it("subtracts user resting brow baseline so relaxed natural brows read neutral instead of angry", () => {
+    const baseline = {
+      browDownLeft: 0.3,
+      browDownRight: 0.28,
+      eyeSquintLeft: 0.22,
+      eyeSquintRight: 0.2,
+    };
+    const res = classifyBlendshapesToEmotion(
+      {
+        browDownLeft: 0.31,
+        browDownRight: 0.29,
+        eyeSquintLeft: 0.21,
+        eyeSquintRight: 0.21,
+      },
+      baseline
+    );
+    expect(res.predictedExpression).toBe("neutral");
+  });
 });

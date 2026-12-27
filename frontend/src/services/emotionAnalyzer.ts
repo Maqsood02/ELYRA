@@ -35,55 +35,73 @@ async function getImageLandmarker(): Promise<FaceLandmarker> {
 
 /**
  * Calibrated 7-class facial expression classifier driven by MediaPipe's 52 ARKit blendshapes.
- * Subtracts resting baseline noise so calm faces accurately detect as Neutral, while
- * smiles, frowns, brow furrows, wide eyes, jaw drops, and nose sneers classify cleanly.
+ * Accepts an optional per-user resting baseline (captured while looking neutral during scan)
+ * so resting brow/eye anatomy never triggers false "Angry", while smiles, frowns, brow furrows,
+ * wide eyes, jaw drops, and nose sneers classify all 7 emotions accurately.
  */
 export function classifyBlendshapesToEmotion(
-  bs: Record<string, number>
+  bs: Record<string, number>,
+  baseline?: Record<string, number>
 ): {
   predictedExpression: EmotionClass;
   confidence: number;
   probabilities: Record<EmotionClass, number>;
 } {
-  const smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
-  const cheekSquint = ((bs.cheekSquintLeft || 0) + (bs.cheekSquintRight || 0)) * 0.5;
-  const frown = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
-  const browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
-  const browInnerUp = bs.browInnerUp || 0;
-  const browOuterUp = ((bs.browOuterUpLeft || 0) + (bs.browOuterUpRight || 0)) * 0.5;
-  const eyeWide = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
-  const eyeSquint = ((bs.eyeSquintLeft || 0) + (bs.eyeSquintRight || 0)) * 0.5;
-  const jawOpen = bs.jawOpen || 0;
-  const sneer = ((bs.noseSneerLeft || 0) + (bs.noseSneerRight || 0)) * 0.5;
-  const upperLip = ((bs.mouthUpperUpLeft || 0) + (bs.mouthUpperUpRight || 0)) * 0.5;
-  const mouthPress = ((bs.mouthPressLeft || 0) + (bs.mouthPressRight || 0)) * 0.5;
-  const mouthStretch = ((bs.mouthStretchLeft || 0) + (bs.mouthStretchRight || 0)) * 0.5;
+  const b = (k: string, floor = 0) => {
+    const raw = bs[k] || 0;
+    const base = baseline ? (baseline[k] || 0) * 0.85 : floor;
+    return Math.max(0, raw - base);
+  };
 
-  // Thresholded active cues (filters out small resting micro-values)
-  const smileCue = Math.max(0, smile - 0.16) * 2.4 + Math.max(0, cheekSquint - 0.12) * 1.1;
+  const smile = (b("mouthSmileLeft") + b("mouthSmileRight")) * 0.5;
+  const cheekSquint = (b("cheekSquintLeft") + b("cheekSquintRight")) * 0.5;
+  const frown = (b("mouthFrownLeft") + b("mouthFrownRight")) * 0.5;
+  // Natural relaxed eyebrows often emit 0.12-0.25 browDown when uncalibrated; use higher resting floor
+  const browDown = (b("browDownLeft", 0.18) + b("browDownRight", 0.18)) * 0.5;
+  const browInnerUp = b("browInnerUp", 0.06);
+  const browOuterUp = (b("browOuterUpLeft", 0.06) + b("browOuterUpRight", 0.06)) * 0.5;
+  const eyeWide = (b("eyeWideLeft", 0.06) + b("eyeWideRight", 0.06)) * 0.5;
+  const eyeSquint = (b("eyeSquintLeft", 0.12) + b("eyeSquintRight", 0.12)) * 0.5;
+  const jawOpen = b("jawOpen", 0.04);
+  const sneer = (b("noseSneerLeft", 0.05) + b("noseSneerRight", 0.05)) * 0.5;
+  const upperLip = (b("mouthUpperUpLeft", 0.05) + b("mouthUpperUpRight", 0.05)) * 0.5;
+  const mouthPress = (b("mouthPressLeft", 0.08) + b("mouthPressRight", 0.08)) * 0.5;
+  const mouthStretch = (b("mouthStretchLeft", 0.06) + b("mouthStretchRight", 0.06)) * 0.5;
+  const mouthShrugLower = b("mouthShrugLower", 0.06);
+
+  // Thresholded active cues across all 7 emotions
+  const smileCue =
+    Math.max(0, smile - 0.1) * 2.7 +
+    Math.max(0, cheekSquint - 0.08) * 1.15;
+
   const angryCue =
-    Math.max(0, browDown - 0.14) * 2.3 +
-    Math.max(0, mouthPress - 0.18) * 0.7 +
-    (browDown > 0.18 && eyeSquint > 0.15 ? 0.35 : 0);
+    Math.max(0, browDown - 0.14) * 2.35 +
+    Math.max(0, mouthPress - 0.12) * 1.1 +
+    (browDown > 0.16 && (eyeSquint > 0.14 || mouthPress > 0.12 || sneer > 0.1) ? 0.35 : 0);
+
   const sadCue =
-    Math.max(0, frown - 0.13) * 2.1 +
-    (smile < 0.14 && browDown < 0.2 ? Math.max(0, browInnerUp - 0.16) * 1.4 : 0);
+    Math.max(0, frown - 0.1) * 2.5 +
+    Math.max(0, mouthShrugLower - 0.14) * 0.9 +
+    (smile < 0.14 && browDown < 0.22 ? Math.max(0, browInnerUp - 0.1) * 1.75 : 0);
+
   const surpriseCue =
-    Math.max(0, jawOpen - 0.14) * 1.8 +
-    Math.max(0, browOuterUp - 0.15) * 1.5 +
-    Math.max(0, eyeWide - 0.18) * 1.0;
+    Math.max(0, jawOpen - 0.12) * 2.1 +
+    Math.max(0, browOuterUp - 0.1) * 1.75 +
+    Math.max(0, eyeWide - 0.12) * 1.1;
+
   const fearCue =
-    Math.max(0, eyeWide - 0.16) * 1.9 +
-    Math.max(0, browInnerUp - 0.14) * 1.3 +
-    Math.max(0, mouthStretch - 0.14) * 1.2 +
-    (jawOpen > 0.12 && browDown < 0.15 ? 0.25 : 0);
+    Math.max(0, eyeWide - 0.12) * 2.1 +
+    Math.max(0, browInnerUp - 0.1) * 1.45 +
+    Math.max(0, mouthStretch - 0.1) * 1.55 +
+    (jawOpen > 0.1 && jawOpen < 0.55 && browDown < 0.16 ? 0.25 : 0);
+
   const disgustCue =
-    Math.max(0, sneer - 0.14) * 2.5 +
-    Math.max(0, upperLip - 0.18) * 1.2 +
-    (sneer > 0.12 && browDown > 0.12 ? 0.3 : 0);
+    Math.max(0, sneer - 0.1) * 2.7 +
+    Math.max(0, upperLip - 0.12) * 1.45 +
+    (sneer > 0.1 && (browDown > 0.08 || cheekSquint > 0.1) ? 0.3 : 0);
 
   const activePeak = Math.max(smileCue, angryCue, sadCue, surpriseCue, fearCue, disgustCue);
-  const neutralCue = Math.max(0.06, 0.72 - activePeak * 1.15);
+  const neutralCue = Math.max(0.05, 0.82 - activePeak * 1.35);
 
   const rawScores: Record<EmotionClass, number> = {
     angry: 0.02 + angryCue,
