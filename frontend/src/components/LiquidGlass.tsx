@@ -69,7 +69,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
 }) => {
   return (
     <div
-      className={`liquid-glass rounded-[28px] ${interactive ? "liquid-glass-interactive" : ""} ${padding} ${className}`}
+      className={`liquid-glass rounded-[28px] min-w-0 ${interactive ? "liquid-glass-interactive" : ""} ${padding} ${className}`}
       {...rest}
     >
       {children}
@@ -141,14 +141,14 @@ export const EmotionBadge: React.FC<{
   const color = EMOTION_COLORS[normalized] || "#506658";
 
   return (
-    <span className="liquid-capsule inline-flex items-center gap-2 px-3 py-1 text-xs font-medium capitalize text-[#12261A]">
+    <span className="liquid-capsule shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3 py-1 text-xs font-medium capitalize text-[#12261A]">
       <span
-        className="h-2.5 w-2.5 rounded-full"
+        className="h-2.5 w-2.5 shrink-0 rounded-full"
         style={{ backgroundColor: color, boxShadow: `0 0 8px ${color}` }}
       />
       <span>{emotion || "N/A"}</span>
       {typeof confidence === "number" && (
-        <span className="text-[#506658] font-mono">{(confidence * 100).toFixed(1)}%</span>
+        <span className="text-[#506658] font-mono tabular-nums">{(confidence * 100).toFixed(1)}%</span>
       )}
     </span>
   );

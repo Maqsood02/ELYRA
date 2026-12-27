@@ -857,7 +857,7 @@ export const LiveAnalysisPage: React.FC = () => {
     cameraActive && scanPhase === "ready" && Boolean(scanSummary) && Boolean(realisticGlbUrl);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 w-full min-w-0">
       {modelStatus && !modelStatus.trainedWeightsLoaded && (
         <div
           role="status"
@@ -904,13 +904,13 @@ export const LiveAnalysisPage: React.FC = () => {
       )}
 
       {/* Privacy, Consent & Data Deletion Controls */}
-      <GlassCard className="p-4 space-y-3">
+      <GlassCard padding="p-4 sm:p-5" className="space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             <span className="liquid-well h-9 w-9 rounded-full inline-flex items-center justify-center shrink-0">
               <ShieldAlert className="h-4 w-4 text-[#4D7326]" />
             </span>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 min-w-0">
               <h2 className="text-sm font-semibold text-[#12261A]">
                 Explicit Webcam Consent, Local 478-Landmark Tracking &amp; Data Control
               </h2>
@@ -933,7 +933,7 @@ export const LiveAnalysisPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleDeleteFacialData()}
-              className="liquid-capsule border-red-200 px-3 py-1.5 text-xs text-red-700 font-medium inline-flex items-center gap-1.5"
+              className="liquid-capsule border-red-200 px-3 py-1.5 text-xs text-red-700 font-medium inline-flex items-center gap-1.5 shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete Facial Data</span>
@@ -942,94 +942,98 @@ export const LiveAnalysisPage: React.FC = () => {
         </div>
 
         {/* Camera Toolbar */}
-        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#12261A]/10">
-          {!cameraActive ? (
-            <GlassCapsuleButton
-              onClick={handleStartCameraClick}
-              icon={<Play className="h-3.5 w-3.5" />}
-            >
-              Start Camera
-            </GlassCapsuleButton>
-          ) : (
-            <GlassCapsuleButton
-              variant="danger"
-              onClick={() => void stopCamera()}
-              icon={<Square className="h-3.5 w-3.5" />}
-            >
-              Stop Tracking
-            </GlassCapsuleButton>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#12261A]/10">
+          <div className="flex flex-wrap items-center gap-2">
+            {!cameraActive ? (
+              <GlassCapsuleButton
+                onClick={handleStartCameraClick}
+                icon={<Play className="h-3.5 w-3.5" />}
+              >
+                Start Camera
+              </GlassCapsuleButton>
+            ) : (
+              <GlassCapsuleButton
+                variant="danger"
+                onClick={() => void stopCamera()}
+                icon={<Square className="h-3.5 w-3.5" />}
+              >
+                Stop Tracking
+              </GlassCapsuleButton>
+            )}
 
-          {cameraActive && scanPhase === "ready" && (
-            <GlassCapsuleButton
-              variant="secondary"
-              onClick={handleRescanFace}
-              icon={<ScanFace className="h-3.5 w-3.5" />}
-            >
-              Rescan 3D Head
-            </GlassCapsuleButton>
-          )}
+            {cameraActive && scanPhase === "ready" && (
+              <GlassCapsuleButton
+                variant="secondary"
+                onClick={handleRescanFace}
+                icon={<ScanFace className="h-3.5 w-3.5" />}
+              >
+                Rescan 3D Head
+              </GlassCapsuleButton>
+            )}
 
-          <select
-            aria-label="Select camera device"
-            value={selectedDeviceId}
-            onChange={(e) => setSelectedDeviceId(e.target.value)}
-            disabled={cameraActive}
-            className="liquid-input rounded-full px-3.5 py-1.5 text-xs max-w-[180px]"
-          >
-            <option value="">Default Webcam</option>
-            {devices.map((d, idx) => (
-              <option key={d.deviceId || idx} value={d.deviceId}>
-                {d.label || `Camera ${idx + 1}`}
-              </option>
-            ))}
-          </select>
-
-          <GlassCircleButton
-            type="button"
-            active={mirrored}
-            onClick={() => setMirrored((m) => !m)}
-            title="Mirror video preview"
-            aria-label="Toggle video mirror"
-            className="h-9 w-9"
-          >
-            <FlipHorizontal2 className="h-4 w-4" />
-          </GlassCircleButton>
-
-          <input
-            type="text"
-            aria-label="Session title"
-            value={sessionTitle}
-            onChange={(e) => setSessionTitle(e.target.value)}
-            disabled={cameraActive}
-            placeholder="Session title"
-            className="liquid-input rounded-full px-3.5 py-1.5 text-xs w-44"
-          />
-
-          <label className="liquid-capsule px-3 py-1.5 inline-flex items-center gap-1.5 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={saveSession}
+            <select
+              aria-label="Select camera device"
+              value={selectedDeviceId}
+              onChange={(e) => setSelectedDeviceId(e.target.value)}
               disabled={cameraActive}
-              onChange={(e) => setSaveSession(e.target.checked)}
-              className="accent-[#4D7326]"
-            />
-            <span>Record</span>
-          </label>
+              className="liquid-input rounded-full px-3.5 py-1.5 text-xs max-w-[180px]"
+            >
+              <option value="">Default Webcam</option>
+              {devices.map((d, idx) => (
+                <option key={d.deviceId || idx} value={d.deviceId}>
+                  {d.label || `Camera ${idx + 1}`}
+                </option>
+              ))}
+            </select>
 
-          <div className="liquid-capsule px-3 py-1 flex items-center gap-2 text-xs">
-            <span className="text-[#506658]">Interval:</span>
+            <GlassCircleButton
+              type="button"
+              active={mirrored}
+              onClick={() => setMirrored((m) => !m)}
+              title="Mirror video preview"
+              aria-label="Toggle video mirror"
+              className="h-9 w-9 shrink-0"
+            >
+              <FlipHorizontal2 className="h-4 w-4" />
+            </GlassCircleButton>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <input
-              type="range"
-              min={300}
-              max={1500}
-              step={50}
-              value={intervalMs}
-              onChange={(e) => setIntervalMs(Number(e.target.value))}
-              className="w-16 accent-[#4D7326]"
-              aria-label="Inference interval milliseconds"
+              type="text"
+              aria-label="Session title"
+              value={sessionTitle}
+              onChange={(e) => setSessionTitle(e.target.value)}
+              disabled={cameraActive}
+              placeholder="Session title"
+              className="liquid-input rounded-full px-3.5 py-1.5 text-xs w-56 sm:w-64 min-w-[180px]"
             />
-            <span className="font-mono">{intervalMs}ms</span>
+
+            <label className="liquid-capsule px-3 py-1.5 inline-flex items-center gap-1.5 text-xs cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={saveSession}
+                disabled={cameraActive}
+                onChange={(e) => setSaveSession(e.target.checked)}
+                className="accent-[#4D7326]"
+              />
+              <span>Record</span>
+            </label>
+
+            <div className="liquid-capsule px-3 py-1 flex items-center gap-2 text-xs shrink-0">
+              <span className="text-[#506658]">Interval:</span>
+              <input
+                type="range"
+                min={300}
+                max={1500}
+                step={50}
+                value={intervalMs}
+                onChange={(e) => setIntervalMs(Number(e.target.value))}
+                className="w-16 accent-[#4D7326]"
+                aria-label="Inference interval milliseconds"
+              />
+              <span className="font-mono tabular-nums">{intervalMs}ms</span>
+            </div>
           </div>
         </div>
       </GlassCard>
@@ -1040,23 +1044,23 @@ export const LiveAnalysisPage: React.FC = () => {
         </div>
       )}
 
-      {/* THREE-PANEL DASHBOARD: Left = Camera Feed | Middle = Realistic 3D Avatar | Right = Expressions + History */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      {/* THREE-PANEL DASHBOARD: Left = Camera Feed | Middle = Realistic 3D Avatar | Right = Expressions */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 items-stretch">
         {/* LEFT PANEL: Live User Camera Feed + Tracking Telemetry */}
-        <GlassCard className="xl:col-span-4 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+        <GlassCard padding="p-4 sm:p-5" className="xl:col-span-4 flex flex-col gap-3.5 h-full">
+          <div className="flex items-center justify-between gap-2 min-h-[28px]">
+            <div className="flex items-center gap-2 min-w-0">
               <span
-                className={`h-2.5 w-2.5 rounded-full ${
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                   cameraActive ? "bg-[#4D7326] animate-pulse" : "bg-[#506658]/40"
                 }`}
               />
-              <span className="text-xs font-semibold text-[#12261A]">
+              <span className="text-xs font-semibold text-[#12261A] truncate">
                 1. Live Camera Feed
               </span>
             </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-mono">
-              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono shrink-0">
+              <span className="liquid-capsule px-2 py-0.5 text-[#12261A] tabular-nums">
                 {telemetry.fps} FPS
               </span>
               {activeSessionId && (
@@ -1065,7 +1069,7 @@ export const LiveAnalysisPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative w-full aspect-[4/3] rounded-[20px] overflow-hidden bg-[#E6EFE9] border border-[#12261A]/10">
+          <div className="relative w-full h-80 rounded-[20px] overflow-hidden bg-[#E6EFE9] border border-[#12261A]/10">
             <video
               ref={videoRef}
               playsInline
@@ -1145,157 +1149,108 @@ export const LiveAnalysisPage: React.FC = () => {
           )}
 
           {/* Real-Time MediaPipe Tracking Telemetry */}
-          <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 p-3 text-[11px] space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[#506658]">Tracking Engine</span>
-              <strong className="text-[#12261A]">
-                {landmarkerReady ? "MediaPipe FaceLandmarker" : "Backup Landmark Tracker"}
-              </strong>
+          <div className="mt-auto space-y-2.5">
+            <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 p-3 text-[11px] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#506658]">Tracking Engine</span>
+                <strong className="text-[#12261A] truncate">
+                  {landmarkerReady ? "MediaPipe FaceLandmarker" : "Backup Landmark Tracker"}
+                </strong>
+              </div>
+              <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+                <span className="liquid-capsule px-2 py-0.5 text-[#12261A] tabular-nums">
+                  {telemetry.landmarksCount || (faces[0]?.landmarks.length ?? 0)} Landmarks
+                </span>
+                <span className="liquid-capsule px-2 py-0.5 text-[#12261A] tabular-nums">
+                  {telemetry.blendshapesCount} Blendshapes
+                </span>
+                <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
+                  Matrix: {telemetry.hasTransformMatrix ? "Active" : "Standby"}
+                </span>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
-                {telemetry.landmarksCount || (faces[0]?.landmarks.length ?? 0)} Landmarks
-              </span>
-              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
-                {telemetry.blendshapesCount} Blendshapes
-              </span>
-              <span className="liquid-capsule px-2 py-0.5 text-[#12261A]">
-                Matrix: {telemetry.hasTransformMatrix ? "Active" : "Standby"}
-              </span>
-            </div>
-          </div>
 
-          {faces.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <Users className="h-3.5 w-3.5 text-[#4D7326]" />
-              <span className="text-[#506658]">Select Subject:</span>
-              {faces.map((f) => (
-                <button
-                  key={f.trackId}
-                  type="button"
-                  onClick={() => setSelectedTrackId(f.trackId)}
-                  className={`liquid-capsule px-2.5 py-0.5 text-[11px] ${
-                    selectedTrackId === f.trackId ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
-                  }`}
-                >
-                  #{f.trackId}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {(trackerWarning || inferenceNotice) && (
-            <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-3 py-2 text-[11px] text-[#506658]">
-              {trackerWarning && <p>• {trackerWarning}</p>}
-              {inferenceNotice && <p className="text-amber-800">• {inferenceNotice}</p>}
-            </div>
-          )}
-        </GlassCard>
-
-        {/* MIDDLE PANEL: Personalized Animated Realistic 3D GLB Avatar */}
-        <GlassCard className="xl:col-span-4 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#12261A]">
-              <Sparkles className="h-4 w-4 text-[#4D7326]" />
-              <span>2. Personalized 3D Avatar</span>
-            </div>
-            {isAvatarUnlocked && (
-              <div className="flex flex-wrap items-center gap-1">
-                {(["male", "female"] as const).map((g) => (
+            {faces.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <Users className="h-3.5 w-3.5 text-[#4D7326]" />
+                <span className="text-[#506658]">Select Subject:</span>
+                {faces.map((f) => (
                   <button
-                    key={g}
+                    key={f.trackId}
                     type="button"
-                    onClick={async () => {
-                      if (g === avatarGender || !frontLandmarksRef.current || !liveAppearance) return;
-                      setAvatarGender(g);
-                      try {
-                        const built = await generateRealisticRiggedHeadGlb({
-                          frontImageUrl: frontPhotoRef.current || "",
-                          landmarks: frontLandmarksRef.current,
-                          appearance: liveAppearance,
-                          gender: g,
-                        });
-                        revokeGeneratedGlb();
-                        generatedBlobUrlRef.current = built.glbUrl;
-                        setRealisticGlbUrl(built.glbUrl);
-                        setMorphReport(built.morphReport);
-                      } catch {
-                        // Ignore toggle error
-                      }
-                    }}
-                    className={`liquid-capsule px-2.5 py-0.5 text-[10px] capitalize font-medium transition-colors ${
-                      avatarGender === g
-                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
-                        : "text-[#506658]"
+                    onClick={() => setSelectedTrackId(f.trackId)}
+                    className={`liquid-capsule px-2.5 py-0.5 text-[11px] ${
+                      selectedTrackId === f.trackId ? "border-[#4D7326] text-[#12261A]" : "text-[#506658]"
                     }`}
                   >
-                    {g}
+                    #{f.trackId}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowBeardOverride((prev) =>
-                      prev === undefined ? !liveAppearance?.hasBeard : prev ? false : undefined
-                    )
-                  }
-                  className={`liquid-capsule px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                    (showBeardOverride ?? liveAppearance?.hasBeard)
-                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
-                      : "text-[#506658]"
-                  }`}
-                >
-                  Beard: {showBeardOverride === undefined ? (liveAppearance?.hasBeard ? "Auto" : "Off") : showBeardOverride ? "On" : "Off"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowGlassesOverride((prev) =>
-                      prev === undefined ? !liveAppearance?.hasGlasses : prev ? false : undefined
-                    )
-                  }
-                  className={`liquid-capsule px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                    (showGlassesOverride ?? liveAppearance?.hasGlasses)
-                      ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
-                      : "text-[#506658]"
-                  }`}
-                >
-                  Glasses: {showGlassesOverride === undefined ? (liveAppearance?.hasGlasses ? "Auto" : "Off") : showGlassesOverride ? "On" : "Off"}
-                </button>
+              </div>
+            )}
+
+            {(trackerWarning || inferenceNotice) && (
+              <div className="rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 px-3 py-2 text-[11px] text-[#506658]">
+                {trackerWarning && <p>• {trackerWarning}</p>}
+                {inferenceNotice && <p className="text-amber-800">• {inferenceNotice}</p>}
               </div>
             )}
           </div>
+        </GlassCard>
+
+        {/* MIDDLE PANEL: Personalized Animated Realistic 3D GLB Avatar */}
+        <GlassCard padding="p-4 sm:p-5" className="xl:col-span-4 flex flex-col gap-3.5 h-full">
+          <div className="flex items-center justify-between gap-2 min-h-[28px]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#12261A] min-w-0">
+              <Sparkles className="h-4 w-4 text-[#4D7326] shrink-0" />
+              <span className="truncate">2. Personalized 3D Avatar</span>
+            </div>
+            <span className="liquid-capsule px-2 py-0.5 text-[10px] font-mono text-[#4D7326] shrink-0">
+              {isAvatarUnlocked
+                ? "Rigged GLB"
+                : scanPhase === "scanning" || scanPhase === "building"
+                  ? "Scanning"
+                  : "Standby"}
+            </span>
+          </div>
 
           {!isAvatarUnlocked ? (
-            <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
-              <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center text-[#4D7326]">
-                {scanPhase === "building" ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                ) : (
-                  <ScanFace className="h-6 w-6" />
-                )}
-              </span>
-              <p className="text-sm font-semibold text-[#12261A]">
-                {scanPhase === "building"
-                  ? "Building Textured 3D Human Head GLB..."
-                  : scanPhase === "scanning"
-                    ? "Scanning Front, Left & Right Views..."
-                    : "3D Avatar Hidden Until Face Scan"}
-              </p>
-              <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
-                {scanPhase === "building" ? (
-                  "Synthesizing your 3-view textured 3D head mesh and baking ARKit morph targets..."
-                ) : scanPhase === "scanning" ? (
-                  "Hold still for front capture, then turn gently left and right."
-                ) : (
-                  <>
-                    Press <strong className="text-[#12261A]">Start Camera</strong> to capture front, left, and right views and synthesize a rigged GLB avatar preserving your facial structure.
-                  </>
-                )}
-              </p>
-            </div>
+            <>
+              <div className="h-80 rounded-[20px] bg-gradient-to-b from-[#EEF5F0] to-[#E1EDE5] border border-[#12261A]/10 p-6 flex flex-col items-center justify-center text-center gap-3">
+                <span className="liquid-circle h-12 w-12 inline-flex items-center justify-center text-[#4D7326]">
+                  {scanPhase === "building" ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : (
+                    <ScanFace className="h-6 w-6" />
+                  )}
+                </span>
+                <p className="text-sm font-semibold text-[#12261A]">
+                  {scanPhase === "building"
+                    ? "Building Textured 3D Human Head GLB..."
+                    : scanPhase === "scanning"
+                      ? "Scanning Front, Left & Right Views..."
+                      : "3D Avatar Hidden Until Face Scan"}
+                </p>
+                <p className="text-xs text-[#506658] max-w-xs leading-relaxed">
+                  {scanPhase === "building" ? (
+                    "Synthesizing your 3-view textured 3D head mesh and baking ARKit morph targets..."
+                  ) : scanPhase === "scanning" ? (
+                    "Hold still for front capture, then turn gently left and right."
+                  ) : (
+                    <>
+                      Press <strong className="text-[#12261A]">Start Camera</strong> to capture front, left, and right views and synthesize a rigged GLB avatar preserving your facial structure.
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="mt-auto rounded-xl bg-[#12261A]/[0.04] border border-[#12261A]/10 p-3 text-[11px] text-[#506658] flex items-center justify-between gap-2">
+                <span>ARKit Morph Rig</span>
+                <span className="font-mono text-[10px] text-[#12261A]">Awaiting 3-view capture</span>
+              </div>
+            </>
           ) : (
-            <div className="space-y-3">
+            <div className="flex flex-col flex-1 gap-3">
               <RealisticGlbAvatar
                 glbUrl={realisticGlbUrl!}
                 liveReactionGetter={getLiveReaction}
@@ -1307,136 +1262,204 @@ export const LiveAnalysisPage: React.FC = () => {
                 onMorphVerified={setMorphReport}
               />
 
-              {liveAppearance && scanSummary && (
-                <div className="rounded-xl bg-[#E7F2E9]/90 border border-[#4D7326]/35 px-3 py-2 text-[11px] text-[#506658] space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[#12261A] font-medium">
-                      <UserCheck className="h-3.5 w-3.5 text-[#4D7326]" />
-                      {scanSummary.anglesCaptured.join(" + ")} reconstructed
-                    </span>
-                    <span className="font-mono text-[#4D7326]">
-                      {morphReport?.totalMorphTargets ?? 0} ARKit targets
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Structure: {liveAppearance.faceShape || "oval"}</span>
-                    <span className="text-[#4D7326] font-semibold">Local 3D Rigged GLB</span>
-                  </div>
+              <div className="mt-auto space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["male", "female"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={async () => {
+                        if (g === avatarGender || !frontLandmarksRef.current || !liveAppearance) return;
+                        setAvatarGender(g);
+                        try {
+                          const built = await generateRealisticRiggedHeadGlb({
+                            frontImageUrl: frontPhotoRef.current || "",
+                            landmarks: frontLandmarksRef.current,
+                            appearance: liveAppearance,
+                            gender: g,
+                          });
+                          revokeGeneratedGlb();
+                          generatedBlobUrlRef.current = built.glbUrl;
+                          setRealisticGlbUrl(built.glbUrl);
+                          setMorphReport(built.morphReport);
+                        } catch {
+                          // Ignore toggle error
+                        }
+                      }}
+                      className={`liquid-capsule px-2.5 py-0.5 text-[10px] capitalize font-medium transition-colors ${
+                        avatarGender === g
+                          ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                          : "text-[#506658]"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowBeardOverride((prev) =>
+                        prev === undefined ? !liveAppearance?.hasBeard : prev ? false : undefined
+                      )
+                    }
+                    className={`liquid-capsule px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                      (showBeardOverride ?? liveAppearance?.hasBeard)
+                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                        : "text-[#506658]"
+                    }`}
+                  >
+                    Beard: {showBeardOverride === undefined ? (liveAppearance?.hasBeard ? "Auto" : "Off") : showBeardOverride ? "On" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowGlassesOverride((prev) =>
+                        prev === undefined ? !liveAppearance?.hasGlasses : prev ? false : undefined
+                      )
+                    }
+                    className={`liquid-capsule px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                      (showGlassesOverride ?? liveAppearance?.hasGlasses)
+                        ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
+                        : "text-[#506658]"
+                    }`}
+                  >
+                    Glasses: {showGlassesOverride === undefined ? (liveAppearance?.hasGlasses ? "Auto" : "Off") : showGlassesOverride ? "On" : "Off"}
+                  </button>
                 </div>
-              )}
 
-              {avatarStatusMsg && (
-                <p className="text-[11px] text-[#506658] bg-[#12261A]/[0.04] rounded-xl px-3 py-2">
-                  {avatarStatusMsg}
-                </p>
-              )}
+                {liveAppearance && scanSummary && (
+                  <div className="rounded-xl bg-[#E7F2E9]/90 border border-[#4D7326]/35 px-3 py-2 text-[11px] text-[#506658] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[#12261A] font-medium truncate">
+                        <UserCheck className="h-3.5 w-3.5 text-[#4D7326] shrink-0" />
+                        {scanSummary.anglesCaptured.join(" + ")} reconstructed
+                      </span>
+                      <span className="font-mono text-[#4D7326] shrink-0">
+                        {morphReport?.totalMorphTargets ?? 0} ARKit targets
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Structure: {liveAppearance.faceShape || "oval"}</span>
+                      <span className="text-[#4D7326] font-semibold">Local 3D Rigged GLB</span>
+                    </div>
+                  </div>
+                )}
+
+                {avatarStatusMsg && (
+                  <p className="text-[11px] text-[#506658] bg-[#12261A]/[0.04] rounded-xl px-3 py-2">
+                    {avatarStatusMsg}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </GlassCard>
 
-        {/* RIGHT PANEL: Expression Recognition + Confidence Bars + History */}
-        <div className="xl:col-span-4 space-y-4">
-          <GlassCard className="p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-semibold text-[#12261A]">
-                  3. Real-Time Expression Recognition
-                </h3>
-                <p className="text-[10px] text-[#506658] font-mono">
-                  {prediction
-                    ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms`
-                    : "Awaiting live face scan"}
-                </p>
-              </div>
-              <EmotionBadge
-                emotion={prediction?.predictedExpression || "neutral"}
-                confidence={prediction?.confidence}
-              />
-            </div>
-
-            {prediction?.uncertain && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
-                Low confidence (&lt;{((prediction.confidenceThreshold || 0.45) * 100).toFixed(0)}%) — expression marked <strong>Uncertain</strong>.
-              </div>
-            )}
-
-            <div className="space-y-2">
-              {CNN_EMOTIONS.map((emotion) => {
-                const prob = prediction?.probabilities?.[emotion] ?? 0;
-                const pct = Math.round(prob * 1000) / 10;
-                const isTop = prediction?.predictedExpression === emotion;
-                const color = EMOTION_COLORS[emotion];
-                return (
-                  <div key={emotion} className="space-y-0.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className={`capitalize ${isTop ? "text-[#12261A] font-semibold" : "text-[#506658]"}`}>
-                        {emotion}
-                      </span>
-                      <span className="font-mono text-[11px] text-[#12261A]">
-                        {prediction ? `${pct.toFixed(1)}%` : "—"}
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#12261A]/10 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                          width: `${Math.min(100, pct)}%`,
-                          backgroundColor: color,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <p className="text-[10px] text-[#506658] border-t border-[#12261A]/10 pt-2 leading-relaxed">
-              Observable facial expression probabilities only — outputs are statistical computer-vision estimates and not confirmed internal emotions.
-            </p>
-          </GlassCard>
-
-          <GlassCard className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#12261A]">
-                <Clock className="h-3.5 w-3.5 text-[#4D7326]" />
-                <span>Expression History</span>
-              </div>
-              <span className="text-[10px] font-mono text-[#506658]">
-                {expressionHistory.length} events
-              </span>
-            </div>
-
-            {expressionHistory.length === 0 ? (
-              <p className="text-[11px] text-[#506658]">
-                Live classifications will appear here chronologically after tracking starts.
+        {/* RIGHT PANEL: Real-Time Expression Recognition + Confidence Bars */}
+        <GlassCard padding="p-4 sm:p-5" className="md:col-span-2 xl:col-span-4 flex flex-col gap-3.5 h-full">
+          <div className="flex items-start justify-between gap-2 min-w-0">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xs font-semibold text-[#12261A]">
+                3. Real-Time Expression Recognition
+              </h3>
+              <p
+                className="text-[10px] text-[#506658] font-mono truncate"
+                title={prediction ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms` : undefined}
+              >
+                {prediction
+                  ? `${prediction.modelName} · ${prediction.inferenceLatencyMs} ms`
+                  : "Awaiting live face scan"}
               </p>
-            ) : (
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                {expressionHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between rounded-xl bg-[#12261A]/[0.03] px-2.5 py-1.5 text-[11px]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: EMOTION_COLORS[item.expression] }}
-                      />
-                      <span className="capitalize font-medium text-[#12261A] truncate">
-                        {item.expression}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-[#506658]">
-                      <span>{(item.confidence * 100).toFixed(0)}%</span>
-                      <span>{item.timestamp}</span>
-                    </div>
+            </div>
+            <EmotionBadge
+              emotion={prediction?.predictedExpression || "neutral"}
+              confidence={prediction?.confidence}
+            />
+          </div>
+
+          {prediction?.uncertain && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+              Low confidence (&lt;{((prediction.confidenceThreshold || 0.45) * 100).toFixed(0)}%) — expression marked <strong>Uncertain</strong>.
+            </div>
+          )}
+
+          <div className="space-y-2.5 flex-1">
+            {CNN_EMOTIONS.map((emotion) => {
+              const prob = prediction?.probabilities?.[emotion] ?? 0;
+              const pct = Math.round(prob * 1000) / 10;
+              const isTop = prediction?.predictedExpression === emotion;
+              const color = EMOTION_COLORS[emotion];
+              return (
+                <div key={emotion} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className={`capitalize ${isTop ? "text-[#12261A] font-semibold" : "text-[#506658]"}`}>
+                      {emotion}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#12261A] tabular-nums">
+                      {prediction ? `${pct.toFixed(1)}%` : "—"}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </GlassCard>
-        </div>
+                  <div className="h-2 rounded-full bg-[#12261A]/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, pct)}%`,
+                        backgroundColor: color,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-auto text-[10px] text-[#506658] border-t border-[#12261A]/10 pt-2.5 leading-relaxed">
+            Observable facial expression probabilities only — outputs are statistical computer-vision estimates and not confirmed internal emotions.
+          </p>
+        </GlassCard>
       </div>
+
+      {/* Expression History Strip (full width so all 3 main panels remain balanced and aligned) */}
+      <GlassCard padding="p-4 sm:p-5" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#12261A]">
+            <Clock className="h-3.5 w-3.5 text-[#4D7326]" />
+            <span>Expression History</span>
+          </div>
+          <span className="liquid-capsule px-2.5 py-0.5 text-[10px] font-mono text-[#506658] tabular-nums">
+            {expressionHistory.length} events
+          </span>
+        </div>
+
+        {expressionHistory.length === 0 ? (
+          <p className="text-xs text-[#506658]">
+            Live classifications will appear here chronologically after tracking starts.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-44 overflow-y-auto pr-1">
+            {expressionHistory.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between rounded-xl bg-[#12261A]/[0.03] border border-[#12261A]/5 px-3 py-2 text-[11px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: EMOTION_COLORS[item.expression] }}
+                  />
+                  <span className="capitalize font-medium text-[#12261A] truncate">
+                    {item.expression}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-[#506658] tabular-nums">
+                  <span>{(item.confidence * 100).toFixed(0)}%</span>
+                  <span>{item.timestamp}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </GlassCard>
 
       {/* Explicit Consent Confirmation Modal */}
       {consentModalOpen && (
