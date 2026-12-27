@@ -46,6 +46,7 @@ export interface UserAppearanceProfile {
   hasMustache?: boolean;
   beardDensity?: BeardDensity;
   hasBeard: boolean;
+  hasGlasses?: boolean;
   realFaceImageUrl?: string;
   realFaceLandmarks?: RealFaceLandmark[];
 }
@@ -383,6 +384,12 @@ export function extractUserAppearance(
     ...samplePatchPixels(data, targetW, targetH, chinPatch.x, chinPatch.y, 3),
     ...samplePatchPixels(data, targetW, targetH, underLipChin.x, underLipChin.y, 3),
   ];
+
+  // Lightweight nose-bridge frame detector for eyeglasses wearers
+  const bridgePt = pt(168, box.x + box.width * 0.5, box.y + box.height * 0.38);
+  const bridgePixels = samplePatchPixels(data, targetW, targetH, bridgePt.x, bridgePt.y, 2);
+  const rawBridge = trimmedMedianRgb(bridgePixels, 0.1, 0.45) ?? rawSkin;
+  const hasGlasses = lumaOf(rawBridge) < rawSkinLuma * 0.66 && lumaOf(rawBridge) < 92;
   const rawChin = trimmedMedianRgb(beardPixels, 0.1, 0.45) ?? rawSkin;
   const chinLuma = lumaOf(rawChin);
   const chinRatio = chinLuma / Math.max(24, rawSkinLuma);
@@ -557,6 +564,7 @@ export function extractUserAppearance(
     hasMustache,
     beardDensity,
     hasBeard,
+    hasGlasses,
     ...realCapture,
   };
 }
@@ -599,6 +607,7 @@ export function averageAppearanceProfiles(
   };
   const beardVotes = profiles.filter((p) => p.hasBeard).length;
   const mustacheVotes = profiles.filter((p) => p.hasMustache).length;
+  const glassesVotes = profiles.filter((p) => p.hasGlasses).length;
   // Pick the most centered frontal real-face texture capture from the scanned samples
   const realCaptures = profiles.filter((p) => p.realFaceImageUrl && p.realFaceLandmarks?.length);
   const chosenReal =
@@ -633,6 +642,7 @@ export function averageAppearanceProfiles(
     hasMustache: mustacheVotes >= Math.ceil(n / 2),
     beardDensity: majorityValue((p) => p.beardDensity ?? (p.hasBeard ? "trimmed" : "none")),
     hasBeard: beardVotes >= Math.ceil(n / 2),
+    hasGlasses: glassesVotes >= Math.ceil(n / 2),
     realFaceImageUrl: chosenReal?.realFaceImageUrl,
     realFaceLandmarks: chosenReal?.realFaceLandmarks,
   };

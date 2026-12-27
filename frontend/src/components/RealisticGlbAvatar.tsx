@@ -79,16 +79,14 @@ function buildPersonalizedHeadSkinTexture(
       const srcR = sumR / count;
       const srcG = sumG / count;
       const srcB = sumB / count;
-      // Preserve natural brown/olive/medium/fair skin complexions without washing pale
-      const lum = (0.299 * ap.skinRgb[0] + 0.587 * ap.skinRgb[1] + 0.114 * ap.skinRgb[2]) / 255;
-      const lift = lum < 0.42 ? Math.min(1.28, 0.44 / Math.max(0.14, lum)) : 1.0;
-      const tgtR = Math.min(238, ap.skinRgb[0] * lift + 6);
-      const tgtG = Math.min(220, ap.skinRgb[1] * lift + 2);
-      const tgtB = Math.min(204, ap.skinRgb[2] * lift);
+      // ap.skinRgb is already normalized by faceScanner; avoid double-lifting so medium/brown tones stay authentic
+      const tgtR = Math.min(236, Math.max(78, ap.skinRgb[0]));
+      const tgtG = Math.min(218, Math.max(60, ap.skinRgb[1]));
+      const tgtB = Math.min(202, Math.max(46, ap.skinRgb[2]));
 
-      const scaleR = THREE.MathUtils.lerp(1, tgtR / Math.max(40, srcR), 0.8);
-      const scaleG = THREE.MathUtils.lerp(1, tgtG / Math.max(35, srcG), 0.8);
-      const scaleB = THREE.MathUtils.lerp(1, tgtB / Math.max(30, srcB), 0.8);
+      const scaleR = THREE.MathUtils.lerp(1, tgtR / Math.max(40, srcR), 0.88);
+      const scaleG = THREE.MathUtils.lerp(1, tgtG / Math.max(35, srcG), 0.88);
+      const scaleB = THREE.MathUtils.lerp(1, tgtB / Math.max(30, srcB), 0.88);
 
       for (let i = 0; i < d.length; i += 4) {
         const r = d[i];
@@ -405,29 +403,29 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
                   mesh.visible = showGlassesRef.current;
                 } else if (matName.includes("hair")) {
                   const hairTint = new THREE.Color(
-                    Math.max(40, ap.hairRgb[0] * 1.45) / 255,
-                    Math.max(35, ap.hairRgb[1] * 1.45) / 255,
-                    Math.max(35, ap.hairRgb[2] * 1.45) / 255
+                    Math.max(30, ap.hairRgb[0] * 1.25) / 255,
+                    Math.max(26, ap.hairRgb[1] * 1.25) / 255,
+                    Math.max(26, ap.hairRgb[2] * 1.25) / 255
                   );
-                  std.color.lerp(hairTint, 0.55);
+                  std.color.lerp(hairTint, 0.65);
                 } else if (matName.includes("outfit_top") && ap.shirtRgb) {
                   const shirtRgb = ap.shirtRgb;
                   const luma = 0.299 * shirtRgb[0] + 0.587 * shirtRgb[1] + 0.114 * shirtRgb[2];
-                  if (luma > 35 && luma < 220) {
+                  if (luma >= 10 && luma < 235) {
                     const shirtTint = new THREE.Color(
                       shirtRgb[0] / 255,
                       shirtRgb[1] / 255,
                       shirtRgb[2] / 255
                     );
-                    std.color.lerp(shirtTint, 0.6);
+                    std.color.lerp(shirtTint, 0.72);
                   }
-                } else if (matName.includes("skin") || matName.includes("avatarhead")) {
+                } else if (matName.includes("skin") || matName.includes("wolf3d_body") || matName.includes("avatarhead")) {
                   const skinTint = new THREE.Color(
-                    Math.min(255, ap.skinRgb[0] + 35) / 255,
-                    Math.min(245, ap.skinRgb[1] + 28) / 255,
-                    Math.min(235, ap.skinRgb[2] + 22) / 255
+                    Math.min(242, ap.skinRgb[0]) / 255,
+                    Math.min(228, ap.skinRgb[1]) / 255,
+                    Math.min(216, ap.skinRgb[2]) / 255
                   );
-                  std.color.lerp(skinTint, 0.42);
+                  std.color.lerp(skinTint, 0.68);
                 }
               }
             }

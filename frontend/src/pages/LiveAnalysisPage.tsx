@@ -89,6 +89,8 @@ export const LiveAnalysisPage: React.FC = () => {
   const frontLandmarksRef = useRef<RealFaceLandmark[] | null>(null);
   const generatedBlobUrlRef = useRef<string | null>(null);
   const restingBaselineRef = useRef<Record<string, number> | null>(null);
+  const scannedTrackIdRef = useRef<number | null>(null);
+  const personSwitchCountRef = useRef(0);
 
   const [consentGiven, setConsentGiven] = useState(false);
   const [consentModalOpen, setConsentModalOpen] = useState(false);
@@ -111,7 +113,7 @@ export const LiveAnalysisPage: React.FC = () => {
 
   const [avatarGender, setAvatarGender] = useState<AvatarGender>("male");
   const [showBeardOverride, setShowBeardOverride] = useState<boolean | undefined>(undefined);
-  const [showGlassesOverride, setShowGlassesOverride] = useState(false);
+  const [showGlassesOverride, setShowGlassesOverride] = useState<boolean | undefined>(undefined);
   const [liveAppearance, setLiveAppearance] = useState<UserAppearanceProfile | undefined>(undefined);
   const [scanSummary, setScanSummary] = useState<FaceProfileScanResult | null>(null);
   const [realisticGlbUrl, setRealisticGlbUrl] = useState<string | null>(null);
@@ -345,9 +347,12 @@ export const LiveAnalysisPage: React.FC = () => {
     void launchCameraStream();
   };
 
-  const handleRescanFace = () => {
+  const handleRescanFace = useCallback(() => {
     if (!cameraActive) return;
     forceFinishScanRef.current = false;
+    restingBaselineRef.current = null;
+    scannedTrackIdRef.current = null;
+    personSwitchCountRef.current = 0;
     frontPhotoRef.current = null;
     leftPhotoRef.current = null;
     rightPhotoRef.current = null;
@@ -361,9 +366,9 @@ export const LiveAnalysisPage: React.FC = () => {
     setScanSummary(null);
     setPrediction(null);
     setAvatarStatusMsg(null);
-    setScanStatusText("Look straight ahead for front capture...");
+    setScanStatusText("New subject detected — scanning face...");
     setScanPhase("scanning");
-  };
+  }, [cameraActive, revokeGeneratedGlb]);
 
   // Phase 1: Fast Multi-Angle Front + Left + Right Scan -> Generates Realistic ARKit-Rigged 3D Head GLB
   useEffect(() => {
@@ -596,6 +601,9 @@ export const LiveAnalysisPage: React.FC = () => {
         if (!cancelled) {
           setLiveAppearance(cleanAppearance);
           setShowBeardOverride(undefined);
+          setShowGlassesOverride(undefined);
+          scannedTrackIdRef.current = getActiveFaceSnapshot()?.trackId ?? null;
+          personSwitchCountRef.current = 0;
         }
 
         const built = await generateRealisticRiggedHeadGlb({
@@ -652,6 +660,24 @@ export const LiveAnalysisPage: React.FC = () => {
       if (landmarkerReady && faces.length === 0) {
         setInferenceNotice("No face detected in frame. Center your face inside the camera view.");
         return;
+      }
+
+      // Automatically re-scan and switch avatar when a new person steps in front of the camera
+      const activeSnapshot = getActiveFaceSnapshot();
+      if (activeSnapshot && scannedTrackIdRef.current === null) {
+        scannedTrackIdRef.current = activeSnapshot.trackId;
+      } else if (
+        activeSnapshot &&
+        scannedTrackIdRef.current !== null &&
+        activeSnapshot.trackId !== scannedTrackIdRef.current
+      ) {
+        personSwitchCountRef.current += 1;
+        if (personSwitchCountRef.current >= 2) {
+          handleRescanFace();
+          return;
+        }
+      } else {
+        personSwitchCountRef.current = 0;
       }
 
       const frame = captureFaceFrame();
@@ -776,6 +802,8 @@ export const LiveAnalysisPage: React.FC = () => {
     faces.length,
     captureFaceFrame,
     getLiveReaction,
+    getActiveFaceSnapshot,
+    handleRescanFace,
     saveSession,
   ]);
 
@@ -1221,14 +1249,18 @@ export const LiveAnalysisPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowGlassesOverride((v) => !v)}
+                  onClick={() =>
+                    setShowGlassesOverride((prev) =>
+                      prev === undefined ? !liveAppearance?.hasGlasses : prev ? false : undefined
+                    )
+                  }
                   className={`liquid-capsule px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                    showGlassesOverride
+                    (showGlassesOverride ?? liveAppearance?.hasGlasses)
                       ? "border-[#4D7326] text-[#12261A] bg-[#E7F2E9]"
                       : "text-[#506658]"
                   }`}
                 >
-                  Glasses: {showGlassesOverride ? "On" : "Off"}
+                  Glasses: {showGlassesOverride === undefined ? (liveAppearance?.hasGlasses ? "Auto" : "Off") : showGlassesOverride ? "On" : "Off"}
                 </button>
               </div>
             )}
@@ -1271,7 +1303,7 @@ export const LiveAnalysisPage: React.FC = () => {
                 appearance={liveAppearance}
                 gender={avatarGender}
                 showBeard={showBeardOverride}
-                showGlasses={showGlassesOverride}
+                showGlasses={showGlassesOverride ?? Boolean(liveAppearance?.hasGlasses)}
                 onMorphVerified={setMorphReport}
               />
 
