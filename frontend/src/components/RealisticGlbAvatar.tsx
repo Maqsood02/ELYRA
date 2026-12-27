@@ -46,8 +46,8 @@ function buildPersonalizedHeadSkinTexture(
     const img = sourceTex.image as CanvasImageSource & { width?: number; height?: number };
     if (!img || !img.width || !img.height || typeof document === "undefined") return null;
 
-    const W = 512;
-    const H = 512;
+    const W = 768;
+    const H = 768;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -79,22 +79,21 @@ function buildPersonalizedHeadSkinTexture(
       const srcR = sumR / count;
       const srcG = sumG / count;
       const srcB = sumB / count;
-      // Normalize dim webcam skin sample slightly so shadow noise doesn't turn grey
+      // Preserve natural brown/olive/medium/fair skin complexions without washing pale
       const lum = (0.299 * ap.skinRgb[0] + 0.587 * ap.skinRgb[1] + 0.114 * ap.skinRgb[2]) / 255;
-      const lift = lum < 0.48 ? Math.min(1.38, 0.5 / Math.max(0.15, lum)) : 1.0;
-      const tgtR = Math.min(242, ap.skinRgb[0] * lift + 8);
-      const tgtG = Math.min(225, ap.skinRgb[1] * lift + 3);
-      const tgtB = Math.min(210, ap.skinRgb[2] * lift);
+      const lift = lum < 0.42 ? Math.min(1.28, 0.44 / Math.max(0.14, lum)) : 1.0;
+      const tgtR = Math.min(238, ap.skinRgb[0] * lift + 6);
+      const tgtG = Math.min(220, ap.skinRgb[1] * lift + 2);
+      const tgtB = Math.min(204, ap.skinRgb[2] * lift);
 
-      const scaleR = THREE.MathUtils.lerp(1, tgtR / Math.max(40, srcR), 0.72);
-      const scaleG = THREE.MathUtils.lerp(1, tgtG / Math.max(35, srcG), 0.72);
-      const scaleB = THREE.MathUtils.lerp(1, tgtB / Math.max(30, srcB), 0.72);
+      const scaleR = THREE.MathUtils.lerp(1, tgtR / Math.max(40, srcR), 0.8);
+      const scaleG = THREE.MathUtils.lerp(1, tgtG / Math.max(35, srcG), 0.8);
+      const scaleB = THREE.MathUtils.lerp(1, tgtB / Math.max(30, srcB), 0.8);
 
       for (let i = 0; i < d.length; i += 4) {
         const r = d[i];
         const g = d[i + 1];
         const b = d[i + 2];
-        // Leave very dark lash/eye pixels alone, shift warm skin & cheek hues smoothly
         if (r > 70 && r >= b - 8) {
           d[i] = Math.min(255, Math.max(0, Math.round(r * scaleR)));
           d[i + 1] = Math.min(255, Math.max(0, Math.round(g * scaleG)));
@@ -104,7 +103,7 @@ function buildPersonalizedHeadSkinTexture(
       ctx.putImageData(imgData, 0, 0);
     }
 
-    // Project facial hair directly into Wolf3D_Head UV coordinates so beard/mustache flex with jaw & lips
+    // Project sharp textured full beard, goatee soul patch & mustache onto Wolf3D_Head UV coordinates
     const posAttr = headGeom.attributes.position as THREE.BufferAttribute | undefined;
     const uvAttr = headGeom.attributes.uv as THREE.BufferAttribute | undefined;
     const index = headGeom.getIndex();
@@ -123,12 +122,11 @@ function buildPersonalizedHeadSkinTexture(
 
       if (noseTipZ > 0.05) {
         const density = ap.beardDensity ?? (enableBeard ? "trimmed" : "stubble");
-        const alpha = density === "full" ? 0.64 : density === "trimmed" ? 0.5 : 0.34;
+        const alpha = density === "full" ? 0.78 : density === "trimmed" ? 0.68 : 0.44;
         const [hr, hg, hb] = ap.hairRgb;
-        const solidHair = `rgb(${Math.max(16, hr)}, ${Math.max(13, hg)}, ${Math.max(13, hb)})`;
+        const baseHairRgb = `rgb(${Math.max(16, hr)}, ${Math.max(14, hg)}, ${Math.max(14, hb)})`;
+        const darkHairRgb = `rgb(${Math.max(8, Math.round(hr * 0.65))}, ${Math.max(8, Math.round(hg * 0.65))}, ${Math.max(8, Math.round(hb * 0.65))})`;
 
-        // Paint mustache & contoured jawline beard onto an offscreen mask canvas so feather blur
-        // completely eliminates zigzag triangle edges along the cheeks and chin.
         const maskCanvas = document.createElement("canvas");
         maskCanvas.width = W;
         maskCanvas.height = H;
@@ -136,7 +134,7 @@ function buildPersonalizedHeadSkinTexture(
 
         if (mctx) {
           const triCount = index ? Math.floor(index.count / 3) : Math.floor(posAttr.count / 3);
-          mctx.fillStyle = solidHair;
+          mctx.fillStyle = baseHairRgb;
           for (let t = 0; t < triCount; t++) {
             const i0 = index ? index.getX(t * 3) : t * 3;
             const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
@@ -149,24 +147,27 @@ function buildPersonalizedHeadSkinTexture(
             const dy = ty - noseTipY;
             const absX = Math.abs(tx);
 
-            // Clear mouth lips & immediate skin margin cleanly
-            const inLipClearZone = absX < 0.028 && dy <= -0.026 && dy >= -0.043 && tz > noseTipZ - 0.045;
+            // Keep upper & lower lip vermilion crisp and free of hair
+            const inLipClearZone = absX < 0.025 && dy <= -0.026 && dy >= -0.041 && tz > noseTipZ - 0.045;
             if (inLipClearZone) continue;
 
             const inMustache =
               enableMustache &&
-              absX < 0.031 &&
+              absX < 0.032 &&
               dy >= -0.027 &&
-              dy <= -0.012 &&
+              dy <= -0.011 &&
               tz > noseTipZ - 0.038;
 
-            // Smooth contoured barber jawline curve rising smoothly toward sideburns
-            const cheekUpperLine = -0.038 + Math.min(0.034, Math.max(0, absX - 0.024) * 0.68);
+            // Connect mustache corners smoothly around mouth into lower jaw + center chin soul-patch
+            const inMouthCornerBridge = enableBeard && absX >= 0.024 && absX <= 0.038 && dy <= -0.02 && dy >= -0.045;
+            const inSoulPatch = enableBeard && absX < 0.012 && dy < -0.04 && dy >= -0.052 && tz > noseTipZ - 0.04;
+            const cheekUpperLine =
+              (density === "full" ? -0.028 : -0.034) + Math.min(0.036, Math.max(0, absX - 0.022) * 0.66);
             const inJawBeard =
               enableBeard &&
-              tz > noseTipZ - 0.076 &&
-              dy < cheekUpperLine &&
-              (dy < -0.043 || absX > 0.031);
+              tz > noseTipZ - 0.078 &&
+              dy > -0.105 &&
+              (dy < cheekUpperLine || inMouthCornerBridge || inSoulPatch);
 
             if (!inMustache && !inJawBeard) continue;
 
@@ -185,9 +186,21 @@ function buildPersonalizedHeadSkinTexture(
             mctx.fill();
           }
 
+          // Subtle fine hair-strand stipple inside mask so beard looks crisp & textured rather than blurry shadow
+          mctx.save();
+          mctx.globalCompositeOperation = "source-atop";
+          mctx.fillStyle = darkHairRgb;
+          for (let s = 0; s < 1600; s++) {
+            const sx = ((s * 73) % (W - 4)) + 2;
+            const sy = ((s * 137) % (H - 4)) + 2;
+            mctx.fillRect(sx, sy, 1.5, 2.5);
+          }
+          mctx.restore();
+
+          // Sharp hair edge: minimal 1.8px anti-alias feather (no wide fuzzy grey smudge)
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.filter = "blur(6px)";
+          ctx.filter = "blur(1.8px)";
           ctx.drawImage(maskCanvas, 0, 0);
           ctx.restore();
         }
@@ -422,9 +435,9 @@ export const RealisticGlbAvatar: React.FC<RealisticGlbAvatarProps> = ({
           if (obj.name === "Head") {
             headBone = obj;
             if (ap) {
-              const sx = THREE.MathUtils.clamp(0.9 + 0.14 * ap.faceWidthScale, 0.9, 1.14);
-              const sy = THREE.MathUtils.clamp(0.95 + 0.07 * (ap.faceHeightScale ?? 1), 0.93, 1.07);
-              obj.scale.set(sx, sy, 0.98 + 0.04 * (ap.faceWidthScale - 1));
+              const sx = THREE.MathUtils.clamp(0.9 + 0.18 * ap.faceWidthScale, 0.9, 1.18);
+              const sy = THREE.MathUtils.clamp(0.95 + 0.07 * (ap.faceHeightScale ?? 1), 0.92, 1.07);
+              obj.scale.set(sx, sy, 0.98 + 0.06 * (ap.faceWidthScale - 1));
             }
             baseHeadRot = obj.rotation.clone();
           } else if (obj.name === "Neck") {

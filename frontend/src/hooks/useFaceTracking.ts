@@ -634,7 +634,7 @@ export function useFaceTracking({
             hasTransformMatrix = true;
             const mat4 = tempMat4Ref.current.fromArray(matrixData);
             const euler = tempEulerRef.current.setFromRotationMatrix(mat4, "YXZ");
-            headPitch = Math.max(-0.42, Math.min(0.42, -euler.x));
+            headPitch = Math.max(-0.42, Math.min(0.42, euler.x));
             headYaw = Math.max(-0.52, Math.min(0.52, mirrored ? -euler.y : euler.y));
             headRoll = Math.max(-0.38, Math.min(0.38, mirrored ? -euler.z : euler.z));
           } else if (lms.length >= 264) {
